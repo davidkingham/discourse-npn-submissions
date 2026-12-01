@@ -1842,6 +1842,11 @@ body.npn-submit-page {
 
   p {
     margin: 0.4rem 0 0.55rem;
+
+    // The focus descriptor can end the block; don't leave a gap under it.
+    &:last-child {
+      margin-bottom: 0;
+    }
   }
 
   .npn-critique-guidance-row {

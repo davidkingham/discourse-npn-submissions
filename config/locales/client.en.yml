@@ -483,7 +483,7 @@ en:
         focuses:
           artistic:
             title: "Artistic / Expressive"
-            description: "Composition, mood, visual impact, processing choices, or whether the image communicates what you intended."
+            description: "How the image feels and what it communicates, including how composition and processing shape that."
           technical:
             title: "Technical Help"
             description: "Sharpness, depth of field, exposure, focus, camera settings, processing issues, or other technical concerns."
