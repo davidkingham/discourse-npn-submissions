@@ -24,6 +24,17 @@ module DiscourseNpnSubmissions
       "both" => "Artistic + Technical",
     }.freeze
 
+    # One-line reviewer guidance for a feedback focus, shown under the focus row
+    # in the guidance block (mirrors STYLE_DESCRIPTORS). Only Artistic has one:
+    # it is the focus critiques drift away from (toward technical checklists),
+    # so the post itself reminds every reader — including those replying
+    # without the critique workspace — to respond to the feeling first.
+    # Composition and processing stay in scope, in service of the mood.
+    FOCUS_DESCRIPTORS = {
+      "artistic" =>
+        "Please respond to how the image feels and what it communicates. Composition and processing suggestions are welcome when they serve the mood.",
+    }.freeze
+
     STYLE_DESCRIPTORS = {
       "standard" =>
         "The photographer is looking for thoughtful feedback on the image as a whole, especially around the areas noted below.",
@@ -162,6 +173,9 @@ module DiscourseNpnSubmissions
       if submission.feedback_focus.present?
         focus = FOCUS_LABELS[submission.feedback_focus] || submission.feedback_focus
         rows << %(<div class="npn-critique-guidance-row"><strong>Feedback Focus:</strong> #{focus}</div>)
+
+        focus_descriptor = FOCUS_DESCRIPTORS[submission.feedback_focus]
+        rows << "<p>#{focus_descriptor}</p>" if focus_descriptor.present?
       end
 
       rows << "</div>"

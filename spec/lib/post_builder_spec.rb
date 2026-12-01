@@ -41,6 +41,7 @@ describe DiscourseNpnSubmissions::PostBuilder do
     expect(raw).to include('<div class="npn-critique-guidance">')
     expect(raw).to include("<strong>Critique Style:</strong> Standard")
     expect(raw).to include("<strong>Feedback Focus:</strong> Artistic / Expressive")
+    expect(raw).to include("<p>Please respond to how the image feels and what it communicates.")
     expect(raw).to include("### Feedback Requested\n\nBalanced?")
     expect(raw).not_to include("### About This Image")
     expect(raw).not_to include("### Technical Details")
@@ -83,6 +84,7 @@ describe DiscourseNpnSubmissions::PostBuilder do
 
     expect(raw).to include("<strong>Critique Style:</strong> In-Depth")
     expect(raw).to include("<strong>Feedback Focus:</strong> Technical Help")
+    expect(raw).not_to include("how the image feels")
   end
 
   it "labels the combined feedback focus as Artistic + Technical" do
