@@ -2018,6 +2018,20 @@ body.npn-managed-category-create-hidden .d-combo-button:has(#create-topic) {
       color: var(--tertiary);
     }
   }
+
+  // A thumbnail that opens its image in the composer image panel.
+  &__open {
+    display: block;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: zoom-in;
+
+    &:hover img,
+    &:focus-visible img {
+      border-color: var(--tertiary);
+    }
+  }
 }
 
 .mobile-view .npn-project-strip__tile img {
