@@ -955,3 +955,4 @@ en:
         strip_title: "Project images"
         strip_show: "Show project images"
         strip_hide: "Hide"
+        strip_open_image: "View %{label} larger"
