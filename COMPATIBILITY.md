@@ -173,7 +173,7 @@ behaviour is incomplete:
 | `npn_submissions_project_category_id` | Project submissions fail the same way. |
 | `npn_submissions_weekly_challenge_tag` | Weekly submissions skip the auto-tag. |
 | `npn_submissions_descriptive_tag_group` | Tag chooser falls back to the unconstrained `TagChooser`. |
-| `npn_submissions_weekly_challenge_api_url` | Weekly Challenge panel renders the calm "loading…" branch then shows no synced identity; submission still works without the WP context callout. |
+| `npn_submissions_weekly_challenge_api_url` | Nothing, when the `discourse-npn-weekly-challenge` plugin is enabled (the current challenge is read from its list). With that plugin off too: the Weekly Challenge panel renders the calm "loading…" branch then shows no synced identity; submission still works without the challenge context callout. |
 
 ---
 
@@ -340,10 +340,10 @@ Path: `/submit?type=image` → fill form → Preview → Submit.
 Path: `/submit?type=weekly_challenge`.
 
 - [ ] Weekly Challenge panel at the top fetches and displays the current
-      challenge title + dates (from
-      `npn_submissions_weekly_challenge_api_url`). If the WP endpoint is
-      unreachable, the panel should render the calm "loading…"
-      treatment without flashing the bright "synced" chrome.
+      challenge title + dates (from the weekly challenge plugin's list, or
+      from `npn_submissions_weekly_challenge_api_url` when that plugin is
+      off). If neither has a challenge, the panel should render the calm
+      "loading…" treatment without flashing the bright "synced" chrome.
 - [ ] Submit auto-applies the `npn_submissions_weekly_challenge_tag`
       (visible on the created topic) **even if the user didn't select it**.
 - [ ] Post body includes the Weekly Challenge context callout

@@ -1,9 +1,20 @@
 # frozen_string_literal: true
 
 module DiscourseNpnSubmissions
-  # Read-only, cached view of the "current Weekly Challenge" published in
-  # WordPress. Used in three places, all server-side, so they can never disagree:
-  # the Weekly Challenge panel endpoint, the preview, and the submitted post.
+  # Read-only view of the current Weekly Challenge. Used in three places, all
+  # server-side, so they can never disagree: the Weekly Challenge panel
+  # endpoint, the preview, and the submitted post.
+  #
+  # Two sources, in this order:
+  #
+  #   1. The forum's own list, kept by discourse-npn-weekly-challenge
+  #      (DiscourseNpnWeeklyChallenge::Registry), when that plugin is installed
+  #      and enabled. No HTTP, no cache of our own, and no setting to fill in.
+  #   2. The HTTP endpoint in npn_submissions_weekly_challenge_api_url (the
+  #      WordPress-shaped address), as the fallback.
+  #
+  # Both produce the same normalized hash, and the same challenge id, so entries
+  # keep grouping under the same challenge whichever source answered.
   #
   # The WordPress fetch is deliberately defensive: it runs only server-side, with
   # short timeouts and SSRF protection (FinalDestination::HTTP), tolerates several
@@ -28,6 +39,11 @@ module DiscourseNpnSubmissions
     MAX_DATES = 100
     MAX_DESCRIPTION = 1000
 
+    # The forum's list stores a start and an end. The dates line is written from
+    # them in the challenge's own timezone, in the form WordPress used
+    # ("6/7/26 - 6/13/26"), so posts and stored fields read the same as before.
+    FORUM_ZONE = "America/Los_Angeles"
+
     module_function
 
     # Normalized current challenge: { title:, dates:, description:, url: } or nil.
@@ -35,6 +51,9 @@ module DiscourseNpnSubmissions
     # nil. Cached for npn_submissions_weekly_challenge_cache_minutes; throttled so
     # repeated calls during an outage don't re-hit WordPress every time.
     def current
+      from_forum = from_forum_list
+      return from_forum if from_forum
+
       url = api_url
       return nil if url.blank?
 
@@ -53,6 +72,66 @@ module DiscourseNpnSubmissions
         Discourse.cache.write(PRIMARY_KEY, { value: last_good }, expires_in: cache_ttl)
         last_good
       end
+    end
+
+    # The current challenge from the forum's own list, in the normalized shape,
+    # or nil when the weekly challenge plugin is missing, disabled, has no
+    # started challenge, or anything at all goes wrong. Never raises: nil sends
+    # #current on to the HTTP fallback.
+    def from_forum_list
+      registry = forum_registry
+      return nil if registry.nil?
+
+      challenge = registry.current
+      return nil if challenge.nil?
+
+      title = clean(challenge.title, MAX_TITLE)
+      return nil if title.blank?
+
+      {
+        # The same id the HTTP source returns for this challenge: the forum's
+        # list carries the original WordPress post id for every challenge that
+        # had one, and numbers new ones on from there.
+        id: clean_int(challenge.wordpress_challenge_id),
+        title: title,
+        dates: forum_dates(challenge.starts_at, challenge.ends_at),
+        description: clean(challenge.description, MAX_DESCRIPTION),
+        url: clean_url(challenge.url),
+      }
+    rescue StandardError, NotImplementedError => e
+      log_failure("forum list unavailable", e)
+      nil
+    end
+
+    # The weekly challenge plugin's Registry, or nil when that plugin is not
+    # installed or not enabled. Looked up on every call (not at load time) so
+    # plugin load order doesn't matter.
+    def forum_registry
+      return nil unless defined?(::DiscourseNpnWeeklyChallenge::Registry)
+      return nil unless SiteSetting.respond_to?(:npn_weekly_challenges_enabled)
+      return nil unless SiteSetting.npn_weekly_challenges_enabled
+
+      ::DiscourseNpnWeeklyChallenge::Registry
+    rescue StandardError
+      nil
+    end
+
+    # "6/7/26 - 6/13/26" from a start and an *exclusive* end (the moment the
+    # next challenge begins), so the last day shown is the day before the end.
+    # With no end, a challenge runs seven days.
+    def forum_dates(starts_at, ends_at)
+      return nil if starts_at.nil?
+
+      zone = ActiveSupport::TimeZone[FORUM_ZONE]
+      first = starts_at.in_time_zone(zone).to_date
+      last = ends_at ? ends_at.in_time_zone(zone).to_date - 1 : first + 6
+      return short_date(first) if last <= first
+
+      "#{short_date(first)} - #{short_date(last)}"
+    end
+
+    def short_date(date)
+      "#{date.month}/#{date.day}/#{date.strftime("%y")}"
     end
 
     # Drop cached data; the next #current re-fetches. Wired to a site-setting
