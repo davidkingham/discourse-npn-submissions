@@ -182,6 +182,110 @@ describe DiscourseNpnSubmissions::WeeklyChallengeInfo do
     end
   end
 
+  describe "reading the forum's own list" do
+    let(:challenge_class) do
+      Struct.new(:wordpress_challenge_id, :title, :starts_at, :ends_at, :url, :description)
+    end
+
+    let(:challenge) do
+      challenge_class.new(
+        "21785",
+        "Winter Light",
+        Time.utc(2026, 12, 6, 8),
+        Time.utc(2026, 12, 13, 8),
+        "https://npn.example.com/weekly-challenge/",
+        "Photograph the distinctive light of early winter.",
+      )
+    end
+
+    def stub_registry(current)
+      registry = Module.new
+      registry.define_singleton_method(:current) do
+        current.respond_to?(:call) ? current.call : current
+      end
+      allow(described_class).to receive(:forum_registry).and_return(registry)
+    end
+
+    it "is skipped when the weekly challenge plugin is not installed" do
+      expect(described_class.forum_registry).to be_nil
+    end
+
+    it "returns the forum's current challenge in the normalized shape" do
+      stub_registry(challenge)
+
+      expect(described_class.current).to eq(
+        id: 21_785,
+        title: "Winter Light",
+        dates: "12/6/26 - 12/12/26",
+        description: "Photograph the distinctive light of early winter.",
+        url: "https://npn.example.com/weekly-challenge/",
+      )
+    end
+
+    it "does not call the HTTP endpoint when the forum's list answers" do
+      stub_registry(challenge)
+
+      described_class.current
+
+      expect(WebMock).not_to have_requested(:get, api_url)
+    end
+
+    it "works with the API URL setting blank" do
+      SiteSetting.npn_submissions_weekly_challenge_api_url = ""
+      stub_registry(challenge)
+
+      expect(described_class.current[:id]).to eq(21_785)
+    end
+
+    it "writes a seven-day range when the challenge has no end" do
+      challenge.ends_at = nil
+      stub_registry(challenge)
+
+      expect(described_class.current[:dates]).to eq("12/6/26 - 12/12/26")
+    end
+
+    it "reads the dates in Pacific time across a year boundary" do
+      challenge.starts_at = Time.utc(2026, 12, 27, 8)
+      challenge.ends_at = Time.utc(2027, 1, 3, 8)
+      stub_registry(challenge)
+
+      expect(described_class.current[:dates]).to eq("12/27/26 - 1/2/27")
+    end
+
+    it "leaves the id and url nil when the list has none" do
+      challenge.wordpress_challenge_id = nil
+      challenge.url = nil
+      stub_registry(challenge)
+
+      result = described_class.current
+      expect(result[:id]).to be_nil
+      expect(result[:url]).to be_nil
+      expect(result[:title]).to eq("Winter Light")
+    end
+
+    it "falls back to the HTTP endpoint when no challenge has started" do
+      stub_registry(nil)
+      stub_json([{ id: 1241, acf: { wc_title: "From HTTP" } }])
+
+      expect(described_class.current[:title]).to eq("From HTTP")
+    end
+
+    it "falls back to the HTTP endpoint when the forum's list raises" do
+      stub_registry(-> { raise "boom" })
+      stub_json([{ id: 1241, acf: { wc_title: "From HTTP" } }])
+
+      expect { described_class.current }.not_to raise_error
+      expect(described_class.current[:title]).to eq("From HTTP")
+    end
+
+    it "returns nil without raising when both sources are unavailable" do
+      SiteSetting.npn_submissions_weekly_challenge_api_url = ""
+      stub_registry(-> { raise "boom" })
+
+      expect(described_class.current).to be_nil
+    end
+  end
+
   describe ".clear_cache" do
     it "forces the next call to re-fetch" do
       stub_json({ acf: { wc_title: "First" } })

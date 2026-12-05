@@ -119,13 +119,31 @@ to the wrong place.
 
 ### Weekly Challenge sync
 
-When `npn_submissions_weekly_challenge_api_url` is set, the Weekly Challenge
-panel, the post preview, and the submitted post all show the current challenge
-pulled from WordPress (title + dates). When it's blank — or WordPress is
-unreachable — everything falls back to the static panel and the human-facing
-`npn_submissions_weekly_challenge_url` link, and submission is never blocked.
+The Weekly Challenge panel, the post preview, and the submitted post all show
+the current challenge (title + dates). It is read from two places, in order:
 
-Recommended settings:
+1. **The forum's own list.** When the `discourse-npn-weekly-challenge` plugin is
+   installed and enabled (`npn_weekly_challenges_enabled`), the current
+   challenge comes straight from its registry
+   (`DiscourseNpnWeeklyChallenge::Registry.current`). No HTTP request, no
+   setting to fill in. This is how production runs:
+   `npn_submissions_weekly_challenge_api_url` is blank there.
+2. **The HTTP endpoint** in `npn_submissions_weekly_challenge_api_url`, as a
+   fallback: used when that plugin is missing or disabled, has no started
+   challenge, or raises.
+
+Both give the same normalized shape and the same challenge id (stored on the
+topic as `npn_wordpress_challenge_id`), so entries group under the same
+challenge whichever source answered. From the forum's list the dates line is
+written from the challenge's start and end in Pacific time, in the form the
+endpoint used (`6/7/26 - 6/13/26`).
+
+When neither source has a challenge, everything falls back to the static panel
+and the human-facing `npn_submissions_weekly_challenge_url` link, and
+submission is never blocked.
+
+Settings for the HTTP fallback (leave the API URL blank when the weekly
+challenge plugin is enabled):
 
 | Setting | Value |
 | --- | --- |
