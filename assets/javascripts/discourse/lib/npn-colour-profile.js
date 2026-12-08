@@ -1,24 +1,27 @@
 // Reads the name of the ICC colour profile embedded in a photo, in the
-// browser, so a form can refuse a file in a profile NPN does not accept
-// before it is uploaded.
+// browser, so a photo submission form can refuse a file in a profile NPN does
+// not accept before it is uploaded.
 //
 // ORIGINAL CODE written for this plugin (MIT, same as the plugin). It follows
 // the public JPEG (APP2 "ICC_PROFILE"), PNG (iCCP), WebP (ICCP) and ICC.1
 // profile layouts. No third-party source was copied or vendored.
 //
-// The server makes the real decision (see
-// DiscourseNpnSubmissions::ColourProfileUploadExtension, which also explains
-// why: ProPhoto RGB and unfamiliar profiles do not look the same in every
-// view). This is the same test run early, so the member gets the answer at
-// once instead of after the upload.
+// The forms that take photographs for critique accept only sRGB, Adobe RGB
+// and Display P3. The server is looser on purpose: it refuses ProPhoto RGB
+// everywhere (see DiscourseNpnSubmissions::ColourProfileUploadExtension for
+// why) but lets other profiles through, because screenshots in support
+// requests carry the monitor's profile and it cannot tell them from photos.
+// So only call this from forms whose images are photographs.
 //
 // Fully defensive: missing, truncated or malformed input reads as "no
-// profile", and nothing here throws. If in doubt the file goes to the
-// server, which checks it again.
+// profile", and nothing here throws.
 
 import { i18n } from "discourse-i18n";
 
-// Keep in step with ACCEPTED in lib/discourse_npn_submissions/icc_profile.rb.
+//   sRGB:       "sRGB IEC61966-2.1", "sRGB built-in", "TINYsRGB", "Nikon sRGB
+//               4.0.0.3001", and the compact "c2" some exporters embed
+//   Adobe RGB:  "Adobe RGB (1998)", "Nikon Adobe RGB 4.0.0.3001"
+//   Display P3: "Display P3", "Apple Wide Color Sharing Profile"
 const ACCEPTED = /srgb|^c2$|adobe\s*rgb|display\s*p3|apple wide color/i;
 
 // Enough to cover the metadata blocks that precede the profile in a JPEG.
