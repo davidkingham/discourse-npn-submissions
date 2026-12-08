@@ -17,19 +17,12 @@ module DiscourseNpnSubmissions
     HEAD_BYTES = 1024 * 1024
     MAX_NAME_LENGTH = 60
 
-    # Profile names that upload without complaint. Keep in step with ACCEPTED
-    # in assets/javascripts/discourse/lib/npn-colour-profile.js, which gives
-    # the member the same answer before the file is sent.
-    #   sRGB:       "sRGB IEC61966-2.1", "sRGB built-in", "TINYsRGB", "Nikon
-    #               sRGB 4.0.0.3001", and the compact "c2" some exporters embed
-    #   Adobe RGB:  "Adobe RGB (1998)", "Nikon Adobe RGB 4.0.0.3001"
-    #   Display P3: "Display P3", "Apple Wide Color Sharing Profile"
-    ACCEPTED = /srgb|\Ac2\z|adobe\s*rgb|display\s*p3|apple wide color/i
+    # "ProPhoto RGB", and "ROMM RGB", the same space under its ISO name.
+    PROPHOTO = /prophoto|romm/i
 
-    # True for no profile, a grayscale profile, or one of the ACCEPTED names.
     # `profile` is what `read` returns.
-    def self.accepted?(profile)
-      profile.nil? || profile[:space] == "GRAY" || profile[:name].match?(ACCEPTED)
+    def self.prophoto?(profile)
+      profile.present? && profile[:name].match?(PROPHOTO)
     end
 
     # { name: "ProPhoto RGB", space: "RGB" }, or nil when there is no

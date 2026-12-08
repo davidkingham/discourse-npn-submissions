@@ -40,11 +40,11 @@ describe DiscourseNpnSubmissions::ColourProfileUploadExtension do
     expect(upload.errors.full_messages).to contain_exactly(refusal_for("ProPhoto RGB"))
   end
 
-  it "refuses a profile it does not recognise" do
+  it "accepts an image in a profile it does not recognise, such as a screenshot's monitor profile" do
     upload = upload_fixture("unrecognised.jpg")
 
-    expect(upload).not_to be_persisted
-    expect(upload.errors.full_messages).to contain_exactly(refusal_for("Generic RGB Profile"))
+    expect(upload.errors.full_messages).to be_empty
+    expect(upload).to be_persisted
   end
 
   it "accepts sRGB, Adobe RGB, Display P3, unprofiled and grayscale images" do

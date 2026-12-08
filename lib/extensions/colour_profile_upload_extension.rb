@@ -1,20 +1,23 @@
 # frozen_string_literal: true
 
 module DiscourseNpnSubmissions
-  # Refuses image uploads whose embedded colour profile is not sRGB, Adobe RGB
-  # or Display P3: ProPhoto RGB, monitor profiles, camera or scanner profiles,
-  # CMYK and the like. The member is told which profile was found and asked to
-  # export in sRGB.
+  # Refuses image uploads in ProPhoto RGB, anywhere on the site, and asks the
+  # member to export in sRGB.
   #
-  # Why: those files do not look the same in every view. On an 8-bit ProPhoto
-  # JPEG (topic 53175) Chrome drew the original about 1.4 dE2000 away from
-  # Photoshop, and the resized copy core makes with libvips was about 1.4 away
-  # in a different way, so the enlarged view, the post and what the
-  # photographer saw in Photoshop were three different pictures. The same
-  # photograph exported in sRGB matched across all three (within 0.5).
+  # Why: on an 8-bit ProPhoto JPEG (topic 53175) Chrome drew the original
+  # about 1.4 dE2000 away from Photoshop, and the resized copy core makes with
+  # libvips was about 1.4 away in a different way, so the enlarged view, the
+  # post and what the photographer saw in Photoshop were three different
+  # pictures. The same photograph exported in sRGB matched across all three.
   # Converting on the server was tried and dropped: it re-saves the file and
-  # still does not match Photoshop. An unfamiliar profile is almost always an
-  # export mistake, so the photographer is asked to look again.
+  # still does not match Photoshop.
+  #
+  # Only ProPhoto is refused here because the server cannot tell a photograph
+  # from a screenshot. Screenshots routinely carry the monitor's own profile
+  # (about one in eight images in Site Support did), and those must keep
+  # working in support requests and ordinary posts. The photo submission forms
+  # are stricter: they also refuse unrecognised profiles, in the browser (see
+  # assets/javascripts/discourse/lib/npn-colour-profile.js).
   #
   # Checked at the very start of `create_for`, on the file as uploaded, rather
   # than in the `before_upload_creation` event: by then core has optimised the
@@ -47,7 +50,7 @@ module DiscourseNpnSubmissions
       return if !@file.respond_to?(:path) || @file.path.blank?
 
       profile = IccProfile.read(@file.path)
-      IccProfile.accepted?(profile) ? nil : profile[:name]
+      IccProfile.prophoto?(profile) ? profile[:name] : nil
     end
   end
 end
