@@ -18,8 +18,11 @@ describe DiscourseNpnSubmissions::IccProfile do
     expect(read("unrecognised.jpg")).to eq(name: "Generic RGB Profile", space: "RGB")
   end
 
-  it "reads the sRGB profile core converts to" do
-    profile = described_class.parse(File.binread(Rails.root.join("vendor/data/RT_sRGB.icm")))
+  # Core used to ship vendor/data/RT_sRGB.icm and convert to it. It no longer
+  # does (resizing moved to libvips), so the bare profile comes from a fixture.
+  it "reads a bare sRGB profile" do
+    head = File.binread(File.join(fixtures, "srgb.jpg"), described_class::HEAD_BYTES)
+    profile = described_class.parse(described_class.jpeg_profile(head))
 
     expect(profile[:name]).to match(/srgb/i)
   end
