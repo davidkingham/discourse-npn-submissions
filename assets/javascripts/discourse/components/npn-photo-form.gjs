@@ -649,16 +649,15 @@ export default class NpnPhotoForm extends NpnImageForm {
       <div class="npn-photo-form__layout">
         <section class="npn-photo-form__photo">
           {{! The post's title sits above the photographs. Under them it was
-          missed, and with several images it read as one more image caption. }}
+          missed, and with several images it read as one more image caption.
+          The placeholder says what it is, so it has no visible label. }}
           <div
             class="npn-photo-form__heading
               {{if this.titleMissing 'needs-attention'}}"
           >
-            <label for="npn-title" class="npn-photo-form__label">
-              {{i18n "npn_submissions.photo_form.title_label"}}
-            </label>
             <input
               id="npn-title"
+              aria-label={{i18n "npn_submissions.photo_form.title_label"}}
               class="npn-photo-form__title"
               type="text"
               value={{this.title}}
