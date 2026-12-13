@@ -49,6 +49,7 @@ module DiscourseNpnSubmissions
                submission: serialize_data(state[:submission], SubmissionSerializer, root: false),
                images_locked: state[:images_locked],
                edited_outside_form: state[:edited_outside_form],
+               image_limits: WeeklyChallengeInfo.image_limits_for_submission(state[:submission]),
              }
     rescue Editor::NotFound, Editor::NotEditable
       raise Discourse::NotFound
@@ -136,7 +137,13 @@ module DiscourseNpnSubmissions
     # null when sync is unavailable/unconfigured so the panel uses its static
     # fallback. Public challenge info only; never blocks the form on failure.
     def weekly_challenge
-      render json: { challenge: WeeklyChallengeInfo.current }
+      challenge = WeeklyChallengeInfo.current
+      limits = WeeklyChallengeInfo.image_limits(challenge)
+      challenge = challenge.merge(image_limits: limits) if limits
+      render json: {
+               challenge: challenge,
+               between_challenges: WeeklyChallengeInfo.between_challenges?,
+             }
     end
 
     private

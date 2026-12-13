@@ -105,6 +105,16 @@ export default class NpnImageForm extends Component {
   // weekly panel, and the auto-applied weekly tag (added server-side). Set from
   // @submissionType, and re-derived from a draft when one is loaded.
   @tracked submissionType;
+  // { min, max } when the Weekly Challenge asks for a set of images (the
+  // year-end challenge, say), else null. From the current challenge for a new
+  // entry, or from the edit state for a published one (it keeps the challenge
+  // it was made under). Only used while isWeeklyChallenge.
+  @tracked challengeImageLimits = null;
+  // True in a week with no Weekly Challenge (a holiday break). A Weekly
+  // Challenge link then opens the normal Image for Critique form, and the
+  // weekly panel says there's no challenge this week.
+  @tracked betweenChallenges = false;
+  @tracked openedAsWeekly = false;
   // The user's saved drafts for this submission type, so they can resume one.
   @tracked drafts = [];
   @tracked uploading = false;
@@ -131,6 +141,7 @@ export default class NpnImageForm extends Component {
   constructor() {
     super(...arguments);
     this.submissionType = this.args.submissionType ?? "image";
+    this.openedAsWeekly = this.submissionType === "weekly_challenge";
     this.autosaver = new NpnDraftAutosaver({
       buildPayload: () => this.buildPayload(),
       hasContent: () => this.hasMeaningfulContent,
@@ -143,10 +154,12 @@ export default class NpnImageForm extends Component {
     });
 
     if (startEditing(this, this.args.editState)) {
+      this.challengeImageLimits = this.args.editState.image_limits || null;
       this.hydrate(this.args.editState.submission);
     } else {
       this.loadDrafts();
       this.loadDailyLimit();
+      this.loadChallengeInfo();
     }
     this.loadDescriptiveTags();
   }
@@ -228,7 +241,12 @@ export default class NpnImageForm extends Component {
   // The panel shows the CURRENT challenge; an edited post keeps the one it was
   // published under, so the panel would only mislead.
   get showWeeklyPanel() {
-    return this.isWeeklyChallenge && !this.editing;
+    if (this.editing) {
+      return false;
+    }
+    return (
+      this.isWeeklyChallenge || (this.betweenChallenges && this.openedAsWeekly)
+    );
   }
 
   // Drafts the user could resume — excludes the one they're actively editing, so
@@ -258,6 +276,31 @@ export default class NpnImageForm extends Component {
 
   // Check the daily limit (browser-timezone aware) when the form opens, so we
   // can warn before the user fills everything in. Failure is non-blocking.
+  // Fetched for every new image post, since a resumed draft can switch the form
+  // to the Weekly Challenge. Any failure leaves the normal one-photograph rules.
+  async loadChallengeInfo() {
+    try {
+      const result = await ajax("/npn-submissions/weekly-challenge");
+      this.challengeImageLimits = result.challenge?.image_limits || null;
+      this.betweenChallenges = !!result.between_challenges;
+      this.leaveWeeklyIfNoChallenge();
+    } catch {
+      this.challengeImageLimits = null;
+    }
+  }
+
+  // With no challenge this week, a new entry posts as Image for Critique.
+  leaveWeeklyIfNoChallenge() {
+    if (
+      this.betweenChallenges &&
+      !this.editing &&
+      this.submissionType === "weekly_challenge"
+    ) {
+      this.submissionType = "image";
+      this.openedAsWeekly = true;
+    }
+  }
+
   async loadDailyLimit() {
     try {
       const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -345,6 +388,7 @@ export default class NpnImageForm extends Component {
     // Reopen in the draft's own mode (e.g. a Weekly Challenge draft restores
     // weekly mode so the weekly tag is applied on submit).
     this.submissionType = draft.submission_type || this.submissionType;
+    this.leaveWeeklyIfNoChallenge();
     this.title = draft.title || "";
     this.selectedStyle = draft.critique_style || null;
 
@@ -461,10 +505,63 @@ export default class NpnImageForm extends Component {
     );
   }
 
+  // The image-set limits when this is an entry to a challenge that asks for a
+  // set of images, else null. In a set every image is equal: no "Main" badge
+  // and no "variation or comparison" wording.
+  get imageSet() {
+    return this.isWeeklyChallenge ? this.challengeImageLimits : null;
+  }
+
   get maxImages() {
+    if (this.imageSet) {
+      return this.imageSet.max;
+    }
     return (
       parseInt(this.siteSettings.npn_submissions_max_single_images, 10) || 1
     );
+  }
+
+  get minImages() {
+    return this.imageSet?.min || 1;
+  }
+
+  get tooFewImages() {
+    return this.images.length < this.minImages;
+  }
+
+  get imagesPrompt() {
+    return this.imageSet
+      ? i18n("npn_submissions.form.image_set.prompt", {
+          min: this.imageSet.min,
+        })
+      : i18n("npn_submissions.form.prompts.add_image");
+  }
+
+  get imagesBadge() {
+    return this.imageSet ? "number" : "main";
+  }
+
+  get imagesHelp() {
+    return this.imageSet
+      ? i18n("npn_submissions.form.image_set.help", {
+          min: this.imageSet.min,
+          max: this.imageSet.max,
+        })
+      : i18n("npn_submissions.form.images.help");
+  }
+
+  get imagesAddMoreLabel() {
+    return this.imageSet
+      ? i18n("npn_submissions.form.image_set.add_more")
+      : i18n("npn_submissions.form.upload.images_add_more");
+  }
+
+  get imagesAddMoreHelp() {
+    return this.imageSet
+      ? i18n("npn_submissions.form.image_set.add_more_help", {
+          max: this.imageSet.max,
+        })
+      : i18n("npn_submissions.form.upload.images_add_more_help");
   }
 
   // Per-image notes and the "Main" badge only make sense once there's more than
@@ -711,7 +808,7 @@ export default class NpnImageForm extends Component {
   }
 
   get imagesMissing() {
-    return this.attemptedSubmit && this.images.length === 0;
+    return this.attemptedSubmit && this.tooFewImages;
   }
 
   get titleMissing() {
@@ -737,7 +834,7 @@ export default class NpnImageForm extends Component {
   }
 
   get canSubmitClientSide() {
-    if (this.images.length === 0) {
+    if (this.tooFewImages) {
       return false;
     }
     if (this.title.trim().length === 0) {
@@ -768,7 +865,7 @@ export default class NpnImageForm extends Component {
   // hunting for a highlighted field that may be scrolled off-screen.
   get missingRequirements() {
     const missing = [];
-    if (this.images.length === 0) {
+    if (this.tooFewImages) {
       missing.push({
         label: i18n("npn_submissions.form.images.label"),
         selector: "#npn-images-field",
@@ -1335,7 +1432,7 @@ export default class NpnImageForm extends Component {
         {{#if this.imagesLocked}}
           <NpnLockedImages @images={{this.lockedImages}} />
         {{else}}
-          <p class="npn-help">{{i18n "npn_submissions.form.images.help"}}</p>
+          <p class="npn-help">{{this.imagesHelp}}</p>
 
           <NpnImageList
             @images={{this.images}}
@@ -1344,16 +1441,15 @@ export default class NpnImageForm extends Component {
             @uploading={{this.uploading}}
             @maxImages={{this.maxImages}}
             @uploadLabel={{i18n "npn_submissions.form.upload.images"}}
-            @addMoreLabel={{i18n "npn_submissions.form.upload.images_add_more"}}
-            @addMoreHelp={{i18n
-              "npn_submissions.form.upload.images_add_more_help"
-            }}
+            @addMoreLabel={{this.imagesAddMoreLabel}}
+            @addMoreHelp={{this.imagesAddMoreHelp}}
             @enableNotes={{this.hasMultipleImages}}
             @notePlaceholder={{i18n
               "npn_submissions.form.images.note_placeholder"
             }}
-            @badge="main"
+            @badge={{this.imagesBadge}}
             @mainBadgeText={{i18n "npn_submissions.form.images.main_badge"}}
+            @numberLabel={{i18n "npn_submissions.form.image_set.number_label"}}
             @singleLarge={{true}}
             @showLargeImageWarning={{true}}
             @onFileAdded={{this.captureImageMetadata}}
@@ -1362,7 +1458,7 @@ export default class NpnImageForm extends Component {
 
         {{#if this.imagesMissing}}
           <p class="npn-image-form__prompt" aria-live="polite">
-            {{i18n "npn_submissions.form.prompts.add_image"}}
+            {{this.imagesPrompt}}
           </p>
         {{/if}}
 

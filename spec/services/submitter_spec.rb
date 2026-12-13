@@ -447,6 +447,83 @@ describe DiscourseNpnSubmissions::Submitter do
 
     before { SiteSetting.npn_submissions_weekly_challenge_tag = "weekly-challenge" }
 
+    describe "in a week with no challenge" do
+      before do
+        allow(DiscourseNpnSubmissions::WeeklyChallengeInfo).to receive(
+          :between_challenges?,
+        ).and_return(true)
+      end
+
+      it "turns away a new Weekly Challenge entry" do
+        expect {
+          described_class.call(user: user, attrs: attrs(submission_type: "weekly_challenge"))
+        }.to raise_error(described_class::InvalidSubmission, /no Weekly Challenge this week/)
+      end
+
+      it "still accepts an Image for Critique" do
+        submission = described_class.call(user: user, attrs: attrs)
+        expect(submission.status).to eq("submitted")
+      end
+    end
+
+    describe "a challenge that asks for a set of images" do
+      fab!(:set_uploads) { Array.new(4) { Fabricate(:upload, user: user) } }
+
+      before do
+        SiteSetting.npn_submissions_max_single_images = 2
+        SiteSetting.npn_submissions_image_set_challenge_ids = "1300"
+        SiteSetting.npn_submissions_image_set_min_images = 3
+        SiteSetting.npn_submissions_image_set_max_images = 4
+        allow(DiscourseNpnSubmissions::WeeklyChallengeInfo).to receive(:current).and_return(
+          { id: 1300, title: "Year in Review", dates: "12/27/26 - 1/2/27" },
+        )
+      end
+
+      def set_attrs(count, type: "weekly_challenge")
+        images =
+          [upload, *set_uploads].first(count)
+            .each_with_index
+            .map { |u, i| { "upload_id" => u.id, "note" => i == 1 ? "Spring" : "" } }
+        attrs(submission_type: type, data: data("images" => images))
+      end
+
+      it "accepts more images than the normal limit, up to the set maximum" do
+        submission = described_class.call(user: user, attrs: set_attrs(4))
+        raw = Topic.find(submission.topic_id).first_post.raw
+
+        expect(raw).to include("![Image 1](", "![Spring](", "![Image 4](")
+        expect(raw).not_to include("Original - ", "Additional image")
+      end
+
+      it "rejects fewer images than the set minimum" do
+        expect { described_class.call(user: user, attrs: set_attrs(2)) }.to raise_error(
+          described_class::InvalidSubmission,
+          /at least 3 images/,
+        )
+      end
+
+      it "rejects more images than the set maximum" do
+        expect { described_class.call(user: user, attrs: set_attrs(5)) }.to raise_error(
+          described_class::InvalidSubmission,
+          /at most 4 images/,
+        )
+      end
+
+      it "leaves Image for Critique on its normal limit" do
+        expect {
+          described_class.call(user: user, attrs: set_attrs(3, type: "image"))
+        }.to raise_error(described_class::InvalidSubmission, /at most 2 images/)
+      end
+
+      it "leaves other challenges on the normal limit" do
+        SiteSetting.npn_submissions_image_set_challenge_ids = "999"
+        expect { described_class.call(user: user, attrs: set_attrs(3)) }.to raise_error(
+          described_class::InvalidSubmission,
+          /at most 2 images/,
+        )
+      end
+    end
+
     it "applies the configured weekly challenge tag automatically on submit" do
       submission =
         described_class.call(user: user, attrs: attrs(submission_type: "weekly_challenge"))

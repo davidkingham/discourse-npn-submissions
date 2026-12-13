@@ -453,9 +453,34 @@ export default class NpnPhotoForm extends NpnImageForm {
     return [this.askField];
   }
 
+  // A challenge that asks for a set of images says so where the photograph
+  // goes, and drops the "variation or comparison" wording.
+  get photoDropLabel() {
+    return this.imageSet
+      ? i18n("npn_submissions.form.image_set.drop", {
+          min: this.imageSet.min,
+          max: this.imageSet.max,
+        })
+      : i18n("npn_submissions.photo_form.photo.drop");
+  }
+
+  get photoAddMoreLabel() {
+    return this.imageSet
+      ? i18n("npn_submissions.form.image_set.add_more")
+      : i18n("npn_submissions.photo_form.photo.add_more");
+  }
+
+  get photoAddMoreHelp() {
+    return this.imageSet
+      ? this.imagesAddMoreHelp
+      : i18n("npn_submissions.photo_form.photo.add_more_help");
+  }
+
   get missingRequirements() {
     const labels = {
-      "#npn-images-field": i18n("npn_submissions.photo_form.photo.label"),
+      "#npn-images-field": this.imageSet
+        ? i18n("npn_submissions.form.image_set.label")
+        : i18n("npn_submissions.photo_form.photo.label"),
       "#npn-tags-field": i18n("npn_submissions.photo_form.tags.label"),
       "#npn-field-technical_details": i18n(
         "npn_submissions.photo_form.made.label"
@@ -638,19 +663,18 @@ export default class NpnPhotoForm extends NpnImageForm {
                 @uploadFile={{this.uploadFile}}
                 @uploading={{this.uploading}}
                 @maxImages={{this.maxImages}}
-                @uploadLabel={{i18n "npn_submissions.photo_form.photo.drop"}}
-                @addMoreLabel={{i18n
-                  "npn_submissions.photo_form.photo.add_more"
-                }}
-                @addMoreHelp={{i18n
-                  "npn_submissions.photo_form.photo.add_more_help"
-                }}
+                @uploadLabel={{this.photoDropLabel}}
+                @addMoreLabel={{this.photoAddMoreLabel}}
+                @addMoreHelp={{this.photoAddMoreHelp}}
                 @enableNotes={{this.hasMultipleImages}}
                 @notePlaceholder={{i18n
                   "npn_submissions.form.images.note_placeholder"
                 }}
-                @badge="main"
+                @badge={{this.imagesBadge}}
                 @mainBadgeText={{i18n "npn_submissions.form.images.main_badge"}}
+                @numberLabel={{i18n
+                  "npn_submissions.form.image_set.number_label"
+                }}
                 @singleLarge={{true}}
                 @showLargeImageWarning={{true}}
                 @onFileAdded={{this.captureImageMetadata}}
@@ -658,7 +682,7 @@ export default class NpnPhotoForm extends NpnImageForm {
             {{/if}}
             {{#if this.imagesMissing}}
               <p class="npn-image-form__prompt" aria-live="polite">
-                {{i18n "npn_submissions.form.prompts.add_image"}}
+                {{this.imagesPrompt}}
               </p>
             {{/if}}
           </div>

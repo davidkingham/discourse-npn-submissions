@@ -34,6 +34,7 @@ module DiscourseNpnSubmissions
 
       raise InvalidType if Submission::SUBMISSION_TYPES.exclude?(submission.submission_type)
 
+      reject_entry_between_challenges!(submission)
       validate!(user, submission)
 
       # Daily limit is checked BEFORE topic creation. If it raises, the draft is
@@ -65,8 +66,20 @@ module DiscourseNpnSubmissions
 
       raise InvalidType if Submission::SUBMISSION_TYPES.exclude?(submission.submission_type)
 
+      reject_entry_between_challenges!(submission)
       validate!(user, submission)
       { markdown: PostBuilder.build(submission), tags: applied_tag_names(submission) }
+    end
+
+    # In a week with no challenge the form posts as Image for Critique instead,
+    # so a new Weekly Challenge entry only gets here from a stale page. Edits
+    # of published entries don't come through here and are unaffected.
+    def reject_entry_between_challenges!(submission)
+      return unless submission.weekly_challenge?
+      return unless WeeklyChallengeInfo.between_challenges?
+
+      raise InvalidSubmission,
+            "There's no Weekly Challenge this week. Please post your image as an Image for Critique."
     end
 
     def resolve_submission(user, draft_id, attrs, tz_name)
@@ -227,6 +240,16 @@ module DiscourseNpnSubmissions
 
       count = submission.image_entries.size
       raise InvalidSubmission, "At least one image is required." if count.zero?
+
+      if (limits = WeeklyChallengeInfo.image_limits_for_submission(submission))
+        if count < limits[:min]
+          raise InvalidSubmission, "This challenge asks for at least #{limits[:min]} images."
+        end
+        if count > limits[:max]
+          raise InvalidSubmission, "This challenge takes at most #{limits[:max]} images."
+        end
+        return
+      end
 
       max = max_images(submission)
       if max.positive? && count > max

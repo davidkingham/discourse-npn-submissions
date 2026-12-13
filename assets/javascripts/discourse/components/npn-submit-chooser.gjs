@@ -24,6 +24,8 @@ const GROUPS = [
 export default class NpnSubmitChooser extends Component {
   // This week's challenge title, when WordPress sync has one.
   @tracked weeklyTitle = null;
+  // True in a week with no challenge (a holiday break).
+  @tracked noChallenge = false;
 
   constructor() {
     super(...arguments);
@@ -35,9 +37,19 @@ export default class NpnSubmitChooser extends Component {
     try {
       const result = await ajax("/npn-submissions/weekly-challenge");
       this.weeklyTitle = result.challenge?.title || null;
+      this.noChallenge = !!result.between_challenges;
     } catch {
       this.weeklyTitle = null;
     }
+  }
+
+  get weeklyNote() {
+    if (this.noChallenge) {
+      return i18n("npn_submissions.chooser.no_challenge");
+    }
+    return this.weeklyTitle
+      ? i18n("npn_submissions.chooser.this_week", { title: this.weeklyTitle })
+      : null;
   }
 
   get groups() {
@@ -48,12 +60,7 @@ export default class NpnSubmitChooser extends Component {
         href: `/submit?type=${type}`,
         title: i18n(`npn_submissions.chooser.cards.${type}.title`),
         description: i18n(`npn_submissions.chooser.cards.${type}.description`),
-        note:
-          type === "weekly_challenge" && this.weeklyTitle
-            ? i18n("npn_submissions.chooser.this_week", {
-                title: this.weeklyTitle,
-              })
-            : null,
+        note: type === "weekly_challenge" ? this.weeklyNote : null,
       })),
     }));
   }

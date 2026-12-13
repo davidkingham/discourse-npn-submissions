@@ -51,6 +51,8 @@ module DiscourseNpnSubmissions
     # nil. Cached for npn_submissions_weekly_challenge_cache_minutes; throttled so
     # repeated calls during an outage don't re-hit WordPress every time.
     def current
+      return nil if between_challenges?
+
       from_forum = from_forum_list
       return from_forum if from_forum
 
@@ -103,6 +105,23 @@ module DiscourseNpnSubmissions
       nil
     end
 
+    # True in a week with no challenge (a holiday break): the forum's list is in
+    # use and its latest challenge has already ended, with the next one not
+    # started yet. #current is nil then, and the WordPress fallback is not
+    # asked, since the forum's list is the answer. Never raises.
+    def between_challenges?
+      registry = forum_registry
+      return false if registry.nil?
+
+      challenge = registry.current
+      return false if challenge.nil? || challenge.ends_at.nil?
+
+      challenge.ends_at <= Time.zone.now
+    rescue StandardError, NotImplementedError => e
+      log_failure("forum list unavailable", e)
+      false
+    end
+
     # The weekly challenge plugin's Registry, or nil when that plugin is not
     # installed or not enabled. Looked up on every call (not at load time) so
     # plugin load order doesn't matter.
@@ -132,6 +151,39 @@ module DiscourseNpnSubmissions
 
     def short_date(date)
       "#{date.month}/#{date.day}/#{date.strftime("%y")}"
+    end
+
+    # Image limits for a challenge that asks for a set of images (the year-end
+    # challenge, say), or nil for an ordinary one-photograph challenge.
+    # `info` is a normalized challenge hash (from #current, or a post's stored
+    # snapshot); a challenge is a set challenge when its id is listed in
+    # npn_submissions_image_set_challenge_ids. Returns { min:, max: }.
+    def image_limits(info)
+      id = info.is_a?(Hash) ? clean_int(info[:id]) : nil
+      return nil if id.nil?
+      return nil if image_set_challenge_ids.exclude?(id)
+
+      min = SiteSetting.npn_submissions_image_set_min_images.to_i.clamp(1, 20)
+      max = [SiteSetting.npn_submissions_image_set_max_images.to_i, min].max
+      { min: min, max: max }
+    end
+
+    # Image limits for a Weekly Challenge submission. A published entry keeps
+    # the challenge it was made under (its stored snapshot, set when editing);
+    # a new one goes by the current challenge. nil for other submission types.
+    def image_limits_for_submission(submission)
+      return nil unless submission.weekly_challenge?
+
+      snapshot = submission.weekly_challenge_snapshot
+      image_limits(snapshot.nil? ? current : snapshot)
+    end
+
+    def image_set_challenge_ids
+      SiteSetting
+        .npn_submissions_image_set_challenge_ids
+        .to_s
+        .split("|")
+        .filter_map { |value| clean_int(value.strip) }
     end
 
     # Drop cached data; the next #current re-fetches. Wired to a site-setting
