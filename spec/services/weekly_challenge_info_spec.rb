@@ -262,6 +262,10 @@ describe DiscourseNpnSubmissions::WeeklyChallengeInfo do
   end
 
   describe "reading the forum's own list" do
+    # Inside the fixture challenge's week, so it is the running challenge (once
+    # it has ended, the week counts as one with no challenge).
+    before { freeze_time Time.utc(2026, 12, 10) }
+
     let(:challenge_class) do
       Struct.new(:wordpress_challenge_id, :title, :starts_at, :ends_at, :url, :description)
     end
