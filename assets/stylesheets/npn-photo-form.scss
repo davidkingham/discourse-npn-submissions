@@ -168,10 +168,18 @@ body.npn-submit-page--photo-form .npn-submissions {
     }
   }
 
-  // The title is the photograph's caption, not a boxed field, but it has a
-  // visible label so it isn't missed under a large photograph.
+  // The post's title, above the photographs.
+  &__heading {
+    margin-bottom: 1em;
+  }
+
+  // Under the photograph: the camera data line.
   &__caption {
-    margin-top: 1em;
+    margin-top: 0.75em;
+  }
+
+  &__caption:empty {
+    display: none;
   }
 
   input.npn-photo-form__title {

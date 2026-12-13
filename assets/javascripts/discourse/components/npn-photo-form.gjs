@@ -648,6 +648,32 @@ export default class NpnPhotoForm extends NpnImageForm {
 
       <div class="npn-photo-form__layout">
         <section class="npn-photo-form__photo">
+          {{! The post's title sits above the photographs. Under them it was
+          missed, and with several images it read as one more image caption.
+          The placeholder says what it is, so it has no visible label. }}
+          <div
+            class="npn-photo-form__heading
+              {{if this.titleMissing 'needs-attention'}}"
+          >
+            <input
+              id="npn-title"
+              aria-label={{i18n "npn_submissions.photo_form.title_label"}}
+              class="npn-photo-form__title"
+              type="text"
+              value={{this.title}}
+              placeholder={{i18n
+                "npn_submissions.photo_form.title_placeholder"
+              }}
+              aria-required="true"
+              {{on "input" this.updateTitle}}
+            />
+            {{#if this.titleMissing}}
+              <p class="npn-image-form__prompt" aria-live="polite">
+                {{i18n "npn_submissions.form.prompts.enter_title"}}
+              </p>
+            {{/if}}
+          </div>
+
           <div
             id="npn-images-field"
             class="npn-photo-form__stage
@@ -687,32 +713,7 @@ export default class NpnPhotoForm extends NpnImageForm {
             {{/if}}
           </div>
 
-          <div
-            class="npn-photo-form__caption
-              {{if this.titleMissing 'needs-attention'}}"
-          >
-            {{! A visible label, like the tags below it: a few members missed
-            the title when it was only a placeholder under the photograph. }}
-            <label for="npn-title" class="npn-photo-form__label">
-              {{i18n "npn_submissions.photo_form.title_label"}}
-            </label>
-            <input
-              id="npn-title"
-              class="npn-photo-form__title"
-              type="text"
-              value={{this.title}}
-              placeholder={{i18n
-                "npn_submissions.photo_form.title_placeholder"
-              }}
-              aria-required="true"
-              {{on "input" this.updateTitle}}
-            />
-            {{#if this.titleMissing}}
-              <p class="npn-image-form__prompt" aria-live="polite">
-                {{i18n "npn_submissions.form.prompts.enter_title"}}
-              </p>
-            {{/if}}
-
+          <div class="npn-photo-form__caption">
             {{#if this.showCameraLine}}
               <div class="npn-photo-form__camera">
                 {{dIcon "camera"}}
