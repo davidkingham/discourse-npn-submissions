@@ -51,6 +51,8 @@ module DiscourseNpnSubmissions
     # nil. Cached for npn_submissions_weekly_challenge_cache_minutes; throttled so
     # repeated calls during an outage don't re-hit WordPress every time.
     def current
+      return nil if between_challenges?
+
       from_forum = from_forum_list
       return from_forum if from_forum
 
@@ -101,6 +103,23 @@ module DiscourseNpnSubmissions
     rescue StandardError, NotImplementedError => e
       log_failure("forum list unavailable", e)
       nil
+    end
+
+    # True in a week with no challenge (a holiday break): the forum's list is in
+    # use and its latest challenge has already ended, with the next one not
+    # started yet. #current is nil then, and the WordPress fallback is not
+    # asked, since the forum's list is the answer. Never raises.
+    def between_challenges?
+      registry = forum_registry
+      return false if registry.nil?
+
+      challenge = registry.current
+      return false if challenge.nil? || challenge.ends_at.nil?
+
+      challenge.ends_at <= Time.zone.now
+    rescue StandardError, NotImplementedError => e
+      log_failure("forum list unavailable", e)
+      false
     end
 
     # The weekly challenge plugin's Registry, or nil when that plugin is not

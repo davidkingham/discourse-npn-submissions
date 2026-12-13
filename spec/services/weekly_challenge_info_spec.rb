@@ -51,6 +51,57 @@ describe DiscourseNpnSubmissions::WeeklyChallengeInfo do
     end
   end
 
+  describe ".between_challenges?" do
+    let(:registry_class) { Struct.new(:current) }
+    let(:challenge_class) do
+      Struct.new(
+        :title,
+        :wordpress_challenge_id,
+        :starts_at,
+        :ends_at,
+        :description,
+        :url,
+        keyword_init: true,
+      )
+    end
+
+    def registry_with(challenge)
+      registry_class.new(challenge)
+    end
+
+    def challenge(ends_at:)
+      challenge_class.new(
+        title: "Year in Review",
+        wordpress_challenge_id: "1300",
+        starts_at: 2.weeks.ago,
+        ends_at: ends_at,
+      )
+    end
+
+    it "is true when the latest challenge has ended and no new one has started" do
+      allow(described_class).to receive(:forum_registry).and_return(
+        registry_with(challenge(ends_at: 1.day.ago)),
+      )
+
+      expect(described_class.between_challenges?).to be true
+      expect(described_class.current).to be_nil
+    end
+
+    it "is false while the current challenge is running" do
+      allow(described_class).to receive(:forum_registry).and_return(
+        registry_with(challenge(ends_at: 2.days.from_now)),
+      )
+
+      expect(described_class.between_challenges?).to be false
+      expect(described_class.current[:title]).to eq("Year in Review")
+    end
+
+    it "is false without the forum's list" do
+      allow(described_class).to receive(:forum_registry).and_return(nil)
+      expect(described_class.between_challenges?).to be false
+    end
+  end
+
   describe ".current" do
     it "returns nil when no API URL is configured" do
       SiteSetting.npn_submissions_weekly_challenge_api_url = ""

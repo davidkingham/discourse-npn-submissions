@@ -110,6 +110,11 @@ export default class NpnImageForm extends Component {
   // entry, or from the edit state for a published one (it keeps the challenge
   // it was made under). Only used while isWeeklyChallenge.
   @tracked challengeImageLimits = null;
+  // True in a week with no Weekly Challenge (a holiday break). A Weekly
+  // Challenge link then opens the normal Image for Critique form, and the
+  // weekly panel says there's no challenge this week.
+  @tracked betweenChallenges = false;
+  @tracked openedAsWeekly = false;
   // The user's saved drafts for this submission type, so they can resume one.
   @tracked drafts = [];
   @tracked uploading = false;
@@ -136,6 +141,7 @@ export default class NpnImageForm extends Component {
   constructor() {
     super(...arguments);
     this.submissionType = this.args.submissionType ?? "image";
+    this.openedAsWeekly = this.submissionType === "weekly_challenge";
     this.autosaver = new NpnDraftAutosaver({
       buildPayload: () => this.buildPayload(),
       hasContent: () => this.hasMeaningfulContent,
@@ -153,7 +159,7 @@ export default class NpnImageForm extends Component {
     } else {
       this.loadDrafts();
       this.loadDailyLimit();
-      this.loadChallengeImageLimits();
+      this.loadChallengeInfo();
     }
     this.loadDescriptiveTags();
   }
@@ -235,7 +241,12 @@ export default class NpnImageForm extends Component {
   // The panel shows the CURRENT challenge; an edited post keeps the one it was
   // published under, so the panel would only mislead.
   get showWeeklyPanel() {
-    return this.isWeeklyChallenge && !this.editing;
+    if (this.editing) {
+      return false;
+    }
+    return (
+      this.isWeeklyChallenge || (this.betweenChallenges && this.openedAsWeekly)
+    );
   }
 
   // Drafts the user could resume — excludes the one they're actively editing, so
@@ -267,12 +278,26 @@ export default class NpnImageForm extends Component {
   // can warn before the user fills everything in. Failure is non-blocking.
   // Fetched for every new image post, since a resumed draft can switch the form
   // to the Weekly Challenge. Any failure leaves the normal one-photograph rules.
-  async loadChallengeImageLimits() {
+  async loadChallengeInfo() {
     try {
       const result = await ajax("/npn-submissions/weekly-challenge");
       this.challengeImageLimits = result.challenge?.image_limits || null;
+      this.betweenChallenges = !!result.between_challenges;
+      this.leaveWeeklyIfNoChallenge();
     } catch {
       this.challengeImageLimits = null;
+    }
+  }
+
+  // With no challenge this week, a new entry posts as Image for Critique.
+  leaveWeeklyIfNoChallenge() {
+    if (
+      this.betweenChallenges &&
+      !this.editing &&
+      this.submissionType === "weekly_challenge"
+    ) {
+      this.submissionType = "image";
+      this.openedAsWeekly = true;
     }
   }
 
@@ -363,6 +388,7 @@ export default class NpnImageForm extends Component {
     // Reopen in the draft's own mode (e.g. a Weekly Challenge draft restores
     // weekly mode so the weekly tag is applied on submit).
     this.submissionType = draft.submission_type || this.submissionType;
+    this.leaveWeeklyIfNoChallenge();
     this.title = draft.title || "";
     this.selectedStyle = draft.critique_style || null;
 

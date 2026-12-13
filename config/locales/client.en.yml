@@ -26,6 +26,7 @@ en:
       chooser:
         heading: "What would you like to do?"
         this_week: "This week: %{title}"
+        no_challenge: "No challenge this week"
         groups:
           share: "Share your work"
           hello: "Say hello"
@@ -214,6 +215,8 @@ en:
           synced_title: "This Week’s Challenge"
           synced_link: "View full challenge →"
           loading: "Loading this week’s challenge…"
+          none_title: "No Weekly Challenge This Week"
+          none_text: "We're taking a break from the Weekly Challenge this week. You can still post an image for critique below, and it won't be added to a challenge."
 
         validation:
           heading: "Please complete the following before submitting:"

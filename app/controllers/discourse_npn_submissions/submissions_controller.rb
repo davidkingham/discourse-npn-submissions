@@ -140,7 +140,10 @@ module DiscourseNpnSubmissions
       challenge = WeeklyChallengeInfo.current
       limits = WeeklyChallengeInfo.image_limits(challenge)
       challenge = challenge.merge(image_limits: limits) if limits
-      render json: { challenge: challenge }
+      render json: {
+               challenge: challenge,
+               between_challenges: WeeklyChallengeInfo.between_challenges?,
+             }
     end
 
     private

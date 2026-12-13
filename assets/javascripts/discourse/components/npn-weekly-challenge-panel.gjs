@@ -22,6 +22,8 @@ export default class NpnWeeklyChallengePanel extends Component {
   // to avoid flashing the static (blue-bar) fallback on first paint — the
   // static branch only renders once we KNOW the sync is unavailable.
   @tracked loaded = false;
+  // True in a week with no challenge (a holiday break).
+  @tracked betweenChallenges = false;
 
   constructor() {
     super(...arguments);
@@ -32,6 +34,7 @@ export default class NpnWeeklyChallengePanel extends Component {
     try {
       const result = await ajax("/npn-submissions/weekly-challenge");
       this.challenge = result.challenge || null;
+      this.betweenChallenges = !!result.between_challenges;
     } catch {
       // Graceful: keep the static fallback, never surface an error here.
       this.challenge = null;
@@ -65,10 +68,18 @@ export default class NpnWeeklyChallengePanel extends Component {
     <section
       class="npn-weekly-panel
         {{if this.challenge 'npn-weekly-panel--synced'}}
+        {{if this.betweenChallenges 'npn-weekly-panel--synced'}}
         {{unless this.loaded 'npn-weekly-panel--loading'}}"
       aria-busy={{if this.loaded "false" "true"}}
     >
-      {{#if this.challenge}}
+      {{#if this.betweenChallenges}}
+        <h3 class="npn-weekly-panel__title">
+          {{i18n "npn_submissions.form.weekly.none_title"}}
+        </h3>
+        <p class="npn-weekly-panel__text">
+          {{i18n "npn_submissions.form.weekly.none_text"}}
+        </p>
+      {{else if this.challenge}}
         <h3 class="npn-weekly-panel__title">
           {{i18n "npn_submissions.form.weekly.synced_title"}}
         </h3>

@@ -447,6 +447,25 @@ describe DiscourseNpnSubmissions::Submitter do
 
     before { SiteSetting.npn_submissions_weekly_challenge_tag = "weekly-challenge" }
 
+    describe "in a week with no challenge" do
+      before do
+        allow(DiscourseNpnSubmissions::WeeklyChallengeInfo).to receive(
+          :between_challenges?,
+        ).and_return(true)
+      end
+
+      it "turns away a new Weekly Challenge entry" do
+        expect {
+          described_class.call(user: user, attrs: attrs(submission_type: "weekly_challenge"))
+        }.to raise_error(described_class::InvalidSubmission, /no Weekly Challenge this week/)
+      end
+
+      it "still accepts an Image for Critique" do
+        submission = described_class.call(user: user, attrs: attrs)
+        expect(submission.status).to eq("submitted")
+      end
+    end
+
     describe "a challenge that asks for a set of images" do
       fab!(:set_uploads) { Array.new(4) { Fabricate(:upload, user: user) } }
 
