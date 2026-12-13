@@ -667,6 +667,11 @@ export default class NpnPhotoForm extends NpnImageForm {
             class="npn-photo-form__caption
               {{if this.titleMissing 'needs-attention'}}"
           >
+            {{! A visible label, like the tags below it: a few members missed
+            the title when it was only a placeholder under the photograph. }}
+            <label for="npn-title" class="npn-photo-form__label">
+              {{i18n "npn_submissions.photo_form.title_label"}}
+            </label>
             <input
               id="npn-title"
               class="npn-photo-form__title"
@@ -675,7 +680,6 @@ export default class NpnPhotoForm extends NpnImageForm {
               placeholder={{i18n
                 "npn_submissions.photo_form.title_placeholder"
               }}
-              aria-label={{i18n "npn_submissions.form.title_label"}}
               aria-required="true"
               {{on "input" this.updateTitle}}
             />
