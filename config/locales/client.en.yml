@@ -718,8 +718,8 @@ en:
           drop: "Drop your photograph here, or click to browse"
           add_more: "Add a variation or comparison"
           add_more_help: "Only for a variation, comparison, or closely related version of the same photograph."
-        title_label: "Title"
-        title_placeholder: "Give it a title"
+        title_label: "Post title"
+        title_placeholder: "Give your post a title"
         camera:
           include: "Include in post"
           label: "Camera data read from your file"
