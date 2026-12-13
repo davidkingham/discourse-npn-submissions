@@ -228,6 +228,16 @@ module DiscourseNpnSubmissions
       count = submission.image_entries.size
       raise InvalidSubmission, "At least one image is required." if count.zero?
 
+      if (limits = WeeklyChallengeInfo.image_limits_for_submission(submission))
+        if count < limits[:min]
+          raise InvalidSubmission, "This challenge asks for at least #{limits[:min]} images."
+        end
+        if count > limits[:max]
+          raise InvalidSubmission, "This challenge takes at most #{limits[:max]} images."
+        end
+        return
+      end
+
       max = max_images(submission)
       if max.positive? && count > max
         raise InvalidSubmission, "You can upload at most #{max} #{max == 1 ? "image" : "images"}."

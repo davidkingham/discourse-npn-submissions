@@ -40,3 +40,6 @@ en:
     npn_submissions_weekly_challenge_url: "URL of the weekly challenge information page. Used as the panel link and as the fallback when no current challenge is available."
     npn_submissions_weekly_challenge_api_url: "Fallback only. When the discourse-npn-weekly-challenge plugin is enabled, the current challenge is read from its list and this can stay empty. Otherwise: a WordPress-shaped REST URL returning the current Weekly Challenge (id, link, acf.wc_title, acf.wc_dates, acf.wc_description), fetched server-side and cached."
     npn_submissions_weekly_challenge_cache_minutes: "How long (minutes) to cache the Weekly Challenge data fetched from the fallback URL."
+    npn_submissions_image_set_challenge_ids: "Weekly Challenge ids (the ID shown on the Weekly Challenges admin page) that ask for a set of images, like the year-end challenge. While one of these is the current challenge, its entry form takes a set of images with no variation option."
+    npn_submissions_image_set_min_images: "Fewest images an image-set challenge entry needs."
+    npn_submissions_image_set_max_images: "Most images an image-set challenge entry can have."

@@ -104,6 +104,9 @@ to the wrong place.
 | `npn_submissions_weekly_challenge_url` | "" | Human-facing Weekly Challenge page. Used as the panel link, and as the fallback panel when WordPress sync is unavailable. |
 | `npn_submissions_weekly_challenge_api_url` | "" | WordPress REST endpoint for the current challenge (see [Weekly Challenge sync](#weekly-challenge-sync)). Leave blank to disable sync and use the static panel. |
 | `npn_submissions_weekly_challenge_cache_minutes` | `30` (1–1440) | How long to cache the fetched challenge data. |
+| `npn_submissions_image_set_challenge_ids` | "" | Weekly Challenge ids (the ID on the Weekly Challenges admin page) that ask for a set of images, like the year-end challenge. While one of them is the current challenge, its entry form takes a set of images (min/max below) instead of one photograph, with no "variation or comparison" option, no "Main" badge, and images numbered in the post. Entries keep these rules when edited later. |
+| `npn_submissions_image_set_min_images` | `3` (1–20) | Fewest images an image-set entry needs. |
+| `npn_submissions_image_set_max_images` | `10` (1–20) | Most images an image-set entry can have. |
 | `npn_submissions_site_support_url` | "" | Site support help link. |
 
 > Note: the expected name `npn_submissions_allowed_group_id` from earlier specs

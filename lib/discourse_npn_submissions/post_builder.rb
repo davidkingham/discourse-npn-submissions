@@ -130,6 +130,11 @@ module DiscourseNpnSubmissions
     end
 
     def image_alt(submission, entry, index)
+      # In a set of images (an image-set challenge entry) every image stands on
+      # its own: none is the "original" and none is "additional".
+      if WeeklyChallengeInfo.image_limits_for_submission(submission)
+        return sanitize_alt(entry[:note]).presence || "Image #{index + 1}"
+      end
       return original_image_alt(submission, entry) if index.zero?
       # Sanitize so a note containing ] | ( ) can't corrupt the ![alt](url)
       # markdown or the ![alt|WxH] dimension syntax.

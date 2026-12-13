@@ -197,6 +197,16 @@ en:
           image_locked_feedback: "The image can't be changed now that others have replied, since their feedback refers to it. You can still edit the text."
           project_media_locked: "The project's images, PDF and link can't be changed now that others have replied, since their critiques refer to them. To show an updated version, use Revise Project on the topic. You can still edit the text and tags."
 
+        # A Weekly Challenge that asks for a set of images (the year-end
+        # challenge). Set up in npn_submissions_image_set_challenge_ids.
+        image_set:
+          label: "Your photographs"
+          help: "This challenge asks for a set of %{min} to %{max} images. Add a caption to any image if it helps."
+          drop: "Drop %{min} to %{max} photographs here, or click to browse"
+          add_more: "Add another image"
+          add_more_help: "You can add up to %{max} images. Drag them to change the order."
+          prompt: "Add at least %{min} images to continue."
+          number_label: "Image"
         weekly:
           title: "Weekly Challenge"
           text: "This post will be added to the Weekly Challenge."

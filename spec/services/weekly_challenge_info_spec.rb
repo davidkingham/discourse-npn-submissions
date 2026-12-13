@@ -23,6 +23,34 @@ describe DiscourseNpnSubmissions::WeeklyChallengeInfo do
     )
   end
 
+  describe ".image_limits" do
+    before do
+      SiteSetting.npn_submissions_image_set_challenge_ids = "1300|1301"
+      SiteSetting.npn_submissions_image_set_min_images = 3
+      SiteSetting.npn_submissions_image_set_max_images = 10
+    end
+
+    it "returns the set limits for a listed challenge" do
+      expect(described_class.image_limits({ id: 1300, title: "Year in Review" })).to eq(
+        { min: 3, max: 10 },
+      )
+    end
+
+    it "returns nil for a challenge that is not listed" do
+      expect(described_class.image_limits({ id: 1299, title: "Quiet Geometry" })).to be_nil
+    end
+
+    it "returns nil when there is no challenge or no id" do
+      expect(described_class.image_limits(nil)).to be_nil
+      expect(described_class.image_limits({})).to be_nil
+    end
+
+    it "never lets the maximum fall below the minimum" do
+      SiteSetting.npn_submissions_image_set_max_images = 2
+      expect(described_class.image_limits({ id: 1301 })).to eq({ min: 3, max: 3 })
+    end
+  end
+
   describe ".current" do
     it "returns nil when no API URL is configured" do
       SiteSetting.npn_submissions_weekly_challenge_api_url = ""
