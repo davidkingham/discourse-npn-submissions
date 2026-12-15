@@ -61,8 +61,8 @@ const MAX_TAG_CHIPS = 30;
 // form" need to know nothing about it. What changes is what the member is
 // asked:
 //   - no Critique Style cards: it is a Standard critique unless "first
-//     impressions first" is switched on (Initial Reaction). In-Depth's three
-//     reflective boxes become one optional "story" box;
+//     impressions first" (Initial Reaction) or "in-depth critique" (In-Depth)
+//     is switched on. In-Depth adds its two reflective boxes under the story;
 //   - no Feedback Focus cards: the focus is a row of three pills above the
 //     question, with "both" already chosen;
 //   - camera data read from the file is a caption under the photograph with an
@@ -92,6 +92,10 @@ export default class NpnPhotoForm extends NpnImageForm {
 
   get isReaction() {
     return this.selectedStyle === "reaction";
+  }
+
+  get isDeep() {
+    return this.selectedStyle === "in_depth";
   }
 
   // Unlike the classic form, the style and focus are never blank here, so on
@@ -128,10 +132,7 @@ export default class NpnPhotoForm extends NpnImageForm {
     // Decided from the draft, not from what was just set: this also runs from
     // the constructor (editing a post), where reading a tracked value and then
     // writing it trips Glimmer's "updated after use" assertion.
-    if (draft.critique_style === "in_depth") {
-      this.fields = foldInDepthFields(draft.data?.fields);
-    }
-    if (draft.critique_style !== "reaction") {
+    if (!["reaction", "in_depth"].includes(draft.critique_style)) {
       this.selectedStyle = "standard";
     }
     this.selectedFocus = draft.data?.feedback_focus || "both";
@@ -336,11 +337,40 @@ export default class NpnPhotoForm extends NpnImageForm {
     if (moving && !(this.fields[to] || "").trim()) {
       this.fields = { ...this.fields, [to]: this.fields[from], [from]: "" };
     }
+    // In-Depth's two reflective boxes aren't part of a reaction post, so
+    // what was typed there joins the story box rather than being lost.
+    if (reaction) {
+      this.fields = foldInDepthFields(this.fields);
+    }
     this.selectedStyle = reaction ? "reaction" : "standard";
     // The required box has just changed, so a "this is required" left over
     // from an earlier submit attempt would be scolding for nothing.
     this.attemptedSubmit = false;
     this.scheduleAutosave();
+  }
+
+  // "In-depth critique" is the In-Depth style: the same request box with
+  // In-Depth's wording, plus "Why this image?" and "What are you trying to
+  // express?". Turning it off folds those two into the story box.
+  @action
+  toggleDeep(event) {
+    const deep = event.target.checked;
+    if (deep && this.isReaction) {
+      this.toggleReaction({ target: { checked: false } });
+    }
+    if (!deep) {
+      this.fields = foldInDepthFields(this.fields);
+    }
+    this.selectedStyle = deep ? "in_depth" : "standard";
+    this.attemptedSubmit = false;
+    this.scheduleAutosave();
+  }
+
+  get deepFields() {
+    return [
+      this.field("creative_intent", "why", { compact: true }),
+      this.field("creative_direction", "express", { compact: true }),
+    ];
   }
 
   field(key, name, { required = false, compact = false } = {}) {
@@ -361,9 +391,14 @@ export default class NpnPhotoForm extends NpnImageForm {
 
   // The one required box: the request, or the open questions in a reaction.
   get askField() {
-    return this.isReaction
-      ? this.field("questions_for_viewers", "questions", { required: true })
-      : this.field("feedback_requested", "ask", { required: true });
+    if (this.isReaction) {
+      return this.field("questions_for_viewers", "questions", {
+        required: true,
+      });
+    }
+    return this.field("feedback_requested", this.isDeep ? "deep_ask" : "ask", {
+      required: true,
+    });
   }
 
   get afterField() {
@@ -898,6 +933,23 @@ export default class NpnPhotoForm extends NpnImageForm {
             </span>
           </label>
 
+          <label class="npn-photo-form__reaction" for="npn-deeper">
+            <input
+              id="npn-deeper"
+              type="checkbox"
+              checked={{this.isDeep}}
+              {{on "change" this.toggleDeep}}
+            />
+            <span class="npn-photo-form__reaction-text">
+              <span class="npn-photo-form__reaction-label">
+                {{i18n "npn_submissions.photo_form.deeper.label"}}
+              </span>
+              <span class="npn-help">
+                {{i18n "npn_submissions.photo_form.deeper.help"}}
+              </span>
+            </span>
+          </label>
+
           <div
             class="npn-photo-form__extras
               {{if this.isReaction 'npn-photo-form__extras--hidden'}}"
@@ -958,6 +1010,21 @@ export default class NpnPhotoForm extends NpnImageForm {
                   {{i18n "npn_submissions.photo_form.optional"}}
                 </span>
               </button>
+            {{/if}}
+
+            {{#if this.isDeep}}
+              {{#each this.deepFields as |field|}}
+                <NpnField
+                  @fieldId={{field.fieldId}}
+                  @label={{field.label}}
+                  @help={{field.help}}
+                  @optional={{true}}
+                  @compact={{field.compact}}
+                  @value={{get this.fields field.key}}
+                  @categoryId={{this.categoryId}}
+                  @onChange={{fn this.updateField field.key}}
+                />
+              {{/each}}
             {{/if}}
 
             {{#if this.madeOpen}}
