@@ -74,10 +74,10 @@ export default class NpnPhotoForm extends NpnImageForm {
   // True once the camera data has been moved into the box to be edited: from
   // then on the member's text is the only copy.
   @tracked cameraDataEdited = false;
-  // The optional boxes start as one-line rows and open on request (or when
-  // they already hold something, or are needed).
-  @tracked storyExpanded = false;
-  @tracked madeExpanded = false;
+  // The optional boxes start open. As one-line rows they read as too small
+  // to write in (member feedback, Dec 2026).
+  @tracked storyExpanded = true;
+  @tracked madeExpanded = true;
 
   constructor() {
     super(...arguments);
@@ -137,8 +137,8 @@ export default class NpnPhotoForm extends NpnImageForm {
     this.selectedFocus = draft.data?.feedback_focus || "both";
     this.includeCameraData = true;
     this.cameraDataEdited = false;
-    this.storyExpanded = false;
-    this.madeExpanded = false;
+    this.storyExpanded = true;
+    this.madeExpanded = true;
   }
 
   resetForm() {
@@ -147,8 +147,8 @@ export default class NpnPhotoForm extends NpnImageForm {
     this.selectedFocus = "both";
     this.includeCameraData = true;
     this.cameraDataEdited = false;
-    this.storyExpanded = false;
-    this.madeExpanded = false;
+    this.storyExpanded = true;
+    this.madeExpanded = true;
   }
 
   buildPayload() {
