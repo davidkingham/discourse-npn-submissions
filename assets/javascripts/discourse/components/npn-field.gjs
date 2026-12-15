@@ -59,6 +59,13 @@ export default class NpnField extends Component {
   // caret. Returns no destructor; DEditor tears its own copy down on re-setup.
   @action
   setupEditor(textManipulation) {
+    // In Markdown mode core's paste turns copied web formatting (a Wikipedia
+    // paragraph, say) into Markdown and sends it to the main composer
+    // ("composer:insert-text"). The composer isn't open on these forms, so the
+    // paste vanished. With no prefix it goes into this box instead.
+    if ("eventPrefix" in textManipulation) {
+      textManipulation.eventPrefix = null;
+    }
     this.#textManipulation = textManipulation;
   }
 
