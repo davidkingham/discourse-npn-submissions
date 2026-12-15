@@ -52,6 +52,11 @@ body.npn-submit-page--photo-form .npn-submissions {
   --npn-mat: #141413;
   --npn-mat-text: #b9b7ae;
 
+  // Writing boxes open at about six lines, so they read as room to write.
+  .npn-image-form__field .npn-field__editor .d-editor-input {
+    min-height: 9em;
+  }
+
   &__header {
     margin-bottom: 1.75em;
 

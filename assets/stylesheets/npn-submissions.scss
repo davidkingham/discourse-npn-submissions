@@ -408,12 +408,13 @@ body.npn-submit-page {
     }
 
     // The rich editor grows with what is typed. In Markdown mode the same
-    // class is a plain <textarea>, which stayed at its minimum height and
-    // scrolled: let it grow too (field-sizing, where the browser has it) and
-    // give it a corner to drag everywhere else.
+    // class is a plain <textarea>: it grows too, with field-sizing where the
+    // browser has it and npn-grow-text-boxes.js where it doesn't. No drag
+    // corner: members saw it and tried it, and it didn't move.
     .npn-field__editor textarea.d-editor-input {
       field-sizing: content;
-      resize: vertical;
+      resize: none;
+      overflow-y: hidden;
     }
 
     // Technical Details can hold the ~6-line photo-metadata block; give it room
