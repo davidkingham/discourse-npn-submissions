@@ -731,6 +731,18 @@ en:
         reaction:
           label: "Ask for first impressions first"
           help: "Critics respond before they can read your notes. Your story, settings and requests stay hidden until they choose to reveal them."
+        deeper:
+          label: "Ask for an in-depth critique"
+          help: "For when you want critics to go further: into what you were after, and how close the photograph comes to it. Two more questions open below."
+        deep_ask:
+          label: "Where would feedback be most helpful?"
+          help: "What feels unresolved, uncertain, or most important for critics to respond to?"
+        why:
+          label: "Why this image?"
+          help: "What drew you to it? What made it feel worth sharing?"
+        express:
+          label: "What are you trying to express or explore?"
+          help: "The mood, feeling, idea, relationship, or visual direction you were working toward."
         ask:
           label: "What would you like feedback on?"
           help: "Say it in your own words. The more specific you are, the more useful the critique."
@@ -792,6 +804,7 @@ en:
           no_photo: "No photograph yet"
           styles:
             standard: "Standard critique"
+            in_depth: "In-depth critique"
             reaction: "Initial reaction"
           focuses:
             artistic: "Artistic feedback"
