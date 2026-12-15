@@ -34,7 +34,7 @@ module("Integration | Component | npn-field paste", function (hooks) {
     assert.dom(textarea).exists("the field is in Markdown mode");
 
     const html =
-      "<p>The <b>red fox</b> is the largest of the true foxes.<sup><a href='#cite'>[1]</a></sup></p>";
+      "<p>The <b>red fox</b> is the largest of the true foxes.<sup>[1]</sup></p>";
     const plain = "The red fox is the largest of the true foxes.[1]";
     const event = new Event("paste", { cancelable: true, bubbles: true });
     event.clipboardData = {
