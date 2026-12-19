@@ -634,6 +634,12 @@ body.npn-submit-page--photo-form .npn-submissions {
     outline-offset: 1px;
   }
 
+  // Suggested from the photograph but not applied yet: a dashed outline.
+  &.npn-photo-form__tag-chip.is-suggested:not(.is-selected) {
+    border-style: dashed;
+    border-color: var(--tertiary);
+  }
+
   // Lit, with a tick so the state isn't carried by color alone.
   &.is-selected {
     border-color: var(--tertiary);

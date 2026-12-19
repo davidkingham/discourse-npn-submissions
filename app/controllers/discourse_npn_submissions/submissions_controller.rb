@@ -5,7 +5,16 @@ module DiscourseNpnSubmissions
     requires_plugin DiscourseNpnSubmissions::PLUGIN_NAME
 
     before_action :ensure_logged_in,
-                  only: %i[create preview edit update daily_limit descriptive_tags weekly_challenge]
+                  only: %i[
+                    create
+                    preview
+                    edit
+                    update
+                    daily_limit
+                    descriptive_tags
+                    weekly_challenge
+                    suggest_tags
+                  ]
 
     # GET /submit
     # Renders the Ember app; the client route decides which flow to open
@@ -130,6 +139,37 @@ module DiscourseNpnSubmissions
                constrained: Policy.descriptive_tags_constrained?,
                tags: Policy.allowed_descriptive_tag_names.sort,
              }
+    end
+
+    # POST /npn-submissions/suggest-tags
+    # Asks a vision model in Discourse AI which existing descriptive tags fit
+    # the member's photograph. Only suggests: the form shows the tags and the
+    # member chooses which to apply. Always answers with a tag list (empty when
+    # the feature is off or the model fails), so the form never shows an error
+    # for an optional helper.
+    def suggest_tags
+      raise Discourse::InvalidAccess unless Policy.can_submit?(current_user)
+      return render(json: { tags: [] }) unless TagSuggester.available?
+
+      upload = Upload.find_by(id: params.require(:upload_id).to_i)
+      raise Discourse::NotFound if upload.nil?
+      raise Discourse::InvalidAccess if upload.user_id != current_user.id && !current_user.admin?
+
+      RateLimiter.new(
+        current_user,
+        "npn-suggest-tags-day",
+        SiteSetting.npn_submissions_ai_tag_suggestions_daily_limit,
+        1.day,
+      ).performed!
+
+      render json: { tags: TagSuggester.suggest(user: current_user, upload: upload) }
+    rescue RateLimiter::LimitExceeded, TagSuggester::Unavailable
+      render json: { tags: [] }
+    rescue Discourse::InvalidAccess, Discourse::NotFound, ActionController::ParameterMissing
+      raise
+    rescue => e
+      log_unexpected("suggest_tags", e)
+      render json: { tags: [] }
     end
 
     # GET /npn-submissions/weekly-challenge

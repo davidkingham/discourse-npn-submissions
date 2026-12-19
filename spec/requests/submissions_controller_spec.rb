@@ -276,4 +276,67 @@ describe DiscourseNpnSubmissions::SubmissionsController do
       expect(response.parsed_body["limit_reached"]).to eq(false)
     end
   end
+  describe "POST #suggest_tags" do
+    let(:suggester) { DiscourseNpnSubmissions::TagSuggester }
+
+    before do
+      SiteSetting.npn_submissions_ai_tag_suggestions_enabled = true
+      suggester.stubs(:available?).returns(true)
+    end
+
+    it "requires login" do
+      post "/npn-submissions/suggest-tags.json", params: { upload_id: upload.id }
+      expect(response.status).to eq(403)
+    end
+
+    it "returns the suggested tags for the member's own upload" do
+      suggester.expects(:suggest).with(user: user, upload: upload).returns(["landscape"])
+      sign_in(user)
+
+      post "/npn-submissions/suggest-tags.json", params: { upload_id: upload.id }
+
+      expect(response.status).to eq(200)
+      expect(response.parsed_body["tags"]).to eq(["landscape"])
+    end
+
+    it "refuses someone else's upload" do
+      other_upload = Fabricate(:upload, user: Fabricate(:user))
+      suggester.expects(:suggest).never
+      sign_in(user)
+
+      post "/npn-submissions/suggest-tags.json", params: { upload_id: other_upload.id }
+
+      expect(response.status).to eq(403)
+    end
+
+    it "refuses members who can't submit" do
+      suggester.expects(:suggest).never
+      sign_in(Fabricate(:user))
+
+      post "/npn-submissions/suggest-tags.json", params: { upload_id: upload.id }
+
+      expect(response.status).to eq(403)
+    end
+
+    it "returns no tags when suggestions aren't available" do
+      suggester.stubs(:available?).returns(false)
+      suggester.expects(:suggest).never
+      sign_in(user)
+
+      post "/npn-submissions/suggest-tags.json", params: { upload_id: upload.id }
+
+      expect(response.status).to eq(200)
+      expect(response.parsed_body["tags"]).to eq([])
+    end
+
+    it "returns no tags when the model call fails" do
+      suggester.stubs(:suggest).raises(StandardError, "model down")
+      sign_in(user)
+
+      post "/npn-submissions/suggest-tags.json", params: { upload_id: upload.id }
+
+      expect(response.status).to eq(200)
+      expect(response.parsed_body["tags"]).to eq([])
+    end
+  end
 end
