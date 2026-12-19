@@ -510,6 +510,11 @@ en:
 
         title_label: "Image Title"
         tags_label: "Descriptive Tags"
+        tag_suggestions:
+          loading: "Looking at your photograph for tag ideas…"
+          label: "Suggested:"
+          add: "Add the %{tag} tag"
+          add_all: "Add all"
 
         images:
           label: "Images"

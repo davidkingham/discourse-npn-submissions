@@ -15,6 +15,7 @@ import { extractPhotoMetadata } from "../lib/npn-exif";
 import { focusFieldBySelector } from "../lib/npn-focus-field";
 import { rememberImageForm } from "../lib/npn-form-choice";
 import { saveEdit, startEditing } from "../lib/npn-form-edit";
+import { mainUploadId, pendingSuggestions } from "../lib/npn-tag-suggestions";
 import NpnAutosaveStatus from "./npn-autosave-status";
 import NpnExpandableExample from "./npn-expandable-example";
 import NpnField from "./npn-field";
@@ -23,6 +24,7 @@ import NpnLockedImages from "./npn-locked-images";
 import NpnPreviewModal from "./npn-preview-modal";
 import NpnTagChooser from "./npn-tag-chooser";
 import NpnTagMultiSelect from "./npn-tag-multi-select";
+import NpnTagSuggestions from "./npn-tag-suggestions";
 import NpnWeeklyChallengePanel from "./npn-weekly-challenge-panel";
 
 const STYLES = ["standard", "in_depth", "reaction"];
@@ -98,6 +100,10 @@ export default class NpnImageForm extends Component {
   // tags (loaded on init); otherwise the normal tag chooser is used.
   @tracked tagsConstrained = false;
   @tracked allowedTags = [];
+  // Tags a vision model suggested for the main photograph (see
+  // suggestTagsForMainImage). Only offered; the member taps to apply.
+  @tracked suggestedTags = [];
+  @tracked suggestingTags = false;
   @tracked fields = {};
   @tracked draftId = null;
   // "image" or "weekly_challenge". A context flag, not a separate form: weekly
@@ -126,6 +132,9 @@ export default class NpnImageForm extends Component {
   // Set once the user attempts to submit, so guidance prompts escalate from
   // "neither selected, stay quiet" to "you need to choose these".
   @tracked attemptedSubmit = false;
+  // The upload the current suggestions are for, so each photograph is only
+  // looked at once and a late answer for a replaced photograph is dropped.
+  tagSuggestionsUploadId = null;
   // Edit-with-form mode: the form was opened from a published post
   // (/submit?edit=<id>) and saves back over it instead of creating a topic.
   editing = false;
@@ -940,6 +949,66 @@ export default class NpnImageForm extends Component {
     this.scheduleAutosave();
   }
 
+  // --- AI tag suggestions ------------------------------------------------------
+
+  get tagSuggestionsEnabled() {
+    return !!this.siteSettings.npn_submissions_ai_tag_suggestions_enabled;
+  }
+
+  get pendingTagSuggestions() {
+    return pendingSuggestions(this.suggestedTags, this.tags);
+  }
+
+  // Ask the server which existing tags fit the main photograph. Runs when the
+  // main image changes; never blocks or errors the form, since it's only a
+  // helper.
+  async suggestTagsForMainImage() {
+    if (!this.tagSuggestionsEnabled) {
+      return;
+    }
+    const uploadId = mainUploadId(this.images);
+    if (uploadId === this.tagSuggestionsUploadId) {
+      return;
+    }
+    this.tagSuggestionsUploadId = uploadId;
+    this.suggestedTags = [];
+    if (!uploadId) {
+      this.suggestingTags = false;
+      return;
+    }
+
+    this.suggestingTags = true;
+    let tags = [];
+    try {
+      const result = await ajax("/npn-submissions/suggest-tags", {
+        type: "POST",
+        data: { upload_id: uploadId },
+      });
+      tags = result?.tags || [];
+    } catch {
+      tags = [];
+    }
+    if (this.isDestroying || this.isDestroyed) {
+      return;
+    }
+    if (this.tagSuggestionsUploadId === uploadId) {
+      this.suggestedTags = tags;
+      this.suggestingTags = false;
+    }
+  }
+
+  @action
+  addSuggestedTag(name) {
+    if (!this.tags.includes(name)) {
+      this.updateTags([...this.tags, name]);
+    }
+  }
+
+  @action
+  addAllSuggestedTags() {
+    this.updateTags([...this.tags, ...this.pendingTagSuggestions]);
+  }
+
   @action
   updateTags(tags) {
     this.tags = (tags || []).map((tag) =>
@@ -1016,6 +1085,7 @@ export default class NpnImageForm extends Component {
   @action
   setImages(next) {
     this.images = next;
+    this.suggestTagsForMainImage();
     // If all photos are removed, drop any metadata read from them. Per-image
     // entries for individually removed images are harmless (the `photoMetadata`
     // getter only reads ids still present), so we only reset when the list empties.
@@ -1149,6 +1219,9 @@ export default class NpnImageForm extends Component {
     this.photoMetadataChecked = false;
     this.photoMetadataUsed = false;
     this.tags = [];
+    this.suggestedTags = [];
+    this.suggestingTags = false;
+    this.tagSuggestionsUploadId = null;
     this.selectedStyle = null;
     this.selectedFocus = null;
     this.processingExamplesAllowed = true;
@@ -1546,6 +1619,12 @@ export default class NpnImageForm extends Component {
             @options={{hash allowAny=false}}
           />
         {{/if}}
+        <NpnTagSuggestions
+          @suggestions={{this.pendingTagSuggestions}}
+          @loading={{this.suggestingTags}}
+          @onAdd={{this.addSuggestedTag}}
+          @onAddAll={{this.addAllSuggestedTags}}
+        />
         {{#if this.tagsMissing}}
           <p class="npn-image-form__prompt" aria-live="polite">
             {{i18n "npn_submissions.form.prompts.add_tags"}}

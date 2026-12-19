@@ -2820,3 +2820,44 @@ body.npn-wall-walk-open {
     flex: 1;
   }
 }
+
+// AI tag suggestions under the tag picker (npn-tag-suggestions.gjs).
+.npn-tag-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4em;
+  align-items: center;
+  margin-top: 0.5em;
+  font-size: var(--font-down-1);
+
+  &__label {
+    color: var(--primary-medium);
+
+    &.is-loading {
+      font-style: italic;
+    }
+  }
+
+  &__tag {
+    display: inline-flex;
+    gap: 0.25em;
+    align-items: center;
+    padding: 0.2em 0.7em;
+    border: 1px dashed var(--tertiary);
+    border-radius: 999px;
+    background: var(--secondary);
+    color: var(--primary-high);
+    cursor: pointer;
+
+    &:hover,
+    &:focus-visible {
+      background: var(--tertiary-very-low);
+      color: var(--primary);
+    }
+  }
+
+  &__all {
+    padding: 0.2em 0.4em;
+    color: var(--tertiary);
+  }
+}

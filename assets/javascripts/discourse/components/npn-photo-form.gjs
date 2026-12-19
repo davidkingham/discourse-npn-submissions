@@ -23,6 +23,7 @@ import NpnImageList from "./npn-image-list";
 import NpnLockedImages from "./npn-locked-images";
 import NpnTagChooser from "./npn-tag-chooser";
 import NpnTagMultiSelect from "./npn-tag-multi-select";
+import NpnTagSuggestions from "./npn-tag-suggestions";
 import NpnWeeklyChallengePanel from "./npn-weekly-challenge-panel";
 
 // Things a member could ask critics, as form.chips.<focus>.<key> entries (the
@@ -270,6 +271,7 @@ export default class NpnPhotoForm extends NpnImageForm {
     return this.allowedTags.map((name) => ({
       name,
       selected: this.tags.includes(name),
+      suggested: this.pendingTagSuggestions.includes(name),
     }));
   }
 
@@ -800,7 +802,8 @@ export default class NpnPhotoForm extends NpnImageForm {
                   <button
                     type="button"
                     class="npn-photo-form__pill npn-photo-form__tag-chip
-                      {{if tag.selected 'is-selected'}}"
+                      {{if tag.selected 'is-selected'}}
+                      {{if tag.suggested 'is-suggested'}}"
                     aria-pressed={{if tag.selected "true" "false"}}
                     {{on "click" (fn this.toggleTag tag.name)}}
                   >{{dDiscourseTag tag.name noHref=true}}</button>
@@ -820,6 +823,12 @@ export default class NpnPhotoForm extends NpnImageForm {
                 @options={{hash allowAny=false}}
               />
             {{/if}}
+            <NpnTagSuggestions
+              @suggestions={{this.pendingTagSuggestions}}
+              @loading={{this.suggestingTags}}
+              @onAdd={{this.addSuggestedTag}}
+              @onAddAll={{this.addAllSuggestedTags}}
+            />
             {{#if this.tagsMissing}}
               <p class="npn-image-form__prompt" aria-live="polite">
                 {{i18n "npn_submissions.form.prompts.add_tags"}}

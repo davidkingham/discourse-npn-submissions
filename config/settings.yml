@@ -55,6 +55,30 @@ plugins:
     type: tag_group_list
     client: true
 
+  npn_submissions_ai_tag_suggestions_enabled:
+    default: false
+    client: true
+
+  npn_submissions_ai_tag_suggestions_llm_model_id:
+    default: 0
+    type: integer
+    client: false
+    min: 0
+
+  npn_submissions_ai_tag_suggestions_max:
+    default: 3
+    type: integer
+    client: false
+    min: 1
+    max: 10
+
+  npn_submissions_ai_tag_suggestions_daily_limit:
+    default: 30
+    type: integer
+    client: false
+    min: 1
+    max: 500
+
   npn_submissions_project_tag:
     default: ""
     type: tag

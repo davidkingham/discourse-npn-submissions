@@ -11,6 +11,7 @@ DiscourseNpnSubmissions::Engine.routes.draw do
   get "/npn-submissions/daily-limit" => "submissions#daily_limit"
   get "/npn-submissions/descriptive-tags" => "submissions#descriptive_tags"
   get "/npn-submissions/weekly-challenge" => "submissions#weekly_challenge"
+  post "/npn-submissions/suggest-tags" => "submissions#suggest_tags"
 
   get "/npn-submissions/drafts" => "drafts#index"
   post "/npn-submissions/drafts" => "drafts#create"
