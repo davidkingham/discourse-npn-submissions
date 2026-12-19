@@ -373,6 +373,9 @@ module DiscourseNpnSubmissions
     # submissions, and every applied tag (the user's tags plus the auto-added
     # Weekly Challenge tag) must already exist; this path never creates tags.
     def validate_tags!(submission)
+      # An image set takes no descriptive tags (see #image_set?).
+      return validate_applied_tags!(submission) if image_set?(submission)
+
       user_tags = submission.descriptive_tag_names
 
       if user_tags.empty? && Submission::TAG_REQUIRED_TYPES.include?(submission.submission_type)
@@ -388,6 +391,10 @@ module DiscourseNpnSubmissions
         end
       end
 
+      validate_applied_tags!(submission)
+    end
+
+    def validate_applied_tags!(submission)
       applied = applied_tag_names(submission)
       return if applied.empty?
 
@@ -400,10 +407,17 @@ module DiscourseNpnSubmissions
     # weekly_challenge, Project tag for project). Deduped, and never invents
     # anything beyond the admin-configured auto tag.
     def applied_tag_names(submission)
-      names = submission.descriptive_tag_names
+      names = image_set?(submission) ? [] : submission.descriptive_tag_names
       auto = auto_applied_tag(submission)
       names = (names + [auto]).reject(&:blank?).uniq if auto.present?
       names
+    end
+
+    # An entry to a challenge that asks for a set of images (the Year-End
+    # Showcase): a member's favorites across genres. It takes no descriptive
+    # tags, so it stays out of the genre lists moderators pick from.
+    def image_set?(submission)
+      WeeklyChallengeInfo.image_limits_for_submission(submission).present?
     end
 
     def auto_applied_tag(submission)
