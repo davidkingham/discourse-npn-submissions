@@ -824,8 +824,15 @@ export default class NpnImageForm extends Component {
     return this.attemptedSubmit && this.title.trim().length === 0;
   }
 
+  // A set of favorites (the Year-End Showcase) spans genres and is never an
+  // Editors' Pick candidate, so it takes no descriptive tags. The backend
+  // drops any that arrive anyway.
+  get tagsRequired() {
+    return !this.imageSet;
+  }
+
   get tagsMissing() {
-    return this.attemptedSubmit && this.tags.length === 0;
+    return this.attemptedSubmit && this.tagsRequired && this.tags.length === 0;
   }
 
   // Mirrors the backend's required-field rules so we can guide inline instead of
@@ -849,7 +856,7 @@ export default class NpnImageForm extends Component {
     if (this.title.trim().length === 0) {
       return false;
     }
-    if (this.tags.length === 0) {
+    if (this.tagsRequired && this.tags.length === 0) {
       return false;
     }
     if (!this.selectedStyle || !this.selectedFocus) {
@@ -886,7 +893,7 @@ export default class NpnImageForm extends Component {
         selector: "#npn-title",
       });
     }
-    if (this.tags.length === 0) {
+    if (this.tagsRequired && this.tags.length === 0) {
       missing.push({
         label: i18n("npn_submissions.form.tags_label"),
         selector: "#npn-tags-field",
@@ -1589,48 +1596,50 @@ export default class NpnImageForm extends Component {
         {{/if}}
       </div>
 
-      <div
-        id="npn-tags-field"
-        class="npn-image-form__field
-          {{if this.tagsMissing 'npn-image-form__field--needs-attention'}}"
-      >
-        <label>
-          {{i18n "npn_submissions.form.tags_label"}}
-          <span class="npn-required">{{i18n
-              "npn_submissions.form.required"
-            }}</span>
-        </label>
-        {{! Tag-aware chooser subclasses route both dropdown rows and the
-        selected-pill chips through `dDiscourseTag`, so the Tag Icons theme
-        component's `replaceTagRenderer` override carries icons into the
-        chooser without this plugin reading any theme settings. See
-        npn-tag-multi-select.js / npn-tag-chooser.js. }}
-        {{#if this.tagsConstrained}}
-          <NpnTagMultiSelect
-            @value={{this.tags}}
-            @content={{this.allowedTagContent}}
-            @onChange={{this.updateTags}}
-            @options={{hash filterable=true}}
+      {{#if this.tagsRequired}}
+        <div
+          id="npn-tags-field"
+          class="npn-image-form__field
+            {{if this.tagsMissing 'npn-image-form__field--needs-attention'}}"
+        >
+          <label>
+            {{i18n "npn_submissions.form.tags_label"}}
+            <span class="npn-required">{{i18n
+                "npn_submissions.form.required"
+              }}</span>
+          </label>
+          {{! Tag-aware chooser subclasses route both dropdown rows and the
+          selected-pill chips through `dDiscourseTag`, so the Tag Icons theme
+          component's `replaceTagRenderer` override carries icons into the
+          chooser without this plugin reading any theme settings. See
+          npn-tag-multi-select.js / npn-tag-chooser.js. }}
+          {{#if this.tagsConstrained}}
+            <NpnTagMultiSelect
+              @value={{this.tags}}
+              @content={{this.allowedTagContent}}
+              @onChange={{this.updateTags}}
+              @options={{hash filterable=true}}
+            />
+          {{else}}
+            <NpnTagChooser
+              @tags={{this.tags}}
+              @onChange={{this.updateTags}}
+              @options={{hash allowAny=false}}
+            />
+          {{/if}}
+          <NpnTagSuggestions
+            @suggestions={{this.pendingTagSuggestions}}
+            @loading={{this.suggestingTags}}
+            @onAdd={{this.addSuggestedTag}}
+            @onAddAll={{this.addAllSuggestedTags}}
           />
-        {{else}}
-          <NpnTagChooser
-            @tags={{this.tags}}
-            @onChange={{this.updateTags}}
-            @options={{hash allowAny=false}}
-          />
-        {{/if}}
-        <NpnTagSuggestions
-          @suggestions={{this.pendingTagSuggestions}}
-          @loading={{this.suggestingTags}}
-          @onAdd={{this.addSuggestedTag}}
-          @onAddAll={{this.addAllSuggestedTags}}
-        />
-        {{#if this.tagsMissing}}
-          <p class="npn-image-form__prompt" aria-live="polite">
-            {{i18n "npn_submissions.form.prompts.add_tags"}}
-          </p>
-        {{/if}}
-      </div>
+          {{#if this.tagsMissing}}
+            <p class="npn-image-form__prompt" aria-live="polite">
+              {{i18n "npn_submissions.form.prompts.add_tags"}}
+            </p>
+          {{/if}}
+        </div>
+      {{/if}}
 
       <h3 class="npn-form-section">
         {{i18n "npn_submissions.form.sections.critique_direction"}}

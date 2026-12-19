@@ -784,57 +784,59 @@ export default class NpnPhotoForm extends NpnImageForm {
             {{/if}}
           </div>
 
-          <div
-            id="npn-tags-field"
-            class="npn-photo-form__tags
-              {{if this.tagsMissing 'needs-attention'}}"
-          >
-            <span id="npn-tags-label" class="npn-photo-form__label">
-              {{i18n "npn_submissions.photo_form.tags.label"}}
-            </span>
-            {{#if this.showTagChips}}
-              <div
-                class="npn-photo-form__tag-chips"
-                role="group"
-                aria-labelledby="npn-tags-label"
-              >
-                {{#each this.tagChips key="name" as |tag|}}
-                  <button
-                    type="button"
-                    class="npn-photo-form__pill npn-photo-form__tag-chip
-                      {{if tag.selected 'is-selected'}}
-                      {{if tag.suggested 'is-suggested'}}"
-                    aria-pressed={{if tag.selected "true" "false"}}
-                    {{on "click" (fn this.toggleTag tag.name)}}
-                  >{{dDiscourseTag tag.name noHref=true}}</button>
-                {{/each}}
-              </div>
-            {{else if this.tagsConstrained}}
-              <NpnTagMultiSelect
-                @value={{this.tags}}
-                @content={{this.allowedTagContent}}
-                @onChange={{this.updateTags}}
-                @options={{hash filterable=true}}
+          {{#if this.tagsRequired}}
+            <div
+              id="npn-tags-field"
+              class="npn-photo-form__tags
+                {{if this.tagsMissing 'needs-attention'}}"
+            >
+              <span id="npn-tags-label" class="npn-photo-form__label">
+                {{i18n "npn_submissions.photo_form.tags.label"}}
+              </span>
+              {{#if this.showTagChips}}
+                <div
+                  class="npn-photo-form__tag-chips"
+                  role="group"
+                  aria-labelledby="npn-tags-label"
+                >
+                  {{#each this.tagChips key="name" as |tag|}}
+                    <button
+                      type="button"
+                      class="npn-photo-form__pill npn-photo-form__tag-chip
+                        {{if tag.selected 'is-selected'}}
+                        {{if tag.suggested 'is-suggested'}}"
+                      aria-pressed={{if tag.selected "true" "false"}}
+                      {{on "click" (fn this.toggleTag tag.name)}}
+                    >{{dDiscourseTag tag.name noHref=true}}</button>
+                  {{/each}}
+                </div>
+              {{else if this.tagsConstrained}}
+                <NpnTagMultiSelect
+                  @value={{this.tags}}
+                  @content={{this.allowedTagContent}}
+                  @onChange={{this.updateTags}}
+                  @options={{hash filterable=true}}
+                />
+              {{else}}
+                <NpnTagChooser
+                  @tags={{this.tags}}
+                  @onChange={{this.updateTags}}
+                  @options={{hash allowAny=false}}
+                />
+              {{/if}}
+              <NpnTagSuggestions
+                @suggestions={{this.pendingTagSuggestions}}
+                @loading={{this.suggestingTags}}
+                @onAdd={{this.addSuggestedTag}}
+                @onAddAll={{this.addAllSuggestedTags}}
               />
-            {{else}}
-              <NpnTagChooser
-                @tags={{this.tags}}
-                @onChange={{this.updateTags}}
-                @options={{hash allowAny=false}}
-              />
-            {{/if}}
-            <NpnTagSuggestions
-              @suggestions={{this.pendingTagSuggestions}}
-              @loading={{this.suggestingTags}}
-              @onAdd={{this.addSuggestedTag}}
-              @onAddAll={{this.addAllSuggestedTags}}
-            />
-            {{#if this.tagsMissing}}
-              <p class="npn-image-form__prompt" aria-live="polite">
-                {{i18n "npn_submissions.form.prompts.add_tags"}}
-              </p>
-            {{/if}}
-          </div>
+              {{#if this.tagsMissing}}
+                <p class="npn-image-form__prompt" aria-live="polite">
+                  {{i18n "npn_submissions.form.prompts.add_tags"}}
+                </p>
+              {{/if}}
+            </div>
+          {{/if}}
 
           <NpnExpandableExample
             @summary={{i18n "npn_submissions.form.specs.summary"}}
