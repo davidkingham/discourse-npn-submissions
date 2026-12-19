@@ -104,6 +104,13 @@ export default class NpnImageForm extends Component {
   // suggestTagsForMainImage). Only offered; the member taps to apply.
   @tracked suggestedTags = [];
   @tracked suggestingTags = false;
+  // The upload the member asked for suggestions on. Nothing is sent to the
+  // model until they tap "Suggest tags", so each photograph is only looked at
+  // when asked, and a late answer for a replaced photograph is dropped.
+  @tracked tagSuggestionsUploadId = null;
+  // True once the model answered for tagSuggestionsUploadId, so an empty
+  // answer can say so instead of showing nothing.
+  @tracked tagSuggestionsAnswered = false;
   @tracked fields = {};
   @tracked draftId = null;
   // "image" or "weekly_challenge". A context flag, not a separate form: weekly
@@ -132,9 +139,6 @@ export default class NpnImageForm extends Component {
   // Set once the user attempts to submit, so guidance prompts escalate from
   // "neither selected, stay quiet" to "you need to choose these".
   @tracked attemptedSubmit = false;
-  // The upload the current suggestions are for, so each photograph is only
-  // looked at once and a late answer for a replaced photograph is dropped.
-  tagSuggestionsUploadId = null;
   // Edit-with-form mode: the form was opened from a published post
   // (/submit?edit=<id>) and saves back over it instead of creating a topic.
   editing = false;
@@ -959,24 +963,51 @@ export default class NpnImageForm extends Component {
     return pendingSuggestions(this.suggestedTags, this.tags);
   }
 
-  // Ask the server which existing tags fit the main photograph. Runs when the
-  // main image changes; never blocks or errors the form, since it's only a
-  // helper.
+  // The "Suggest tags" button shows once there is a main photograph the
+  // member hasn't asked about yet.
+  get canAskForTagSuggestions() {
+    if (!this.tagSuggestionsEnabled || this.imagesLocked) {
+      return false;
+    }
+    const uploadId = mainUploadId(this.images);
+    return !!uploadId && uploadId !== this.tagSuggestionsUploadId;
+  }
+
+  get tagSuggestionsEmpty() {
+    return (
+      this.tagSuggestionsAnswered &&
+      !this.suggestingTags &&
+      this.suggestedTags.length === 0 &&
+      this.tagSuggestionsUploadId === mainUploadId(this.images)
+    );
+  }
+
+  // When the main photograph changes, drop suggestions made for the old one.
+  // Nothing is sent: the member asks again with the button if they want.
+  forgetStaleTagSuggestions() {
+    if (
+      this.tagSuggestionsUploadId &&
+      this.tagSuggestionsUploadId !== mainUploadId(this.images)
+    ) {
+      this.tagSuggestionsUploadId = null;
+      this.tagSuggestionsAnswered = false;
+      this.suggestedTags = [];
+      this.suggestingTags = false;
+    }
+  }
+
+  // Ask the server which existing tags fit the main photograph. Only runs
+  // when the member taps "Suggest tags"; never blocks or errors the form,
+  // since it's only a helper.
+  @action
   async suggestTagsForMainImage() {
-    if (!this.tagSuggestionsEnabled) {
+    if (!this.canAskForTagSuggestions) {
       return;
     }
     const uploadId = mainUploadId(this.images);
-    if (uploadId === this.tagSuggestionsUploadId) {
-      return;
-    }
     this.tagSuggestionsUploadId = uploadId;
+    this.tagSuggestionsAnswered = false;
     this.suggestedTags = [];
-    if (!uploadId) {
-      this.suggestingTags = false;
-      return;
-    }
-
     this.suggestingTags = true;
     let tags = [];
     try {
@@ -994,6 +1025,7 @@ export default class NpnImageForm extends Component {
     if (this.tagSuggestionsUploadId === uploadId) {
       this.suggestedTags = tags;
       this.suggestingTags = false;
+      this.tagSuggestionsAnswered = true;
     }
   }
 
@@ -1085,7 +1117,7 @@ export default class NpnImageForm extends Component {
   @action
   setImages(next) {
     this.images = next;
-    this.suggestTagsForMainImage();
+    this.forgetStaleTagSuggestions();
     // If all photos are removed, drop any metadata read from them. Per-image
     // entries for individually removed images are harmless (the `photoMetadata`
     // getter only reads ids still present), so we only reset when the list empties.
@@ -1222,6 +1254,7 @@ export default class NpnImageForm extends Component {
     this.suggestedTags = [];
     this.suggestingTags = false;
     this.tagSuggestionsUploadId = null;
+    this.tagSuggestionsAnswered = false;
     this.selectedStyle = null;
     this.selectedFocus = null;
     this.processingExamplesAllowed = true;
@@ -1622,6 +1655,9 @@ export default class NpnImageForm extends Component {
         <NpnTagSuggestions
           @suggestions={{this.pendingTagSuggestions}}
           @loading={{this.suggestingTags}}
+          @canAsk={{this.canAskForTagSuggestions}}
+          @onAsk={{this.suggestTagsForMainImage}}
+          @empty={{this.tagSuggestionsEmpty}}
           @onAdd={{this.addSuggestedTag}}
           @onAddAll={{this.addAllSuggestedTags}}
         />

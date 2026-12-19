@@ -2861,3 +2861,10 @@ body.npn-wall-walk-open {
     color: var(--tertiary);
   }
 }
+
+.npn-tag-suggestions--ask {
+  .npn-tag-suggestions__help {
+    flex: 1 1 16em;
+    color: var(--primary-medium);
+  }
+}

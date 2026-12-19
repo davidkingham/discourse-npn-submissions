@@ -511,6 +511,9 @@ en:
         title_label: "Image Title"
         tags_label: "Descriptive Tags"
         tag_suggestions:
+          ask: "Suggest tags"
+          ask_help: "Sends this photograph to an AI model (Anthropic's Claude) to suggest tags from our list. It isn't used to train AI, and nothing is added until you choose."
+          none: "No tag ideas for this photograph. Please choose from the list."
           loading: "Looking at your photograph for tag ideas…"
           label: "Suggested:"
           add: "Add the %{tag} tag"

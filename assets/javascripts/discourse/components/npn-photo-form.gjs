@@ -826,6 +826,9 @@ export default class NpnPhotoForm extends NpnImageForm {
             <NpnTagSuggestions
               @suggestions={{this.pendingTagSuggestions}}
               @loading={{this.suggestingTags}}
+              @canAsk={{this.canAskForTagSuggestions}}
+              @onAsk={{this.suggestTagsForMainImage}}
+              @empty={{this.tagSuggestionsEmpty}}
               @onAdd={{this.addSuggestedTag}}
               @onAddAll={{this.addAllSuggestedTags}}
             />
