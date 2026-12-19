@@ -509,6 +509,20 @@ describe DiscourseNpnSubmissions::Submitter do
         )
       end
 
+      it "accepts a set with no descriptive tags" do
+        tagless = set_attrs(3)
+        tagless[:data] = tagless[:data].merge("tags" => [])
+        submission = described_class.call(user: user, attrs: tagless)
+        expect(Topic.find(submission.topic_id).tags.pluck(:name)).to contain_exactly(
+          "weekly-challenge",
+        )
+      end
+
+      it "drops descriptive tags sent with a set" do
+        tagged = described_class.call(user: user, attrs: set_attrs(3))
+        expect(Topic.find(tagged.topic_id).tags.pluck(:name)).to contain_exactly("weekly-challenge")
+      end
+
       it "leaves Image for Critique on its normal limit" do
         expect {
           described_class.call(user: user, attrs: set_attrs(3, type: "image"))
