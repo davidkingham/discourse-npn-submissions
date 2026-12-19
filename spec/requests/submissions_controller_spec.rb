@@ -290,7 +290,7 @@ describe DiscourseNpnSubmissions::SubmissionsController do
     end
 
     it "returns the suggested tags for the member's own upload" do
-      suggester.expects(:suggest).with(user: user, upload: upload).returns(["landscape"])
+      suggester.expects(:suggest).with(upload: upload).returns(["landscape"])
       sign_in(user)
 
       post "/npn-submissions/suggest-tags.json", params: { upload_id: upload.id }
