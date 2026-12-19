@@ -229,6 +229,16 @@ between the plugins):
   ask. The New Members Area form stores its ask under the `feedback` key (its
   heading is "Feedback Welcome"); `npn_feedback_requested` falls back to it, so
   the pinned ask populates for new-member images too.
+- `npn_feedback_focus` (`artistic_expressive`, `technical_help`,
+  `artistic_technical`) drives the workspace's guidance. For Artistic /
+  Expressive image submissions the workspace and the regular reply composer
+  ask critics to start with how the image feels. This plugin does its half in
+  the generated post: `PostBuilder::FOCUS_DESCRIPTORS` adds one line under the
+  Feedback Focus row of the guidance block ("Please respond to how the image
+  feels and what it communicates…"). Only Artistic has a descriptor; it applies
+  to new and form-edited posts, and existing posts keep their text. The form's
+  Artistic card is worded to match: composition and processing stay in scope,
+  in service of the mood.
 
 Net effect: **New Members Area images receive the same critique workspace as
 regular critiques** — full-resolution canvas and pinned ask — while remaining
