@@ -59,11 +59,9 @@ plugins:
     default: false
     client: true
 
-  npn_submissions_ai_tag_suggestions_llm_model_id:
-    default: 0
-    type: integer
+  npn_submissions_tag_suggester_url:
+    default: ""
     client: false
-    min: 0
 
   npn_submissions_ai_tag_suggestions_max:
     default: 3

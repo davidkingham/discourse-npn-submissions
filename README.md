@@ -89,8 +89,8 @@ to the wrong place.
 | Setting | Default | Purpose |
 | --- | --- | --- |
 | `npn_submissions_descriptive_tag_group` | "" | Restrict the user's descriptive-tag picker to a tag group. |
-| `npn_submissions_ai_tag_suggestions_enabled` | `false` | When a member adds a photograph to the Image Critique / Weekly Challenge form (classic or photo-first), a vision model in Discourse AI suggests descriptive tags under the tag picker. Suggestions come only from existing tags (the descriptive tag group when set, else the 150 most-used tags, minus the weekly challenge and project tags). Nothing is applied until the member taps a suggestion. Needs Discourse AI enabled with an LLM that has vision on. |
-| `npn_submissions_ai_tag_suggestions_llm_model_id` | `0` | Discourse AI LLM id for tag suggestions (Admin > Plugins > Discourse AI > LLMs). `0` uses `ai_default_llm_model`. If the model can't see images, the form shows no suggestions. |
+| `npn_submissions_ai_tag_suggestions_enabled` | `false` | When a member adds a photograph to the Image Critique / Weekly Challenge form (classic or photo-first), suggest descriptive tags under the tag picker. The photograph is looked at by the NPN tag suggester, a small service on the forum's own server (see [`tagger/`](tagger/README.md)); it is not sent to any outside service. Suggestions come only from existing tags (the descriptive tag group when set, else the 150 most-used tags, minus the weekly challenge and project tags). Nothing is applied until the member taps a suggestion. |
+| `npn_submissions_tag_suggester_url` | "" | Address of the tag suggester, e.g. `http://172.17.0.1:8765`. Blank turns suggestions off. |
 | `npn_submissions_ai_tag_suggestions_max` | `3` (1–10) | Most tags suggested per photograph. |
 | `npn_submissions_ai_tag_suggestions_daily_limit` | `30` (1–500) | Suggestion requests per member per day; over the limit the form quietly shows none. |
 | `npn_submissions_enforce_daily_limit` | `true` | One **critique** submission per user per local calendar day (the three critique types share the limit; Introduction / New Members Area image / Help are exempt; admins bypass; moderators do not). |

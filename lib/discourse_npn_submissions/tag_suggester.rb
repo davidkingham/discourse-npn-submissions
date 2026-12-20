@@ -1,21 +1,22 @@
 # frozen_string_literal: true
 
 module DiscourseNpnSubmissions
-  # Suggests descriptive tags for a submitted photograph by showing it to a
-  # vision-capable LLM configured in Discourse AI. Suggestions are limited to
-  # tags that already exist (the descriptive tag group when one is set, else
-  # the forum's most-used tags), so the model can never invent a tag. The form
-  # only offers them; the member decides which to apply.
+  # Suggests descriptive tags for a submitted photograph by sending it to the
+  # NPN tag suggester: a small service that runs on the forum's own server
+  # (see tagger/ in this repository), so photographs never go to an outside
+  # company. Suggestions are limited to tags that already exist (the
+  # descriptive tag group when one is set, else the forum's most-used tags).
+  # The form only offers them; the member decides which to apply.
   module TagSuggester
     class Unavailable < StandardError
     end
 
-    FEATURE_NAME = "npn_tag_suggestions"
-
-    # Without a descriptive tag group, offer the model this many of the
-    # forum's most-used tags. Keeps the prompt small and the vocabulary to
-    # tags members actually use.
+    # Without a descriptive tag group, accept this many of the forum's
+    # most-used tags.
     MAX_UNCONSTRAINED_CANDIDATES = 150
+
+    OPEN_TIMEOUT = 2
+    READ_TIMEOUT = 8
 
     module_function
 
@@ -23,44 +24,28 @@ module DiscourseNpnSubmissions
       SiteSetting.npn_submissions_ai_tag_suggestions_enabled
     end
 
-    # Discourse AI ships with core but may be switched off, or have no model
-    # that can see images.
     def available?
-      enabled? && llm_model.present?
+      enabled? && service_uri.present?
     end
 
-    def llm_model
-      return nil unless defined?(::LlmModel) && defined?(::DiscourseAi::Completions::Llm)
-      if SiteSetting.respond_to?(:discourse_ai_enabled) && !SiteSetting.discourse_ai_enabled
-        return nil
-      end
+    # The suggester's address, set by an admin. It is reached directly (it
+    # lives on the private Docker network), so only plain http(s) is accepted.
+    def service_uri
+      raw = SiteSetting.npn_submissions_tag_suggester_url.to_s.strip
+      return nil if raw.blank?
 
-      id = SiteSetting.npn_submissions_ai_tag_suggestions_llm_model_id.to_i
-      if id.zero? && SiteSetting.respond_to?(:ai_default_llm_model)
-        id = SiteSetting.ai_default_llm_model.to_i
-      end
-      return nil if id.zero?
-
-      model = ::LlmModel.find_by(id: id)
-      return nil if model.nil? || !sees_images?(model)
-      model
-    end
-
-    def sees_images?(model)
-      if model.respond_to?(:agent_image_capable?)
-        model.agent_image_capable?
-      elsif model.respond_to?(:vision_enabled?)
-        model.vision_enabled?
-      else
-        false
-      end
+      uri = URI.parse(raw)
+      return nil unless uri.is_a?(URI::HTTP) && uri.host.present?
+      uri
+    rescue URI::InvalidURIError
+      nil
     end
 
     def max_suggestions
       SiteSetting.npn_submissions_ai_tag_suggestions_max.to_i.clamp(1, 10)
     end
 
-    # Tags the model may choose from. Tags the server adds on its own (weekly
+    # Tags that may be suggested. Tags the server adds on its own (weekly
     # challenge, project) are left out, since the member never picks them.
     def candidate_tags
       names =
@@ -85,80 +70,59 @@ module DiscourseNpnSubmissions
     end
 
     # Returns an array of existing tag names (possibly empty).
-    def suggest(user:, upload:)
-      model = llm_model
-      raise Unavailable if model.nil?
+    def suggest(upload:)
+      uri = service_uri
+      raise Unavailable if uri.nil?
 
       candidates = candidate_tags
       return [] if candidates.empty?
 
-      prompt =
-        ::DiscourseAi::Completions::Prompt.new(
-          system_prompt(candidates),
-          messages: [
-            {
-              type: :user,
-              content: [
-                "Which of the allowed tags describe this photograph?",
-                { upload_id: upload.id },
-              ],
-            },
-          ],
-        )
+      bytes = image_bytes(upload)
+      raise Unavailable if bytes.blank?
 
-      response =
-        ::DiscourseAi::Completions::Llm.proxy(model).generate(
-          prompt,
-          user: user,
-          feature_name: FEATURE_NAME,
-          max_tokens: 300,
-        )
-
-      parse(response_text(response), candidates)
+      parse(request_tags(uri, bytes), candidates)
     end
 
-    def system_prompt(candidates)
-      <<~PROMPT
-        You help nature photographers tag a photograph they are posting for critique.
-        Look at the photograph and choose the tags from the allowed list that clearly describe it: its main subject, its genre, and whether it is black and white.
-        Choose at most #{max_suggestions} tags, most important first. Only choose a tag you are confident about. Never invent a tag that is not on the list.
-        Reply with a JSON array of tag names and nothing else, for example ["landscape", "mountains"]. Reply [] if none fit.
-
-        Allowed tags:
-        #{candidates.join("\n")}
-      PROMPT
-    end
-
-    def response_text(response)
-      case response
-      when String
-        response
-      when Array
-        response.select { |part| part.is_a?(String) }.join
+    def image_bytes(upload)
+      store = Discourse.store
+      if store.external?
+        file = store.download(upload)
+        file&.read
       else
-        response.respond_to?(:to_str) ? response.to_str : ""
+        path = store.path_for(upload)
+        path && File.exist?(path) ? File.binread(path) : nil
       end
+    ensure
+      file&.close if file.respond_to?(:close)
     end
 
-    # Pulls tag names out of the reply and keeps only allowed ones, in the
-    # model's order, matched case-insensitively and returned with the tag's
-    # real spelling. Tolerates a reply that is a bare list rather than JSON.
-    def parse(text, candidates)
-      text = text.to_s
-      names =
-        begin
-          json = text[/\[.*\]/m]
-          parsed = json ? JSON.parse(json) : nil
-          parsed.is_a?(Array) ? parsed : nil
-        rescue JSON::ParserError
-          nil
-        end
-      names ||= text.split(/[\n,]/)
+    def request_tags(uri, bytes)
+      endpoint = uri.dup
+      endpoint.path = "#{uri.path.to_s.chomp("/")}/suggest"
 
+      http = Net::HTTP.new(endpoint.host, endpoint.port)
+      http.use_ssl = endpoint.scheme == "https"
+      http.open_timeout = OPEN_TIMEOUT
+      http.read_timeout = READ_TIMEOUT
+
+      request = Net::HTTP::Post.new(endpoint.request_uri)
+      request["Content-Type"] = "application/octet-stream"
+      request.body = bytes
+
+      response = http.request(request)
+      raise Unavailable, "tag suggester answered #{response.code}" if response.code.to_i != 200
+
+      JSON.parse(response.body)["tags"]
+    rescue JSON::ParserError, SocketError, SystemCallError, Timeout::Error, IOError => e
+      raise Unavailable, e.message
+    end
+
+    # Keeps only allowed tags, in the suggester's order, matched
+    # case-insensitively and returned with the tag's real spelling.
+    def parse(names, candidates)
       by_lowercase = candidates.index_by(&:downcase)
-      names
-        .map { |name| name.to_s.strip.delete_prefix("#").delete('"').strip.downcase }
-        .filter_map { |name| by_lowercase[name] }
+      Array(names)
+        .filter_map { |name| by_lowercase[name.to_s.strip.downcase] }
         .uniq
         .first(max_suggestions)
     end

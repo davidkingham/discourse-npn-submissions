@@ -142,11 +142,11 @@ module DiscourseNpnSubmissions
     end
 
     # POST /npn-submissions/suggest-tags
-    # Asks a vision model in Discourse AI which existing descriptive tags fit
-    # the member's photograph. Only suggests: the form shows the tags and the
-    # member chooses which to apply. Always answers with a tag list (empty when
-    # the feature is off or the model fails), so the form never shows an error
-    # for an optional helper.
+    # Asks the NPN tag suggester (a small service on the forum's own server)
+    # which existing descriptive tags fit the member's photograph. Only
+    # suggests: the form shows the tags and the member chooses which to apply.
+    # Always answers with a tag list (empty when the feature is off or the
+    # suggester fails), so the form never shows an error for an optional helper.
     def suggest_tags
       raise Discourse::InvalidAccess unless Policy.can_submit?(current_user)
       return render(json: { tags: [] }) unless TagSuggester.available?
@@ -162,7 +162,7 @@ module DiscourseNpnSubmissions
         1.day,
       ).performed!
 
-      render json: { tags: TagSuggester.suggest(user: current_user, upload: upload) }
+      render json: { tags: TagSuggester.suggest(upload: upload) }
     rescue RateLimiter::LimitExceeded, TagSuggester::Unavailable
       render json: { tags: [] }
     rescue Discourse::InvalidAccess, Discourse::NotFound, ActionController::ParameterMissing
