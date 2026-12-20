@@ -93,6 +93,7 @@ module DiscourseNpnSubmissions
 
       if source.respond_to?(:read)
         begin
+          source.binmode if source.respond_to?(:binmode)
           source.rewind if source.respond_to?(:rewind)
           source.read
         ensure
