@@ -65,6 +65,35 @@ describe DiscourseNpnSubmissions::TagSuggester do
     end
   end
 
+  describe ".image_bytes" do
+    fab!(:upload)
+    let(:path) { file_from_fixtures("logo.png").path }
+    let(:store) { stub(external?: true) }
+
+    before { Discourse.stubs(:store).returns(store) }
+
+    it "reads the cached path an external store hands back" do
+      store.stubs(:download).with(upload).returns(path)
+      expect(described_class.image_bytes(upload)).to eq(File.binread(path))
+    end
+
+    it "reads an open file from stores that hand one back" do
+      store.stubs(:download).with(upload).returns(File.open(path))
+      expect(described_class.image_bytes(upload)).to eq(File.binread(path))
+    end
+
+    it "reads a local upload from disk" do
+      store.stubs(:external?).returns(false)
+      store.stubs(:path_for).with(upload).returns(path)
+      expect(described_class.image_bytes(upload)).to eq(File.binread(path))
+    end
+
+    it "is nil when the download fails" do
+      store.stubs(:download).with(upload).returns(nil)
+      expect(described_class.image_bytes(upload)).to be_nil
+    end
+  end
+
   describe ".suggest" do
     fab!(:upload)
 

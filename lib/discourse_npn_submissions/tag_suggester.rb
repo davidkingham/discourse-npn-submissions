@@ -83,17 +83,24 @@ module DiscourseNpnSubmissions
       parse(request_tags(uri, bytes), candidates)
     end
 
+    # The photograph's bytes. With S3 uploads the store downloads the file
+    # into its local cache and hands back the cached path (older cores handed
+    # back an open file), so both are accepted.
     def image_bytes(upload)
       store = Discourse.store
-      if store.external?
-        file = store.download(upload)
-        file&.read
-      else
-        path = store.path_for(upload)
-        path && File.exist?(path) ? File.binread(path) : nil
+      source = store.external? ? store.download(upload) : store.path_for(upload)
+      return nil if source.blank?
+
+      if source.respond_to?(:read)
+        begin
+          source.rewind if source.respond_to?(:rewind)
+          source.read
+        ensure
+          source.close if source.respond_to?(:close)
+        end
+      elsif File.exist?(source.to_s)
+        File.binread(source.to_s)
       end
-    ensure
-      file&.close if file.respond_to?(:close)
     end
 
     def request_tags(uri, bytes)
