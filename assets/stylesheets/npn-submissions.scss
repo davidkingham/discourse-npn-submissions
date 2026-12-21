@@ -2861,3 +2861,35 @@ body.npn-wall-walk-open {
     color: var(--tertiary);
   }
 }
+
+// `/submit` for a visitor who isn't signed in (npn-guest-notice.gjs): a short
+// line on who can post, then Sign in and the 14-day trial.
+.npn-guest-notice {
+  text-align: center;
+
+  &__title {
+    margin: 0 0 0.5em;
+    font-size: var(--font-up-3);
+    line-height: 1.25;
+  }
+
+  &__body {
+    max-width: 34em;
+    margin: 0 auto 1.25em;
+    color: var(--primary-high);
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75em;
+    justify-content: center;
+  }
+
+  &__note {
+    max-width: 34em;
+    margin: 1em auto 0;
+    color: var(--primary-medium);
+    font-size: var(--font-down-1);
+  }
+}

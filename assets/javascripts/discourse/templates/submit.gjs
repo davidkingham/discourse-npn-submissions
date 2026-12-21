@@ -4,6 +4,7 @@ import bodyClass from "discourse/helpers/body-class";
 import lazyHash from "discourse/helpers/lazy-hash";
 import { eq } from "discourse/truth-helpers";
 import { i18n } from "discourse-i18n";
+import NpnGuestNotice from "../components/npn-guest-notice";
 import NpnHelpForm from "../components/npn-help-form";
 import NpnImageForm from "../components/npn-image-form";
 import NpnIntroductionForm from "../components/npn-introduction-form";
@@ -85,9 +86,7 @@ export default <template>
         {{i18n "npn_submissions.errors.not_allowed"}}
       </div>
     {{else}}
-      <div class="alert alert-info">
-        {{i18n "npn_submissions.must_sign_in"}}
-      </div>
+      <NpnGuestNotice />
     {{/if}}
   </div>
 </template>

@@ -22,7 +22,12 @@ en:
           reaction:
             title: "Reaction"
             description: "Quick first impressions and gut reactions."
-      must_sign_in: "Please sign in to submit a critique."
+      guest:
+        title: "Sign in to post"
+        body: "Posting on NPN is for members. If you're a member, sign in to continue. If you're new here, you can start a 14-day trial."
+        sign_in: "Sign in"
+        trial: "Start a 14-day trial"
+        trial_note: "You enter a card to start. Nothing is charged for 14 days, and we email you before the trial ends."
       chooser:
         heading: "What would you like to do?"
         this_week: "This week: %{title}"
