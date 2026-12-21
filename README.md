@@ -106,6 +106,7 @@ to the wrong place.
 | `npn_submissions_critique_guide_url` | "" | Critique guide help link. |
 | `npn_submissions_project_guidelines_url` | "" | Project guidelines help link. |
 | `npn_submissions_weekly_challenge_url` | "" | Human-facing Weekly Challenge page. Used as the panel link, and as the fallback panel when WordPress sync is unavailable. |
+| `npn_submissions_trial_url` | NPN checkout (plan 80322) | Where the "Start a 14-day trial" button sends visitors who open `/submit` without signing in. Blank hides the button; Sign in still shows. |
 | `npn_submissions_weekly_challenge_api_url` | "" | WordPress REST endpoint for the current challenge (see [Weekly Challenge sync](#weekly-challenge-sync)). Leave blank to disable sync and use the static panel. |
 | `npn_submissions_weekly_challenge_cache_minutes` | `30` (1–1440) | How long to cache the fetched challenge data. |
 | `npn_submissions_image_set_challenge_ids` | "" | Weekly Challenge ids (the ID on the Weekly Challenges admin page) that ask for a set of images, like the year-end challenge. While one of them is the current challenge, its entry form takes a set of images (min/max below) instead of one photograph, with no "variation or comparison" option, no "Main" badge, and images numbered in the post. Entries keep these rules when edited later. |
