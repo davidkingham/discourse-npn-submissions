@@ -49,6 +49,20 @@ module DiscourseNpnSubmissions
       in_allowed_group?(user)
     end
 
+    # A signed-in account that could post if it had the right membership: not
+    # an admin, not suspended or silenced, just not in an allowed group. Free
+    # accounts, lapsed members and Nature Vision-only subscribers all land
+    # here. The forum can't tell those three apart (their plans live in
+    # Memberful), so /submit sends them to the main site's Member Hub, which
+    # shows each account its own next step.
+    def needs_membership?(user)
+      return false if user.blank?
+      return false unless enabled?
+      return false if user.admin?
+      return false if user.suspended? || user.silenced?
+      !in_allowed_group?(user)
+    end
+
     # --- Descriptive tag constraint --------------------------------------------
 
     def descriptive_tag_group_names

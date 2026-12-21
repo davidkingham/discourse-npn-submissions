@@ -108,6 +108,13 @@ after_initialize do
     DiscourseNpnSubmissions::Policy.can_submit?(object)
   end
 
+  # True for a signed-in account that can't post only because it isn't in an
+  # allowed group (free, lapsed or Nature Vision-only). /submit then points it
+  # to the Member Hub instead of a bare "no permission" line.
+  add_to_serializer(:current_user, :npn_submit_needs_membership) do
+    DiscourseNpnSubmissions::Policy.needs_membership?(object)
+  end
+
   # Expose the photographer's processing-examples preference on topic view so
   # discourse-npn-critique-reply can show/hide its Processing Example controls
   # without re-reading custom fields. Missing — older critique topics, or
