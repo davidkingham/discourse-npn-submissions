@@ -1090,13 +1090,32 @@ export default class NpnPhotoForm extends NpnImageForm {
             <span class="npn-photo-form__summary-heading">
               {{i18n "npn_submissions.photo_form.summary.heading"}}
             </span>
-            <span class="npn-photo-form__summary-title">
-              {{#if this.title}}
-                {{this.title}}
-              {{else}}
-                {{i18n "npn_submissions.photo_form.summary.untitled"}}
-              {{/if}}
-            </span>
+            {{! The title here is a preview, and members click it to change
+              it ("Untitled" drew rage clicks). It takes them to the title box
+              at the top of the form, the one place the title is typed. }}
+            <button
+              type="button"
+              class="npn-photo-form__summary-title
+                {{unless this.title 'is-untitled'}}"
+              title={{i18n "npn_submissions.photo_form.summary.title_hint"}}
+              {{on "click" (fn this.goToField "#npn-title")}}
+            >
+              <span class="npn-photo-form__summary-title-text">
+                {{#if this.title}}
+                  {{this.title}}
+                {{else}}
+                  {{i18n "npn_submissions.photo_form.summary.untitled"}}
+                {{/if}}
+              </span>
+              <span class="npn-photo-form__summary-title-edit">
+                {{dIcon "pencil"}}
+                {{#if this.title}}
+                  {{i18n "npn_submissions.photo_form.summary.edit_title"}}
+                {{else}}
+                  {{i18n "npn_submissions.photo_form.summary.add_title"}}
+                {{/if}}
+              </span>
+            </button>
             <span class="npn-photo-form__summary-meta">
               <span>{{this.summaryStyle}}</span>
               <span>{{this.summaryFocus}}</span>

@@ -121,6 +121,13 @@ body.npn-submit-page--photo-form .npn-submissions {
       .d-icon {
         font-size: 2em;
       }
+
+      // The photograph on its way, from the member's own file.
+      .npn-upload-zone__preview {
+        max-width: 100%;
+        max-height: 10em;
+        opacity: 0.85;
+      }
     }
 
     // With one photograph: shown whole, on a mat, as wide as the column.
@@ -166,6 +173,10 @@ body.npn-submit-page--photo-form .npn-submissions {
       padding: 0.35em 0;
       border: 0;
       background: none;
+
+      .npn-upload-zone__preview {
+        max-height: 2.5em;
+      }
     }
 
     .npn-image-form__add-more-help {
@@ -495,11 +506,51 @@ body.npn-submit-page--photo-form .npn-submissions {
     font-weight: 600;
   }
 
+  // The title in the preview card is a button to the title box at the top.
+  // It reads as the title, with a quiet "Edit" (or "Add a title") beside it.
   &__summary-title {
-    font-family: var(--heading-font-family);
-    font-size: var(--font-up-1);
-    font-weight: 600;
-    overflow-wrap: anywhere;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.1em 0.6em;
+    align-items: baseline;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--primary);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+
+    &-text {
+      font-family: var(--heading-font-family);
+      font-size: var(--font-up-1);
+      font-weight: 600;
+      overflow-wrap: anywhere;
+    }
+
+    &.is-untitled &-text {
+      color: var(--primary-medium);
+      font-style: italic;
+    }
+
+    &-edit {
+      display: inline-flex;
+      gap: 0.3em;
+      align-items: center;
+      color: var(--tertiary);
+      font-size: var(--font-down-1);
+      white-space: nowrap;
+
+      .d-icon {
+        font-size: 0.85em;
+      }
+    }
+
+    &:hover &-edit,
+    &:focus-visible &-edit {
+      text-decoration: underline;
+    }
   }
 
   &__summary-meta {
