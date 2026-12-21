@@ -13,6 +13,10 @@ import { refuseUnsupportedColourProfile } from "../lib/npn-colour-profile";
 import NpnDraftAutosaver from "../lib/npn-draft-autosaver";
 import { focusFieldBySelector } from "../lib/npn-focus-field";
 import { saveEdit, startEditing } from "../lib/npn-form-edit";
+import {
+  popupUploadError,
+  refuseOversizedUpload,
+} from "../lib/npn-upload-size";
 import NpnAutosaveStatus from "./npn-autosave-status";
 import NpnEditIntro from "./npn-edit-intro";
 import NpnField from "./npn-field";
@@ -229,6 +233,9 @@ export default class NpnIntroductionForm extends Component {
   }
 
   async uploadFile(file) {
+    if (refuseOversizedUpload(file, this)) {
+      return null;
+    }
     if (await refuseUnsupportedColourProfile(file, this)) {
       return null;
     }
@@ -244,7 +251,7 @@ export default class NpnIntroductionForm extends Component {
         contentType: false,
       });
     } catch (e) {
-      popupAjaxError(e);
+      popupUploadError(e, file, this);
       return null;
     } finally {
       this.uploading = false;

@@ -4,11 +4,15 @@ import { fn } from "@ember/helper";
 import { on } from "@ember/modifier";
 import { action } from "@ember/object";
 import didInsert from "@ember/render-modifiers/modifiers/did-insert";
+import { service } from "@ember/service";
 import { ajax } from "discourse/lib/ajax";
-import { popupAjaxError } from "discourse/lib/ajax-error";
 import DButton from "discourse/ui-kit/d-button";
 import DEditor from "discourse/ui-kit/d-editor";
 import { i18n } from "discourse-i18n";
+import {
+  popupUploadError,
+  refuseOversizedUpload,
+} from "../lib/npn-upload-size";
 import NpnExpandableExample from "./npn-expandable-example";
 import NpnPromptChips from "./npn-prompt-chips";
 import NpnUploadZone from "./npn-upload-zone";
@@ -42,13 +46,22 @@ import NpnUploadZone from "./npn-upload-zone";
 // quieter context next to the page's primary required field (see
 // .npn-image-form__field--compact in the stylesheet).
 export default class NpnField extends Component {
+  @service dialog;
+  @service siteSettings;
+
   @tracked toolbarOpen = false;
 
   // DEditor's unified TextManipulation for the current sub-mode (re-handed on
   // every WYSIWYG<->Markdown toggle), used to insert uploaded-image markdown.
   #textManipulation = null;
+
   // Hidden <input type="file"> the upload toolbar button opens.
   #fileInput = null;
+
+  // What the upload-size helpers need to check a file and explain a refusal.
+  get #uploadServices() {
+    return { dialog: this.dialog, siteSettings: this.siteSettings };
+  }
 
   @action
   toggleToolbar() {
@@ -99,6 +112,9 @@ export default class NpnField extends Component {
     if (!file || !this.#textManipulation) {
       return;
     }
+    if (refuseOversizedUpload(file, this.#uploadServices)) {
+      return;
+    }
 
     const placeholder = `[${i18n("npn_submissions.form.toolbar.uploading")}]()`;
     const selected = this.#textManipulation.getSelected();
@@ -124,7 +140,7 @@ export default class NpnField extends Component {
     } catch (e) {
       // Drop the placeholder so a failed upload leaves no stray text.
       this.#textManipulation.replaceText(placeholder, "");
-      popupAjaxError(e);
+      popupUploadError(e, file, this.#uploadServices);
     }
   }
 

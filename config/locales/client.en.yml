@@ -376,6 +376,10 @@ en:
                   weaker_tech: "Do any images feel technically weaker than the others?"
                   presentation: "Does the presentation support the project?"
 
+        upload_size:
+          too_large: "“%{name}” is %{size} MB, and the forum can take files up to %{limit} MB. Please make it smaller and try again."
+          too_large_pdf: "“%{name}” is %{size} MB, and the forum can take files up to %{limit} MB. Export the PDF again with smaller images (about 2000 pixels on the long side is plenty on screen), or run it through a PDF compressor, then try again."
+          too_large_image: "“%{name}” is %{size} MB, and the forum can take files up to %{limit} MB. Export a smaller JPEG and try again."
         upload:
           images: "Drag images here, or click to browse"
           images_add_more: "Add another image or variation"

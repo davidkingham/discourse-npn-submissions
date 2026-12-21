@@ -12,6 +12,10 @@ import { collectDiagnostics, formatDiagnostics } from "../lib/npn-diagnostics";
 import NpnDraftAutosaver from "../lib/npn-draft-autosaver";
 import { focusFieldBySelector } from "../lib/npn-focus-field";
 import { saveEdit, startEditing } from "../lib/npn-form-edit";
+import {
+  popupUploadError,
+  refuseOversizedUpload,
+} from "../lib/npn-upload-size";
 import NpnAutosaveStatus from "./npn-autosave-status";
 import NpnEditIntro from "./npn-edit-intro";
 import NpnField from "./npn-field";
@@ -226,6 +230,9 @@ export default class NpnHelpForm extends Component {
 
   @action
   async uploadFile(file) {
+    if (refuseOversizedUpload(file, this)) {
+      return null;
+    }
     const formData = new FormData();
     formData.append("upload_type", "composer");
     formData.append("file", file);
@@ -238,7 +245,7 @@ export default class NpnHelpForm extends Component {
         contentType: false,
       });
     } catch (e) {
-      popupAjaxError(e);
+      popupUploadError(e, file, this);
       return null;
     } finally {
       this.uploading = false;

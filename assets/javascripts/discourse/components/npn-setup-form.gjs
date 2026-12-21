@@ -9,6 +9,10 @@ import getURL from "discourse/lib/get-url";
 import { optionalRequire } from "discourse/lib/utilities";
 import DButton from "discourse/ui-kit/d-button";
 import { i18n } from "discourse-i18n";
+import {
+  popupUploadError,
+  refuseOversizedUpload,
+} from "../lib/npn-upload-size";
 import NpnField from "./npn-field";
 import NpnUploadZone from "./npn-upload-zone";
 
@@ -27,6 +31,7 @@ import NpnUploadZone from "./npn-upload-zone";
 // The user model is loaded with full details by routes/setup.js, so existing
 // values are prefilled and this reads as "edit my profile", not a blank wizard.
 export default class NpnSetupForm extends Component {
+  @service dialog;
   @service siteSettings;
   @service toasts;
 
@@ -51,6 +56,11 @@ export default class NpnSetupForm extends Component {
     // NpnField is a controlled DEditor bound to `@value={{this.bio}}`, so
     // assigning the tracked value here seeds the editor — no DOM write needed.
     this.bio = user?.bio_raw || "";
+  }
+
+  // What the upload-size helpers need to check a file and explain a refusal.
+  get #uploadServices() {
+    return { dialog: this.dialog, siteSettings: this.siteSettings };
   }
 
   // Avatar uploads are pointless if the site forces avatars from an external
@@ -124,6 +134,9 @@ export default class NpnSetupForm extends Component {
     if (!file) {
       return;
     }
+    if (refuseOversizedUpload(file, this.#uploadServices)) {
+      return;
+    }
     const formData = new FormData();
     formData.append("upload_type", "avatar");
     formData.append("file", file);
@@ -140,7 +153,7 @@ export default class NpnSetupForm extends Component {
         this.newAvatarUrl = upload.url;
       }
     } catch (e) {
-      popupAjaxError(e);
+      popupUploadError(e, file, this.#uploadServices);
     } finally {
       this.uploading = false;
     }

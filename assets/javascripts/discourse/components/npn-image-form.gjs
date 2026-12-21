@@ -16,6 +16,10 @@ import { focusFieldBySelector } from "../lib/npn-focus-field";
 import { rememberImageForm } from "../lib/npn-form-choice";
 import { saveEdit, startEditing } from "../lib/npn-form-edit";
 import { mainUploadId, pendingSuggestions } from "../lib/npn-tag-suggestions";
+import {
+  popupUploadError,
+  refuseOversizedUpload,
+} from "../lib/npn-upload-size";
 import NpnAutosaveStatus from "./npn-autosave-status";
 import NpnExpandableExample from "./npn-expandable-example";
 import NpnField from "./npn-field";
@@ -1065,6 +1069,9 @@ export default class NpnImageForm extends Component {
   // @action so the binding survives when passed to NpnImageList as @uploadFile.
   @action
   async uploadFile(file) {
+    if (refuseOversizedUpload(file, this)) {
+      return null;
+    }
     if (await refuseUnsupportedColourProfile(file, this)) {
       return null;
     }
@@ -1080,7 +1087,7 @@ export default class NpnImageForm extends Component {
         contentType: false,
       });
     } catch (e) {
-      popupAjaxError(e);
+      popupUploadError(e, file, this);
       return null;
     } finally {
       this.uploading = false;
