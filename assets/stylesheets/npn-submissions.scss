@@ -2863,7 +2863,9 @@ body.npn-wall-walk-open {
 }
 
 // `/submit` for a visitor who isn't signed in (npn-guest-notice.gjs): a short
-// line on who can post, then Sign in and the 14-day trial.
+// line on who can post, then Sign in and the 14-day trial. A signed-in account
+// without posting rights (npn-member-notice.gjs) uses the same layout, with one
+// button to the Member Hub.
 .npn-guest-notice {
   text-align: center;
 

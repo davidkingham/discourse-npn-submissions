@@ -8,6 +8,7 @@ import NpnGuestNotice from "../components/npn-guest-notice";
 import NpnHelpForm from "../components/npn-help-form";
 import NpnImageForm from "../components/npn-image-form";
 import NpnIntroductionForm from "../components/npn-introduction-form";
+import NpnMemberNotice from "../components/npn-member-notice";
 import NpnNewMemberImageForm from "../components/npn-new-member-image-form";
 import NpnPhotoForm from "../components/npn-photo-form";
 import NpnProjectForm from "../components/npn-project-form";
@@ -81,6 +82,8 @@ export default <template>
       {{else}}
         <NpnSubmitChooser />
       {{/if}}
+    {{else if @controller.model.needsMembership}}
+      <NpnMemberNotice />
     {{else if @controller.model.signedIn}}
       <div class="alert alert-error">
         {{i18n "npn_submissions.errors.not_allowed"}}

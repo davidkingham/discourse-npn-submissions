@@ -29,6 +29,12 @@ en:
         sign_in: "Sign in"
         trial: "Start a 14-day trial"
         trial_note: "You enter a card to start. Nothing is charged for 14 days, and we email you before the trial ends."
+      member:
+        title: "Posting is for NPN members"
+        body: "Your account doesn't include posting here. Critiques and the Weekly Challenge come with NPN membership."
+        hub: "Your Member Hub shows what your account includes and how to add NPN. If your membership has ended, you can renew it there."
+        button: "Open your Member Hub"
+        note: "You sign in on the main site with the same account you use here."
       chooser:
         heading: "What would you like to do?"
         this_week: "This week: %{title}"

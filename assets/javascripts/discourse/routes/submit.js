@@ -32,6 +32,11 @@ export default class SubmitRoute extends DiscourseRoute {
     const base = {
       signedIn: !!this.currentUser,
       canSubmit: !!this.currentUser?.can_npn_submit,
+      // Signed in, but not in an allowed group: point them to the Member Hub
+      // (when an address is set) instead of a bare "no permission" line.
+      needsMembership:
+        !!this.currentUser?.npn_submit_needs_membership &&
+        !!this.siteSettings.npn_submissions_member_hub_url,
     };
 
     // /submit?edit=<submission id>: reopen a published post in its form. The
