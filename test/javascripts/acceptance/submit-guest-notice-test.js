@@ -43,6 +43,9 @@ acceptance(
       assert
         .dom(".npn-guest-notice__trial")
         .doesNotExist("no trial button without an address");
+      assert
+        .dom(".npn-guest-notice__body")
+        .doesNotIncludeText("trial", "the text doesn't mention a trial");
     });
   }
 );

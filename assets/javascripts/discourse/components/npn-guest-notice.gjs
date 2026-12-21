@@ -21,7 +21,11 @@ export default class NpnGuestNotice extends Component {
         {{i18n "npn_submissions.guest.title"}}
       </h2>
       <p class="npn-guest-notice__body">
-        {{i18n "npn_submissions.guest.body"}}
+        {{#if this.trialUrl}}
+          {{i18n "npn_submissions.guest.body"}}
+        {{else}}
+          {{i18n "npn_submissions.guest.body_no_trial"}}
+        {{/if}}
       </p>
       <div class="npn-guest-notice__actions">
         <DButton

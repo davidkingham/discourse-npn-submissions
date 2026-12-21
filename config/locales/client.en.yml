@@ -25,6 +25,7 @@ en:
       guest:
         title: "Sign in to post"
         body: "Posting on NPN is for members. If you're a member, sign in to continue. If you're new here, you can start a 14-day trial."
+        body_no_trial: "Posting on NPN is for members. If you're a member, sign in to continue."
         sign_in: "Sign in"
         trial: "Start a 14-day trial"
         trial_note: "You enter a card to start. Nothing is charged for 14 days, and we email you before the trial ends."
