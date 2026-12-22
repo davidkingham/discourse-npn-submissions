@@ -400,6 +400,10 @@ body.npn-submit-page {
     // editable area the same calm, roomy feel as the old textarea.
     .npn-field__editor {
       width: 100%;
+
+      // Keeps the top of a long answer clear of the site header when the page
+      // is scrolled to its box.
+      scroll-margin-top: calc(var(--header-offset, 4em) + 1em);
     }
 
     .npn-field__editor .d-editor-input {
@@ -419,8 +423,6 @@ body.npn-submit-page {
 
     // Technical Details can hold the ~6-line photo-metadata block; give it room
     // so inserted metadata is fully visible without scrolling to the bottom.
-    // The field id lives on DEditor's (hidden) textarea, so reach the editable
-    // surface via the enclosing .d-editor.
     .d-editor:has(#npn-field-technical_details) .d-editor-input {
       min-height: 11em;
     }
@@ -544,11 +546,6 @@ body.npn-submit-page {
     align-items: center;
     gap: 0.5em;
     margin-bottom: 0.25em;
-
-    &.is-active .npn-image-form__draft-load {
-      border-color: var(--tertiary);
-      background: var(--tertiary-very-low);
-    }
   }
 
   &__draft-load {
@@ -837,15 +834,31 @@ body.npn-submit-page {
       padding-left: 1.2em;
     }
 
+    li {
+      position: relative;
+      padding-block: 0.35em;
+    }
+
     // Each missing field is a link back to its place in the form.
     &-link {
       padding: 0;
       border: none;
       background: none;
       font: inherit;
+      text-align: start;
+      vertical-align: top; // keeps the bullet by the first line of a long name
       color: var(--danger);
       text-decoration: underline;
       cursor: pointer;
+
+      // The whole row is the link: its bullet, the space around the words and
+      // the space after them.
+      &::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        inset-inline-start: -1.2em;
+      }
 
       &:hover,
       &:focus {
@@ -1097,6 +1110,53 @@ body.npn-submit-page {
       background: var(--primary-very-low);
       color: var(--primary-medium);
     }
+  }
+
+  // The click that opens the system file picker, and the upload that follows,
+  // both answer on the page at once: the zone lights up, says what is
+  // happening, and while uploading shows the file's name and a thumbnail.
+  &.is-choosing,
+  &.is-busy,
+  &.is-busy:hover {
+    border-color: var(--tertiary);
+    background: var(--tertiary-very-low);
+    color: var(--primary);
+    opacity: 1;
+
+    .d-icon {
+      color: var(--tertiary);
+      opacity: 1;
+    }
+  }
+
+  &.is-choosing &__label,
+  &.is-busy &__label {
+    text-decoration: none;
+  }
+
+  // A long file name (IMG_20241221_…_HDR.jpg) wraps inside the zone.
+  &.is-busy &__label {
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+
+  &.is-busy {
+    cursor: progress;
+  }
+
+  &__spinner.spinner {
+    flex: 0 0 auto;
+    border-color: var(--tertiary-low);
+    border-right-color: transparent;
+    border-top-color: var(--tertiary);
+  }
+
+  &__preview {
+    flex: 0 0 auto;
+    max-width: 6em;
+    max-height: 4em;
+    border-radius: 2px;
+    object-fit: contain;
   }
 
   // Visually hidden but kept in the tab order for keyboard access. The wrapping
@@ -2859,5 +2919,39 @@ body.npn-wall-walk-open {
   &__all {
     padding: 0.2em 0.4em;
     color: var(--tertiary);
+  }
+}
+
+// `/submit` for a visitor who isn't signed in (npn-guest-notice.gjs): a short
+// line on who can post, then Sign in and the 14-day trial. A signed-in account
+// without posting rights (npn-member-notice.gjs) uses the same layout, with one
+// button to the Member Hub.
+.npn-guest-notice {
+  text-align: center;
+
+  &__title {
+    margin: 0 0 0.5em;
+    font-size: var(--font-up-3);
+    line-height: 1.25;
+  }
+
+  &__body {
+    max-width: 34em;
+    margin: 0 auto 1.25em;
+    color: var(--primary-high);
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75em;
+    justify-content: center;
+  }
+
+  &__note {
+    max-width: 34em;
+    margin: 1em auto 0;
+    color: var(--primary-medium);
+    font-size: var(--font-down-1);
   }
 }

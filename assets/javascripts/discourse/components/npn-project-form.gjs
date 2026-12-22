@@ -8,10 +8,11 @@ import { ajax } from "discourse/lib/ajax";
 import { popupAjaxError } from "discourse/lib/ajax-error";
 import { eq } from "discourse/truth-helpers";
 import DButton from "discourse/ui-kit/d-button";
-import { i18n } from "discourse-i18n";
+import I18n, { i18n } from "discourse-i18n";
 import { refuseUnsupportedColourProfile } from "../lib/npn-colour-profile";
+import { completeLink } from "../lib/npn-complete-link";
 import NpnDraftAutosaver from "../lib/npn-draft-autosaver";
-import { focusFieldBySelector } from "../lib/npn-focus-field";
+import { focusFieldBySelector, goToField } from "../lib/npn-focus-field";
 import { saveEdit, startEditing } from "../lib/npn-form-edit";
 import { createHangImage } from "../lib/npn-hang-image";
 import {
@@ -24,6 +25,7 @@ import {
   resolveOrders,
 } from "../lib/npn-wall-layout";
 import NpnAutosaveStatus from "./npn-autosave-status";
+import NpnDraftList from "./npn-draft-list";
 import NpnEditIntro from "./npn-edit-intro";
 import NpnExpandableExample from "./npn-expandable-example";
 import NpnField from "./npn-field";
@@ -212,6 +214,7 @@ export default class NpnProjectForm extends Component {
 
   async loadDrafts() {
     try {
+      await this.autosaver.savesSettled();
       const result = await ajax("/npn-submissions/drafts");
       this.drafts = (result.drafts || [])
         .filter((draft) => draft.submission_type === "project")
@@ -280,9 +283,15 @@ export default class NpnProjectForm extends Component {
       id,
       title: i18n(`npn_submissions.form.project.methods.${id}.title`),
       description: i18n(
-        `npn_submissions.form.project.methods.${id}.description`
+        `npn_submissions.form.project.methods.${id}.description`,
+        { limit: this.uploadLimit }
       ),
     }));
+  }
+
+  // The forum's own limit for one file, worded as its refusals word it.
+  get uploadLimit() {
+    return I18n.toHumanSize(this.siteSettings.max_attachment_size_kb * 1024);
   }
 
   get intentCards() {
@@ -567,7 +576,7 @@ export default class NpnProjectForm extends Component {
   }
 
   isValidUrl(value) {
-    const url = (value || "").trim();
+    const url = completeLink(value);
     if (!url) {
       return false;
     }
@@ -591,6 +600,24 @@ export default class NpnProjectForm extends Component {
 
   get mediaMissing() {
     return this.attemptedSubmit && !!this.method && !this.mediaComplete;
+  }
+
+  // One message beside each thing a PDF or link project still needs.
+  get pdfMissing() {
+    return this.mediaMissing && !this.pdfUpload;
+  }
+
+  get linkError() {
+    if (!this.mediaMissing || this.isValidUrl(this.linkUrl)) {
+      return null;
+    }
+    return this.linkUrl.trim()
+      ? i18n("npn_submissions.form.project.media.url_invalid")
+      : i18n("npn_submissions.form.project.media.url_missing");
+  }
+
+  get representativeImageMissing() {
+    return this.mediaMissing && !this.representativeImage;
   }
 
   get feedbackTypesMissing() {
@@ -638,6 +665,25 @@ export default class NpnProjectForm extends Component {
         i18n("npn_submissions.form.project.method_label"),
         "#npn-project-method"
       );
+    } else if (this.needsRepresentativeImage) {
+      if (this.method === "pdf" && !this.pdfUpload) {
+        add(
+          i18n("npn_submissions.form.project.media.pdf_label"),
+          "#npn-project-pdf"
+        );
+      }
+      if (this.method === "url" && !this.isValidUrl(this.linkUrl)) {
+        add(
+          i18n("npn_submissions.form.project.media.url_label"),
+          "#npn-project-url"
+        );
+      }
+      if (!this.representativeImage) {
+        add(
+          i18n("npn_submissions.form.project.media.rep_label"),
+          "#npn-project-representative-image"
+        );
+      }
     } else if (!this.mediaComplete) {
       add(
         i18n("npn_submissions.form.project.media_label"),
@@ -724,6 +770,16 @@ export default class NpnProjectForm extends Component {
   updateLinkUrl(event) {
     this.linkUrl = event.target.value;
     this.scheduleAutosave();
+  }
+
+  // On leaving the box, so the address changes where the member can see it.
+  @action
+  completeLinkUrl() {
+    const link = completeLink(this.linkUrl);
+    if (link !== this.linkUrl) {
+      this.linkUrl = link;
+      this.scheduleAutosave();
+    }
   }
 
   @action
@@ -907,9 +963,14 @@ export default class NpnProjectForm extends Component {
   // --- Drafts ----------------------------------------------------------------
 
   @action
-  loadDraft(draft) {
+  async loadDraft(draft) {
+    // Whatever is in the form now stays a draft of its own, with its last words.
+    if (!(await this.autosaver.settle())) {
+      return;
+    }
     this.draftId = draft.id;
     this.hydrate(draft);
+    this.loadDrafts();
   }
 
   // Project media in NpnLockedImages' shape: images, then alternates, then
@@ -1031,7 +1092,7 @@ export default class NpnProjectForm extends Component {
           this.method === "images" ? this.hangOrderImageUploadIds : [],
         pdf_upload_id: this.pdfUpload?.id ?? null,
         representative_image_upload_id: this.representativeImage?.id ?? null,
-        link_url: this.linkUrl,
+        link_url: completeLink(this.linkUrl),
         link_description: this.linkDescription,
         tags: this.tags,
         fields: this.fields,
@@ -1049,7 +1110,7 @@ export default class NpnProjectForm extends Component {
   // --- Start New -------------------------------------------------------------
 
   get showStartNew() {
-    return (!this.editing && !!this.draftId) || this.hasMeaningfulContent;
+    return !this.editing && (!!this.draftId || this.hasMeaningfulContent);
   }
 
   get startNewLabel() {
@@ -1112,24 +1173,6 @@ export default class NpnProjectForm extends Component {
   }
 
   @action
-  goToField(selector, event) {
-    event?.preventDefault();
-    const el = document.querySelector(selector);
-    if (!el) {
-      return;
-    }
-    el.scrollIntoView({ behavior: "smooth", block: "center" });
-    // `.d-editor-input` is the visible ProseMirror surface for an NpnField;
-    // include it so focus lands on the editor, not its hidden <textarea>.
-    const focusable = el.matches("input, textarea, button, select, [tabindex]")
-      ? el
-      : el.querySelector(
-          ".d-editor-input, input, textarea, button, select, [tabindex]"
-        );
-    focusable?.focus({ preventScroll: true });
-  }
-
-  @action
   async openPreview() {
     this.attemptedSubmit = true;
     if (!this.canSubmitClientSide) {
@@ -1186,6 +1229,7 @@ export default class NpnProjectForm extends Component {
     this.submitting = true;
     try {
       await this.prepareHangImage();
+      await this.autosaver.hold();
       const payload = this.buildPayload();
       if (this.draftId) {
         payload.draft_id = this.draftId;
@@ -1194,6 +1238,7 @@ export default class NpnProjectForm extends Component {
         type: "POST",
         contentType: "application/json",
         data: JSON.stringify(payload),
+        ignoreUnsent: false,
       });
       const submission = result.submission;
       if (submission?.topic_url) {
@@ -1205,6 +1250,7 @@ export default class NpnProjectForm extends Component {
     } catch (e) {
       popupAjaxError(e);
     } finally {
+      this.autosaver.release();
       this.submitting = false;
     }
     return false;
@@ -1274,7 +1320,11 @@ export default class NpnProjectForm extends Component {
             </p>
             <p>
               {{i18n "npn_submissions.form.project.intro.help_prefix"}}
-              <a href="/submit?type=help">
+              <a
+                href="/submit?type=help"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
                 {{i18n "npn_submissions.form.project.intro.help_link"}}
               </a>.
             </p>
@@ -1289,37 +1339,12 @@ export default class NpnProjectForm extends Component {
       {{/if}}
 
       {{#if this.hasDrafts}}
-        <details class="npn-image-form__drafts">
-          <summary>
-            {{i18n
-              "npn_submissions.form.drafts.summary"
-              count=this.resumableDrafts.length
-            }}
-          </summary>
-          <div class="npn-image-form__drafts-body">
-            <p class="npn-help">{{i18n "npn_submissions.form.drafts.help"}}</p>
-            <ul class="npn-image-form__draft-list">
-              {{#each this.resumableDrafts as |draft|}}
-                <li
-                  class="npn-image-form__draft
-                    {{if (eq this.draftId draft.id) 'is-active'}}"
-                >
-                  <DButton
-                    @translatedLabel={{draft.label}}
-                    @action={{fn this.loadDraft draft}}
-                    class="btn-default npn-image-form__draft-load"
-                  />
-                  <DButton
-                    @icon="trash-can"
-                    @action={{fn this.discardDraft draft}}
-                    @title="npn_submissions.form.drafts.discard"
-                    class="btn-flat"
-                  />
-                </li>
-              {{/each}}
-            </ul>
-          </div>
-        </details>
+        <NpnDraftList
+          @drafts={{this.resumableDrafts}}
+          @activeDraftId={{this.draftId}}
+          @onLoad={{this.loadDraft}}
+          @onDiscard={{this.discardDraft}}
+        />
       {{/if}}
 
       {{#if this.showStartNew}}
@@ -1396,7 +1421,9 @@ export default class NpnProjectForm extends Component {
           role="group"
           aria-labelledby="npn-project-intent-label"
         >
-          {{#each this.intentCards as |card|}}
+          {{! Keyed, so a card stays the same button when this list is built
+            again mid-press: leaving a Markdown box reports a change. }}
+          {{#each this.intentCards key="id" as |card|}}
             <button
               type="button"
               class="npn-card {{if card.selected 'is-selected'}}"
@@ -1583,11 +1610,17 @@ export default class NpnProjectForm extends Component {
                 </div>
               {{else}}
                 <NpnUploadZone
+                  id="npn-project-pdf"
                   @accept="application/pdf,.pdf"
                   @disabled={{this.uploading}}
                   @label={{i18n "npn_submissions.form.project.media.pdf_add"}}
                   @onFiles={{this.handlePdf}}
                 />
+              {{/if}}
+              {{#if this.pdfMissing}}
+                <p class="npn-field__error" aria-live="polite">
+                  {{i18n "npn_submissions.form.project.media.pdf_missing"}}
+                </p>
               {{/if}}
               {{#if this.uploading}}
                 <p class="npn-image-form__uploading">
@@ -1604,7 +1637,13 @@ export default class NpnProjectForm extends Component {
                 value={{this.linkUrl}}
                 placeholder="https://"
                 {{on "input" this.updateLinkUrl}}
+                {{on "change" this.completeLinkUrl}}
               />
+              {{#if this.linkError}}
+                <p class="npn-field__error" aria-live="polite">
+                  {{this.linkError}}
+                </p>
+              {{/if}}
               {{! Use NpnField so this freeform description inherits the same
             @mention autocomplete + Insert link affordance as the main project
             text fields. The label and help text are unchanged. }}
@@ -1656,15 +1695,19 @@ export default class NpnProjectForm extends Component {
                 </div>
               {{else}}
                 <NpnUploadZone
+                  id="npn-project-representative-image"
                   @accept="image/*"
                   @disabled={{this.uploading}}
                   @label={{i18n "npn_submissions.form.project.media.rep_add"}}
                   @onFiles={{this.handleRepresentativeImage}}
                 />
               {{/if}}
-            {{/if}}
-
-            {{#if this.mediaMissing}}
+              {{#if this.representativeImageMissing}}
+                <p class="npn-field__error" aria-live="polite">
+                  {{i18n "npn_submissions.form.project.media.rep_missing"}}
+                </p>
+              {{/if}}
+            {{else if this.mediaMissing}}
               <p class="npn-field__error" aria-live="polite">
                 {{i18n "npn_submissions.form.field_required"}}
               </p>
@@ -1729,7 +1772,7 @@ export default class NpnProjectForm extends Component {
           role="group"
           aria-labelledby="npn-project-feedback-types-label"
         >
-          {{#each this.feedbackTypeCards as |card|}}
+          {{#each this.feedbackTypeCards key="id" as |card|}}
             <button
               type="button"
               class="npn-card {{if card.selected 'is-selected'}}"
@@ -1806,12 +1849,12 @@ export default class NpnProjectForm extends Component {
         <div class="npn-image-form__validation" aria-live="assertive">
           <p>{{i18n "npn_submissions.form.validation.heading"}}</p>
           <ul>
-            {{#each this.missingRequirements as |req|}}
+            {{#each this.missingRequirements key="label" as |req|}}
               <li>
                 <button
                   type="button"
                   class="npn-image-form__validation-link"
-                  {{on "click" (fn this.goToField req.selector)}}
+                  {{on "click" (fn goToField req.selector)}}
                 >{{req.label}}</button>
               </li>
             {{/each}}

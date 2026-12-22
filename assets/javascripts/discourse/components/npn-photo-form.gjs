@@ -8,7 +8,7 @@ import DButton from "discourse/ui-kit/d-button";
 import dDiscourseTag from "discourse/ui-kit/helpers/d-discourse-tag";
 import dIcon from "discourse/ui-kit/helpers/d-icon";
 import { i18n } from "discourse-i18n";
-import { focusFieldBySelector } from "../lib/npn-focus-field";
+import { goToField } from "../lib/npn-focus-field";
 import {
   compactCameraLine,
   foldInDepthFields,
@@ -16,6 +16,7 @@ import {
 } from "../lib/npn-photo-form";
 import NpnAskIdeas from "./npn-ask-ideas";
 import NpnAutosaveStatus from "./npn-autosave-status";
+import NpnDraftList from "./npn-draft-list";
 import NpnExpandableExample from "./npn-expandable-example";
 import NpnField from "./npn-field";
 import NpnImageForm from "./npn-image-form";
@@ -211,12 +212,7 @@ export default class NpnPhotoForm extends NpnImageForm {
     };
     this.cameraDataEdited = true;
     this.scheduleAutosave();
-    schedule("afterRender", () => {
-      focusFieldBySelector("#npn-field-technical_details")?.scrollIntoView({
-        behavior: "smooth",
-        block: "center",
-      });
-    });
+    schedule("afterRender", () => goToField("#npn-field-technical_details"));
   }
 
   @action
@@ -618,11 +614,19 @@ export default class NpnPhotoForm extends NpnImageForm {
             <p>{{i18n "npn_submissions.form.intro.daily_limit"}}</p>
             <p class="npn-image-form__help-links">
               <span>{{i18n "npn_submissions.form.intro.help_prefix"}}</span>
-              <a href="/submit?type=help">
+              <a
+                href="/submit?type=help"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
                 {{i18n "npn_submissions.form.intro.help_link"}}
               </a>
               {{#if this.critiqueGuideUrl}}
-                <a href={{this.critiqueGuideUrl}}>
+                <a
+                  href={{this.critiqueGuideUrl}}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
                   {{i18n "npn_submissions.form.intro.help_guide"}}
                 </a>
               {{/if}}
@@ -642,34 +646,12 @@ export default class NpnPhotoForm extends NpnImageForm {
       {{/if}}
 
       {{#if this.hasDrafts}}
-        <details class="npn-image-form__drafts">
-          <summary>
-            {{i18n
-              "npn_submissions.form.drafts.summary"
-              count=this.resumableDrafts.length
-            }}
-          </summary>
-          <div class="npn-image-form__drafts-body">
-            <p class="npn-help">{{i18n "npn_submissions.form.drafts.help"}}</p>
-            <ul class="npn-image-form__draft-list">
-              {{#each this.resumableDrafts as |draft|}}
-                <li class="npn-image-form__draft">
-                  <DButton
-                    @translatedLabel={{draft.label}}
-                    @action={{fn this.loadDraft draft}}
-                    class="btn-default npn-image-form__draft-load"
-                  />
-                  <DButton
-                    @icon="trash-can"
-                    @action={{fn this.discardDraft draft}}
-                    @title="npn_submissions.form.drafts.discard"
-                    class="btn-flat"
-                  />
-                </li>
-              {{/each}}
-            </ul>
-          </div>
-        </details>
+        <NpnDraftList
+          @drafts={{this.resumableDrafts}}
+          @activeDraftId={{this.draftId}}
+          @onLoad={{this.loadDraft}}
+          @onDiscard={{this.discardDraft}}
+        />
       {{/if}}
 
       {{#if this.showStartNew}}
@@ -1090,13 +1072,32 @@ export default class NpnPhotoForm extends NpnImageForm {
             <span class="npn-photo-form__summary-heading">
               {{i18n "npn_submissions.photo_form.summary.heading"}}
             </span>
-            <span class="npn-photo-form__summary-title">
-              {{#if this.title}}
-                {{this.title}}
-              {{else}}
-                {{i18n "npn_submissions.photo_form.summary.untitled"}}
-              {{/if}}
-            </span>
+            {{! The title here is a preview, and members click it to change
+              it ("Untitled" drew rage clicks). It takes them to the title box
+              at the top of the form, the one place the title is typed. }}
+            <button
+              type="button"
+              class="npn-photo-form__summary-title
+                {{unless this.title 'is-untitled'}}"
+              title={{i18n "npn_submissions.photo_form.summary.title_hint"}}
+              {{on "click" (fn goToField "#npn-title")}}
+            >
+              <span class="npn-photo-form__summary-title-text">
+                {{#if this.title}}
+                  {{this.title}}
+                {{else}}
+                  {{i18n "npn_submissions.photo_form.summary.untitled"}}
+                {{/if}}
+              </span>
+              <span class="npn-photo-form__summary-title-edit">
+                {{dIcon "pencil"}}
+                {{#if this.title}}
+                  {{i18n "npn_submissions.photo_form.summary.edit_title"}}
+                {{else}}
+                  {{i18n "npn_submissions.photo_form.summary.add_title"}}
+                {{/if}}
+              </span>
+            </button>
             <span class="npn-photo-form__summary-meta">
               <span>{{this.summaryStyle}}</span>
               <span>{{this.summaryFocus}}</span>
@@ -1136,12 +1137,12 @@ export default class NpnPhotoForm extends NpnImageForm {
         <div class="npn-image-form__validation" aria-live="assertive">
           <p>{{i18n "npn_submissions.form.validation.heading"}}</p>
           <ul>
-            {{#each this.missingRequirements as |item|}}
+            {{#each this.missingRequirements key="label" as |item|}}
               <li>
                 <button
                   type="button"
                   class="npn-image-form__validation-link"
-                  {{on "click" (fn this.goToField item.selector)}}
+                  {{on "click" (fn goToField item.selector)}}
                 >{{item.label}}</button>
               </li>
             {{/each}}

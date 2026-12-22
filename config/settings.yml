@@ -154,6 +154,14 @@ plugins:
     default: ""
     client: true
 
+  npn_submissions_trial_url:
+    default: "https://members.naturephotographers.network/checkout?plan=80322"
+    client: true
+
+  npn_submissions_member_hub_url:
+    default: "https://www.naturephotographers.network/auth/sign-in/"
+    client: true
+
   npn_submissions_weekly_challenge_api_url:
     default: ""
     client: false

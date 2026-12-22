@@ -18,6 +18,7 @@ import {
   refuseOversizedUpload,
 } from "../lib/npn-upload-size";
 import NpnAutosaveStatus from "./npn-autosave-status";
+import NpnDraftList from "./npn-draft-list";
 import NpnEditIntro from "./npn-edit-intro";
 import NpnField from "./npn-field";
 import NpnPhotoStage from "./npn-photo-stage";
@@ -122,6 +123,7 @@ export default class NpnIntroductionForm extends Component {
 
   async loadDrafts() {
     try {
+      await this.autosaver.savesSettled();
       const result = await ajax("/npn-submissions/drafts");
       // Only show introduction drafts in this form's resume panel; never mix
       // critique drafts in here.
@@ -157,9 +159,14 @@ export default class NpnIntroductionForm extends Component {
   }
 
   @action
-  loadDraft(draft) {
+  async loadDraft(draft) {
+    // Whatever is in the form now stays a draft of its own, with its last words.
+    if (!(await this.autosaver.settle())) {
+      return;
+    }
     this.draftId = draft.id;
     this.hydrate(draft);
+    this.loadDrafts();
   }
 
   // Fill the form from a serialized submission (a draft, or a published post
@@ -407,6 +414,7 @@ export default class NpnIntroductionForm extends Component {
 
     this.submitting = true;
     try {
+      await this.autosaver.hold();
       const payload = this.buildPayload();
       if (this.draftId) {
         payload.draft_id = this.draftId;
@@ -415,6 +423,7 @@ export default class NpnIntroductionForm extends Component {
         type: "POST",
         contentType: "application/json",
         data: JSON.stringify(payload),
+        ignoreUnsent: false,
       });
       const submission = result.submission;
       if (submission?.topic_url) {
@@ -425,6 +434,7 @@ export default class NpnIntroductionForm extends Component {
     } catch (e) {
       popupAjaxError(e);
     } finally {
+      this.autosaver.release();
       this.submitting = false;
     }
     return false;
@@ -465,7 +475,7 @@ export default class NpnIntroductionForm extends Component {
   // --- Start new ------------------------------------------------------------
 
   get showStartNew() {
-    return (!this.editing && !!this.draftId) || this.hasMeaningfulContent;
+    return !this.editing && (!!this.draftId || this.hasMeaningfulContent);
   }
 
   @action
@@ -513,34 +523,12 @@ export default class NpnIntroductionForm extends Component {
       </header>
 
       {{#if this.hasDrafts}}
-        <details class="npn-image-form__drafts">
-          <summary>
-            {{i18n
-              "npn_submissions.form.drafts.summary"
-              count=this.resumableDrafts.length
-            }}
-          </summary>
-          <div class="npn-image-form__drafts-body">
-            <p class="npn-help">{{i18n "npn_submissions.form.drafts.help"}}</p>
-            <ul class="npn-image-form__draft-list">
-              {{#each this.resumableDrafts as |draft|}}
-                <li class="npn-image-form__draft">
-                  <DButton
-                    @translatedLabel={{draft.label}}
-                    @action={{fn this.loadDraft draft}}
-                    class="btn-default npn-image-form__draft-load"
-                  />
-                  <DButton
-                    @icon="trash-can"
-                    @action={{fn this.discardDraft draft}}
-                    @title="npn_submissions.form.drafts.discard"
-                    class="btn-flat"
-                  />
-                </li>
-              {{/each}}
-            </ul>
-          </div>
-        </details>
+        <NpnDraftList
+          @drafts={{this.resumableDrafts}}
+          @activeDraftId={{this.draftId}}
+          @onLoad={{this.loadDraft}}
+          @onDiscard={{this.discardDraft}}
+        />
       {{/if}}
 
       {{#if this.showStartNew}}

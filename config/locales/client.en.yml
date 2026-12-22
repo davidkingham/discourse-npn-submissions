@@ -22,7 +22,19 @@ en:
           reaction:
             title: "Reaction"
             description: "Quick first impressions and gut reactions."
-      must_sign_in: "Please sign in to submit a critique."
+      guest:
+        title: "Sign in to post"
+        body: "Posting on NPN is for members. If you're a member, sign in to continue. If you're new here, you can start a 14-day trial."
+        body_no_trial: "Posting on NPN is for members. If you're a member, sign in to continue."
+        sign_in: "Sign in"
+        trial: "Start a 14-day trial"
+        trial_note: "You enter a card to start. Nothing is charged for 14 days, and we email you before the trial ends."
+      member:
+        title: "Posting is for NPN members"
+        body: "Your account doesn't include posting here. Critiques and the Weekly Challenge come with NPN membership."
+        hub: "Your Member Hub shows what your account includes and how to add NPN. If your membership has ended, you can renew it there."
+        button: "Open your Member Hub"
+        note: "You sign in on the main site with the same account you use here."
       chooser:
         heading: "What would you like to do?"
         this_week: "This week: %{title}"
@@ -162,6 +174,12 @@ en:
         submit: "Post Help Request"
         start_new: "Start a new help request"
         cta_button: "Ask for Help"
+      upload_zone:
+        opening: "Opening your files…"
+        uploading_one: "Uploading %{name}…"
+        uploading_several:
+          one: "Uploading %{count} photograph…"
+          other: "Uploading %{count} photographs…"
       form:
         required: "(required)"
         optional: "(optional)"
@@ -242,7 +260,7 @@ en:
             help_link: "Ask for Help"
           title_label: "Project Title"
           method_label: "How would you like to submit your project?"
-          media_label: "Project Media"
+          media_label: "Project Images"
           focus_label: "Project Feedback Focus"
           feedback_types_label: "Where would you like critics to focus?"
           feedback_types_optional: "(optional, choose any)"
@@ -283,10 +301,10 @@ en:
               description: "Upload the images that make up your project."
             pdf:
               title: "Upload a PDF"
-              description: "Share your project as a single PDF."
+              description: "Share your project as a single PDF, up to %{limit}. You also need one image to represent it."
             url:
               title: "Share a Link"
-              description: "Link to your project hosted elsewhere."
+              description: "Link to your project hosted elsewhere. You also need one image to represent it."
           focuses:
             artistic:
               title: "Artistic / Conceptual"
@@ -307,11 +325,15 @@ en:
             pdf_help: "Upload a single PDF of your project."
             pdf_add: "Drag a PDF here, or click to browse"
             pdf_remove: "Remove PDF"
+            pdf_missing: "Add your PDF to continue."
             rep_label: "Representative Image"
             rep_help: "Upload one image to represent this project in topic lists. This helps members notice the post, but the PDF or link remains the main subject of critique."
             rep_help_secondary: "Choose an image from the project, a cover image, or a representative frame."
             rep_add: "Drag an image here, or click to browse"
+            rep_missing: "Add a Representative Image to continue."
             url_label: "URL to your project"
+            url_missing: "Add the link to your project to continue."
+            url_invalid: "This isn’t a web address we can open. It should look like https://example.com/my-project."
             url_desc_label: "Description"
             url_desc_help: "Briefly describe the linked project (strongly encouraged)."
           alternates:
@@ -401,6 +423,7 @@ en:
           return_hint: "To continue later, return to this form and choose your saved draft."
           untitled: "Untitled draft"
           discard: "Discard draft"
+          discard_confirm: "Discard “%{name}”? You won’t be able to get it back."
           start_new:
             image: "Start a New Image Critique"
             weekly_challenge: "Start a New Weekly Challenge Submission"
@@ -810,6 +833,9 @@ en:
         summary:
           heading: "What critics will see"
           untitled: "Untitled"
+          add_title: "Add a title"
+          edit_title: "Edit"
+          title_hint: "Go to the title box at the top of the form"
           no_photo: "No photograph yet"
           styles:
             standard: "Standard critique"

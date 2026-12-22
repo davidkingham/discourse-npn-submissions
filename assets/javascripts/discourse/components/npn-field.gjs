@@ -9,6 +9,7 @@ import { ajax } from "discourse/lib/ajax";
 import DButton from "discourse/ui-kit/d-button";
 import DEditor from "discourse/ui-kit/d-editor";
 import { i18n } from "discourse-i18n";
+import { revealField } from "../lib/npn-focus-field";
 import {
   popupUploadError,
   refuseOversizedUpload,
@@ -80,6 +81,35 @@ export default class NpnField extends Component {
       textManipulation.eventPrefix = null;
     }
     this.#textManipulation = textManipulation;
+
+    // The label's `for` can't name the rich editor (see focusEditor), and
+    // DEditor has no argument for it. The editor's element is new after every
+    // mode switch, and this runs each time.
+    document
+      .getElementById(this.args.fieldId)
+      ?.setAttribute("aria-labelledby", this.labelId);
+  }
+
+  get labelId() {
+    return `${this.args.fieldId}-label`;
+  }
+
+  // A label only works for form controls. The rich editor is an editable
+  // <div>, so a click on the heading has to focus it here. The box can be
+  // below the fold, under the help text and a form's own controls. Dragging
+  // across the heading to select its words is left alone. A double click also
+  // selects a word, but there the member wants the box.
+  @action
+  focusEditor(event) {
+    const selection = window.getSelection();
+    if (
+      event.detail === 1 &&
+      !selection.isCollapsed &&
+      event.currentTarget.contains(selection.anchorNode)
+    ) {
+      return;
+    }
+    revealField(`#${this.args.fieldId}`, "nearest");
   }
 
   @action
@@ -168,7 +198,11 @@ export default class NpnField extends Component {
         {{if @error 'npn-image-form__field--needs-attention'}}
         {{if @compact 'npn-image-form__field--compact'}}"
     >
-      <label for={{@fieldId}}>
+      <label
+        id={{this.labelId}}
+        for={{@fieldId}}
+        {{on "click" this.focusEditor}}
+      >
         {{@label}}
         {{#if @required}}
           <span class="npn-required">{{i18n

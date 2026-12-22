@@ -68,7 +68,7 @@ export default class NpnPromptChips extends Component {
         </span>
       </div>
       <div class="npn-prompt-chips__buttons" role="group">
-        {{#each @chips as |chip|}}
+        {{#each @chips key="key" as |chip|}}
           <button
             type="button"
             class="npn-chip {{if (eq this.selectedKey chip.key) 'is-selected'}}"
