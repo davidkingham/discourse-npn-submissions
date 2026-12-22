@@ -72,6 +72,7 @@ after_initialize do
   require_relative "lib/discourse_npn_submissions/tag_suggester"
   require_relative "lib/extensions/guardian_extension"
   require_relative "lib/extensions/colour_profile_upload_extension"
+  require_relative "lib/extensions/halved_photograph_extension"
   require_relative "app/serializers/discourse_npn_submissions/submission_serializer"
   require_relative "app/serializers/discourse_npn_submissions/admin_submission_serializer"
   require_relative "app/controllers/discourse_npn_submissions/submissions_controller"
@@ -81,6 +82,13 @@ after_initialize do
   reloadable_patch { |plugin| Guardian.prepend(DiscourseNpnSubmissions::GuardianExtension) }
   reloadable_patch do |plugin|
     UploadCreator.prepend(DiscourseNpnSubmissions::ColourProfileUploadExtension)
+  end
+  # A prepend to a constant that Discourse has removed would stop the forum
+  # from starting.
+  if defined?(::DiscourseVips)
+    reloadable_patch do |plugin|
+      DiscourseVips.singleton_class.prepend(DiscourseNpnSubmissions::HalvedPhotographExtension)
+    end
   end
 
   # Register the topic custom fields we attach to successfully created
