@@ -2969,3 +2969,38 @@ body.npn-wall-walk-open {
     font-size: var(--font-down-1);
   }
 }
+
+// One line under the first post for readers who aren't signed in
+// (npn-guest-line.gjs). Lined up with the post's text, like the topic map
+// above it.
+.npn-guest-line {
+  box-sizing: border-box;
+  max-width: calc(
+    var(--topic-avatar-width) + var(--topic-body-width) +
+      (var(--topic-body-width-padding) * 2)
+  );
+  margin: 0;
+  padding-block: 0.75em;
+  padding-left: calc(
+    var(--topic-body-width-padding) + var(--topic-avatar-width)
+  );
+  border-top: 1px solid var(--content-border-color);
+  color: var(--primary-high);
+  font-size: var(--font-0);
+  line-height: 1.5;
+
+  @media screen and (width <= 500px) {
+    padding-left: 0;
+  }
+
+  // --primary, because the light theme's link green is too faint at this size.
+  &__link,
+  &__link:visited,
+  &__link:hover {
+    color: var(--primary);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+    white-space: nowrap;
+  }
+}

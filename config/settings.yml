@@ -158,6 +158,15 @@ plugins:
     default: "https://members.naturephotographers.network/checkout?plan=80322"
     client: true
 
+  npn_submissions_guest_line:
+    default: "Nature Photographers Network is a critique community for nature photographers. The first 14 days are free, then it's $49 a year. You enter a card to start."
+    textarea: true
+    client: true
+
+  npn_submissions_guest_line_url:
+    default: "https://www.naturephotographers.network/pricing/?from=forum-topic"
+    client: true
+
   npn_submissions_member_hub_url:
     default: "https://www.naturephotographers.network/auth/sign-in/"
     client: true
