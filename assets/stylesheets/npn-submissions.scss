@@ -3004,3 +3004,11 @@ body.npn-wall-walk-open {
     white-space: nowrap;
   }
 }
+
+// "Edit with form" on the photographer's own post. Core draws the post menu in
+// a grey meant for icons, and words in it are too faint to read, so this
+// button looks switched off. Setting core's variables keeps its hover colors.
+.post-action-menu__npn-edit-with-form {
+  --d-post-control-text-color: var(--primary-high);
+  --d-button-flat-icon-color: var(--primary-high);
+}
