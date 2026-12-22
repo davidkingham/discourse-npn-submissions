@@ -211,6 +211,16 @@ module("Unit | Lib | npn-colour-profile", function () {
       "a file that is not an image"
     );
     assert.strictEqual(await unsupportedColourProfile(null), null, "no file");
+
+    const monitorPng = new File(
+      [await pngWith(iccProfile("Color LCD"))],
+      "screenshot.png"
+    );
+    assert.strictEqual(
+      await unsupportedColourProfile(monitorPng),
+      null,
+      "a PNG (a screenshot) with a monitor profile"
+    );
   });
 
   test("refuses an unacceptable file and tells the member why", async function (assert) {

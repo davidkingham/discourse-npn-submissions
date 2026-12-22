@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
 module DiscourseNpnSubmissions
-  # Refuses image uploads whose embedded colour profile is not sRGB, Adobe RGB
-  # or Display P3: ProPhoto RGB, monitor profiles, camera or scanner profiles,
+  # Refuses JPEG and WebP uploads whose embedded colour profile is not sRGB,
+  # Adobe RGB or Display P3 (PNGs, which are mostly screenshots, are left alone): ProPhoto RGB, monitor profiles, camera or scanner profiles,
   # CMYK and the like. The member is told which profile was found and asked to
   # export in sRGB.
   #
@@ -45,6 +45,7 @@ module DiscourseNpnSubmissions
       return if @opts[:for_theme] || @opts[:for_site_setting] || @opts[:for_export]
       return if @opts[:for_gravatar] || @opts[:external_upload_too_big]
       return if !@file.respond_to?(:path) || @file.path.blank?
+      return if IccProfile.png?(@file.path)
 
       profile = IccProfile.read(@file.path)
       IccProfile.accepted?(profile) ? nil : profile[:name]

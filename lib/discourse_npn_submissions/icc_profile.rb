@@ -32,6 +32,15 @@ module DiscourseNpnSubmissions
       profile.nil? || profile[:space] == "GRAY" || profile[:name].match?(ACCEPTED)
     end
 
+    # True for a PNG. Screenshots are PNGs, and a Mac screenshot carries the
+    # monitor's own profile ("Color LCD", "DELL U2720Q"), so the upload check
+    # leaves PNGs alone. Photographs come as JPEG or WebP.
+    def self.png?(path)
+      File.binread(path, 4) == "\x89PNG".b
+    rescue StandardError
+      false
+    end
+
     # { name: "ProPhoto RGB", space: "RGB" }, or nil when there is no
     # readable profile.
     def self.read(path)

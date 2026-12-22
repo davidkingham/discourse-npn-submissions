@@ -217,6 +217,12 @@ export async function unsupportedColourProfile(file) {
       return null;
     }
     const buffer = await file.slice(0, HEAD_BYTES).arrayBuffer();
+    // PNGs are mostly screenshots, which carry the monitor's own profile.
+    // The server lets them through too (IccProfile.png?).
+    const head = new Uint8Array(buffer, 0, Math.min(4, buffer.byteLength));
+    if (head[0] === 0x89 && ascii(head, 1, 3) === "PNG") {
+      return null;
+    }
     const profile = await readEmbeddedProfile(buffer);
     return profileIsAccepted(profile) ? null : profile.name;
   } catch {

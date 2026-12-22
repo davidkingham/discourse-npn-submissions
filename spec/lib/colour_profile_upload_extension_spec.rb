@@ -33,11 +33,11 @@ describe DiscourseNpnSubmissions::ColourProfileUploadExtension do
     expect(upload.errors.full_messages).to contain_exactly(refusal_for("ProPhoto RGB"))
   end
 
-  it "refuses a ProPhoto PNG" do
+  it "accepts a PNG whatever its profile, since PNGs are mostly screenshots" do
     upload = upload_fixture("prophoto.png")
 
-    expect(upload).not_to be_persisted
-    expect(upload.errors.full_messages).to contain_exactly(refusal_for("ProPhoto RGB"))
+    expect(upload).to be_persisted
+    expect(upload.errors).to be_empty
   end
 
   it "refuses a profile it does not recognise" do
