@@ -544,11 +544,6 @@ body.npn-submit-page {
     align-items: center;
     gap: 0.5em;
     margin-bottom: 0.25em;
-
-    &.is-active .npn-image-form__draft-load {
-      border-color: var(--tertiary);
-      background: var(--tertiary-very-low);
-    }
   }
 
   &__draft-load {

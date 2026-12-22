@@ -883,7 +883,7 @@ export default class NpnHangEditor extends Component {
         </p>
       {{else}}
         <div class="npn-hang-editor__controls">
-          {{#each this.controls as |group|}}
+          {{#each this.controls key="key" as |group|}}
             <div
               class="npn-hang-editor__group"
               role="group"
@@ -892,7 +892,7 @@ export default class NpnHangEditor extends Component {
               <span class="npn-hang-editor__group-heading">
                 {{group.heading}}
               </span>
-              {{#each group.options as |option|}}
+              {{#each group.options key="value" as |option|}}
                 <button
                   type="button"
                   class="npn-hang-editor__option
@@ -919,7 +919,7 @@ export default class NpnHangEditor extends Component {
           <span class="npn-hang-editor__group-heading">
             {{i18n "npn_submissions.orders.label"}}
           </span>
-          {{#each this.orderTabs as |tab|}}
+          {{#each this.orderTabs key="index" as |tab|}}
             <button
               type="button"
               class="npn-hang-editor__option {{if tab.active 'is-active'}}"
@@ -1019,7 +1019,7 @@ export default class NpnHangEditor extends Component {
               <span class="npn-hang-editor__selection">
                 {{this.bookTools.label}}
               </span>
-              {{#each this.bookTools.sides as |option|}}
+              {{#each this.bookTools.sides key="side" as |option|}}
                 <button
                   type="button"
                   class="npn-hang-editor__option
@@ -1059,7 +1059,7 @@ export default class NpnHangEditor extends Component {
             {{#if this.coverOptions.length}}
               <span class="npn-hang-editor__cover-alternates">
                 {{i18n "npn_submissions.book.cover_from_alternates"}}
-                {{#each this.coverOptions as |option|}}
+                {{#each this.coverOptions key="label" as |option|}}
                   <button
                     type="button"
                     class="npn-hang-editor__option

@@ -217,6 +217,7 @@ export default class NpnUploadZone extends Component {
         {{if this.choosing 'is-choosing'}}
         {{if this.busy 'is-busy'}}
         {{if this.disabled 'is-disabled'}}"
+      ...attributes
       {{on "dragenter" this.dragOver}}
       {{on "dragover" this.dragOver}}
       {{on "dragleave" this.dragLeave}}

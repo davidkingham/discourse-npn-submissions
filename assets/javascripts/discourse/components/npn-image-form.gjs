@@ -17,6 +17,7 @@ import { rememberImageForm } from "../lib/npn-form-choice";
 import { saveEdit, startEditing } from "../lib/npn-form-edit";
 import { mainUploadId, pendingSuggestions } from "../lib/npn-tag-suggestions";
 import NpnAutosaveStatus from "./npn-autosave-status";
+import NpnDraftList from "./npn-draft-list";
 import NpnExpandableExample from "./npn-expandable-example";
 import NpnField from "./npn-field";
 import NpnImageList from "./npn-image-list";
@@ -272,6 +273,7 @@ export default class NpnImageForm extends Component {
   // a display label (the image title, or a dated fallback when untitled).
   async loadDrafts() {
     try {
+      await this.autosaver.savesSettled();
       const result = await ajax("/npn-submissions/drafts");
       this.drafts = (result.drafts || [])
         .filter((draft) => draft.submission_type === this.submissionType)
@@ -326,9 +328,11 @@ export default class NpnImageForm extends Component {
   // across (/submit?…&draft=<id>), so nothing typed so far is lost.
   resumeRequestedDraft() {
     const id = parseInt(this.args.resumeDraftId, 10);
-    if (!id || this.draftId) {
+    if (!id || this.draftId || this.resumedRequestedDraft) {
       return;
     }
+    // Once only, or "Start New" would fill the form with it again.
+    this.resumedRequestedDraft = true;
     const draft = this.drafts.find((d) => d.id === id);
     if (draft) {
       this.loadDraft(draft);
@@ -386,9 +390,14 @@ export default class NpnImageForm extends Component {
 
   // Rehydrate the whole form from a saved draft. Subsequent saves update it.
   @action
-  loadDraft(draft) {
+  async loadDraft(draft) {
+    // Whatever is in the form now stays a draft of its own, with its last words.
+    if (!(await this.autosaver.settle())) {
+      return;
+    }
     this.draftId = draft.id;
     this.hydrate(draft);
+    this.loadDrafts();
   }
 
   // Fill the form from a serialized submission (a draft, or a published post
@@ -1350,6 +1359,7 @@ export default class NpnImageForm extends Component {
 
     this.submitting = true;
     try {
+      await this.autosaver.hold();
       const payload = this.buildPayload();
       if (this.draftId) {
         payload.draft_id = this.draftId;
@@ -1358,6 +1368,7 @@ export default class NpnImageForm extends Component {
         type: "POST",
         contentType: "application/json",
         data: JSON.stringify(payload),
+        ignoreUnsent: false,
       });
       const submission = result.submission;
       if (submission?.topic_url) {
@@ -1369,6 +1380,7 @@ export default class NpnImageForm extends Component {
     } catch (e) {
       popupAjaxError(e);
     } finally {
+      this.autosaver.release();
       this.submitting = false;
     }
     return false;
@@ -1417,11 +1429,19 @@ export default class NpnImageForm extends Component {
             <p>{{i18n "npn_submissions.form.intro.daily_limit"}}</p>
             <p class="npn-image-form__help-links">
               <span>{{i18n "npn_submissions.form.intro.help_prefix"}}</span>
-              <a href="/submit?type=help">
+              <a
+                href="/submit?type=help"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
                 {{i18n "npn_submissions.form.intro.help_link"}}
               </a>
               {{#if this.critiqueGuideUrl}}
-                <a href={{this.critiqueGuideUrl}}>
+                <a
+                  href={{this.critiqueGuideUrl}}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
                   {{i18n "npn_submissions.form.intro.help_guide"}}
                 </a>
               {{/if}}
@@ -1450,37 +1470,12 @@ export default class NpnImageForm extends Component {
       {{/if}}
 
       {{#if this.hasDrafts}}
-        <details class="npn-image-form__drafts">
-          <summary>
-            {{i18n
-              "npn_submissions.form.drafts.summary"
-              count=this.resumableDrafts.length
-            }}
-          </summary>
-          <div class="npn-image-form__drafts-body">
-            <p class="npn-help">{{i18n "npn_submissions.form.drafts.help"}}</p>
-            <ul class="npn-image-form__draft-list">
-              {{#each this.resumableDrafts as |draft|}}
-                <li
-                  class="npn-image-form__draft
-                    {{if (eq this.draftId draft.id) 'is-active'}}"
-                >
-                  <DButton
-                    @translatedLabel={{draft.label}}
-                    @action={{fn this.loadDraft draft}}
-                    class="btn-default npn-image-form__draft-load"
-                  />
-                  <DButton
-                    @icon="trash-can"
-                    @action={{fn this.discardDraft draft}}
-                    @title="npn_submissions.form.drafts.discard"
-                    class="btn-flat"
-                  />
-                </li>
-              {{/each}}
-            </ul>
-          </div>
-        </details>
+        <NpnDraftList
+          @drafts={{this.resumableDrafts}}
+          @activeDraftId={{this.draftId}}
+          @onLoad={{this.loadDraft}}
+          @onDiscard={{this.discardDraft}}
+        />
       {{/if}}
 
       {{#if this.showStartNew}}
@@ -1864,7 +1859,7 @@ export default class NpnImageForm extends Component {
         <div class="npn-image-form__validation" aria-live="assertive">
           <p>{{i18n "npn_submissions.form.validation.heading"}}</p>
           <ul>
-            {{#each this.missingRequirements as |field|}}
+            {{#each this.missingRequirements key="label" as |field|}}
               <li>
                 <button
                   type="button"

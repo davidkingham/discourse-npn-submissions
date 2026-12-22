@@ -1,15 +1,35 @@
 import { tracked } from "@glimmer/tracking";
-import { cancel, later } from "@ember/runloop";
+import { action } from "@ember/object";
+import { cancel, later, next } from "@ember/runloop";
 import { ajax } from "discourse/lib/ajax";
 import { popupAjaxError } from "discourse/lib/ajax-error";
+import getURL from "discourse/lib/get-url";
+import Session from "discourse/models/session";
 
 const DEBOUNCE_MS = 2500;
 const TICK_MS = 60000;
+const DRAFTS_URL = "/npn-submissions/drafts";
+// Browsers refuse to finish a larger request once the page has gone (64 KB for
+// all of a page's requests together).
+const KEEPALIVE_MAX_BYTES = 60000;
+
+// Every save on its way to the server, from any form on the page.
+const outstanding = new Set();
+
+function track(promise) {
+  outstanding.add(promise);
+  promise.finally(() => outstanding.delete(promise));
+  return promise;
+}
 
 // Shared autosave engine for the submission forms. Debounced, quiet, and uses a
 // single draft record (creating one only once there is meaningful content, then
 // updating it). Manual "Save Draft" goes through the same path (saveNow) so it
 // never creates a duplicate.
+//
+// It also saves once more as the member leaves: by a link or Back within the
+// forum (teardown), and by a reload, closing the tab, or switching to another
+// tab or app (the page's own events; a phone may never bring that page back).
 //
 // status: "idle" | "saving" | "saved" | "failed"
 export default class NpnDraftAutosaver {
@@ -26,21 +46,31 @@ export default class NpnDraftAutosaver {
     this._debounce = null;
     this._tickTimer = null;
     this._stopped = false;
-    this._inFlight = false;
+    this._tornDown = false;
+    // Between hold() and release(): the form is being submitted.
+    this._held = false;
+    // There are edits that no save has picked up yet.
+    this._unsaved = false;
+    // The save on its way, as a promise that never rejects.
+    this._saving = null;
     // Bumped by reset() so an in-flight save started for an abandoned draft can't
     // re-attach the freshly reset form to it.
     this._generation = 0;
+
+    window.addEventListener("beforeunload", this._pageLeaving);
+    window.addEventListener("pagehide", this._pageLeaving);
+    document.addEventListener("visibilitychange", this._visibilityChanged);
   }
 
   get isSaving() {
     return this.status === "saving";
   }
 
-  // True when there are edits that aren't safely persisted yet: a debounced save
-  // is pending or a save is in flight. Used to decide whether resetting the form
-  // needs a confirmation.
+  // True when there are edits that aren't safely persisted yet: some are waiting
+  // for a save, or a save is in flight. Used to decide whether resetting the
+  // form needs a confirmation.
   get hasPendingChanges() {
-    return !!this._debounce || this._inFlight;
+    return this._unsaved || !!this._saving;
   }
 
   get minutesSinceSave() {
@@ -51,77 +81,166 @@ export default class NpnDraftAutosaver {
     return Math.floor((Date.now() - this.lastSavedAt) / 60000);
   }
 
+  // Wait for this before listing the member's drafts, so that going from one
+  // form straight to another can't list a draft without its last words. The
+  // form being left saves as it is torn down, which comes after the next one is
+  // built, hence the wait for the next turn of the run loop.
+  async savesSettled() {
+    await new Promise((resolve) => next(resolve));
+    await Promise.allSettled([...outstanding]);
+  }
+
   // Call on any meaningful change. Debounced; won't create an empty draft.
   schedule() {
     if (this._stopped || !this._shouldSave()) {
       return;
     }
-    if (this._debounce) {
-      cancel(this._debounce);
+    this._unsaved = true;
+    this._cancelDebounce();
+    if (!this._held) {
+      this._debounce = later(() => this.save(), DEBOUNCE_MS);
     }
-    this._debounce = later(() => this.save(), DEBOUNCE_MS);
   }
 
   // Manual Save Draft: save immediately, surfacing errors to the user.
   async saveNow() {
-    if (this._debounce) {
-      cancel(this._debounce);
-      this._debounce = null;
-    }
+    this._cancelDebounce();
+    await this._savesDone();
     await this.save({ manual: true });
   }
 
-  async save({ manual = false } = {}) {
-    if (this._stopped || !this._shouldSave()) {
+  // Before the form shows another draft: save what is in it now. Resolves to
+  // false, with the error shown, when that isn't safely saved.
+  async settle() {
+    this._cancelDebounce();
+    await this._savesDone();
+    return this._unsaved ? this.save({ manual: true }) : true;
+  }
+
+  // Before a submission is sent: see that there is a draft for it to use up. The
+  // server makes one of its own otherwise, and if it then refuses the
+  // submission, that one and the form's next save are two. No new draft is made
+  // until release(), which picks up again if the submission was refused.
+  async hold() {
+    this._cancelDebounce();
+    await this._savesDone();
+    if (!this._getDraftId()) {
+      await this.save();
+    }
+    this._held = true;
+    this._cancelDebounce();
+  }
+
+  release() {
+    this._held = false;
+    if (!this._unsaved) {
       return;
     }
-    if (this._inFlight) {
+    if (this._tornDown) {
+      this._flush();
+    } else {
+      this.schedule();
+    }
+  }
+
+  // Resolves to false only when a save was tried and failed. `leaving` is for a
+  // page on its way out: it won't wait for a save that is already on its way.
+  async save({ manual = false, leaving = false } = {}) {
+    if (this._stopped || !this._shouldSave()) {
+      this._unsaved = false;
+      return true;
+    }
+    if (this._held && !this._getDraftId()) {
+      return true;
+    }
+    if (this._saving && !leaving) {
       // A save is already running; reschedule so the latest edit isn't lost.
       this.schedule();
-      return;
+      return true;
     }
 
+    this._cancelDebounce();
+    const saving = track(this._send({ manual, leaving }));
+    this._saving = saving;
+    const saved = await saving;
+    if (this._saving === saving) {
+      this._saving = null;
+    }
+    return saved;
+  }
+
+  // Another save can start as one ends, hence the loop.
+  async _savesDone() {
+    while (this._saving) {
+      await this._saving;
+    }
+  }
+
+  async _send({ manual, leaving }) {
     const generation = this._generation;
-    this._inFlight = true;
+    this._unsaved = false;
     this.status = "saving";
     try {
-      const payload = this._buildPayload();
       const draftId = this._getDraftId();
-      if (draftId) {
-        await ajax(`/npn-submissions/drafts/${draftId}`, {
-          type: "PUT",
-          contentType: "application/json",
-          data: JSON.stringify(payload),
-        });
-      } else {
-        const result = await ajax("/npn-submissions/drafts", {
-          type: "POST",
-          contentType: "application/json",
-          data: JSON.stringify(payload),
-        });
-        // If the form was reset (Start New) while this save was in flight, don't
-        // re-attach the now-blank form to the abandoned draft.
-        if (generation === this._generation) {
+      const result = await sendDraft(draftId, this._buildPayload(), leaving);
+      // If the form was reset (Start New) while this save was in flight, don't
+      // re-attach the now-blank form to the abandoned draft.
+      if (generation === this._generation) {
+        if (!draftId) {
           this._setDraftId(result.submission.id);
         }
-      }
-      if (generation === this._generation) {
         this.lastSavedAt = Date.now();
         this.status = "saved";
         this._startTicking();
       }
+      return true;
     } catch (e) {
       if (generation === this._generation) {
+        this._unsaved = true;
         this.status = "failed";
       }
       // Autosave failures stay quiet (inline status); manual saves surface.
       if (manual) {
         popupAjaxError(e);
       }
-    } finally {
-      if (generation === this._generation) {
-        this._inFlight = false;
-      }
+      return false;
+    }
+  }
+
+  // Save what is still unsaved, after any save that is on its way (a second
+  // draft would be made if that one is creating it).
+  _flush(options) {
+    if (this._unsaved || this._saving) {
+      track(this._saveRest(options));
+    }
+  }
+
+  async _saveRest(options) {
+    // No wait when there is nothing to wait for: the page may be on its way out.
+    if (this._saving) {
+      await this._saving;
+    }
+    if (this._unsaved) {
+      await this.save(options);
+    }
+  }
+
+  // The page is going for good, so there is no time to wait for a save on its
+  // way, and one to a draft that exists can be sent again. beforeunload comes
+  // first and leaves the request time to get out: by pagehide the next page may
+  // be taking over, and Chrome then drops one now and again. Phones often skip
+  // beforeunload, so both are needed.
+  @action
+  _pageLeaving() {
+    if (this._unsaved || (this._saving && this._getDraftId())) {
+      this.save({ leaving: true });
+    }
+  }
+
+  @action
+  _visibilityChanged() {
+    if (document.visibilityState === "hidden") {
+      this._flush({ leaving: true });
     }
   }
 
@@ -129,11 +248,18 @@ export default class NpnDraftAutosaver {
   // final status remains visible until the route changes.
   stop() {
     this._stopped = true;
+    this._unsaved = false;
     this._clearTimers();
   }
 
+  // The form is going away. Its last words go with one more save.
   teardown() {
+    this._tornDown = true;
     this._clearTimers();
+    window.removeEventListener("beforeunload", this._pageLeaving);
+    window.removeEventListener("pagehide", this._pageLeaving);
+    document.removeEventListener("visibilitychange", this._visibilityChanged);
+    this._flush();
   }
 
   // Discard any pending/in-flight save and return to the idle state, ready for a
@@ -142,7 +268,8 @@ export default class NpnDraftAutosaver {
   reset() {
     this._generation += 1;
     this._clearTimers();
-    this._inFlight = false;
+    this._unsaved = false;
+    this._saving = null;
     this.status = "idle";
     this.lastSavedAt = null;
     this.tick = 0;
@@ -155,24 +282,66 @@ export default class NpnDraftAutosaver {
   }
 
   _startTicking() {
-    if (this._tickTimer || this._stopped) {
+    if (this._tickTimer || this._stopped || this._tornDown) {
       return;
     }
-    const loop = () => {
-      this.tick++;
-      this._tickTimer = later(loop, TICK_MS);
-    };
-    this._tickTimer = later(loop, TICK_MS);
+    // A plain timer: test helpers wait for every run-loop timer, so each save in
+    // a test would hold it up for a minute.
+    this._tickTimer = setInterval(() => this.tick++, TICK_MS);
   }
 
-  _clearTimers() {
+  _cancelDebounce() {
     if (this._debounce) {
       cancel(this._debounce);
       this._debounce = null;
     }
-    if (this._tickTimer) {
-      cancel(this._tickTimer);
-      this._tickTimer = null;
-    }
   }
+
+  _clearTimers() {
+    this._cancelDebounce();
+    clearInterval(this._tickTimer);
+    this._tickTimer = null;
+  }
+}
+
+function sendDraft(draftId, payload, leaving) {
+  const url = draftId ? `${DRAFTS_URL}/${draftId}` : DRAFTS_URL;
+  const type = draftId ? "PUT" : "POST";
+  const body = JSON.stringify(payload);
+  if (leaving && canOutliveThePage(body)) {
+    return sendAsThePageGoes(url, type, body);
+  }
+  return ajax(url, {
+    type,
+    contentType: "application/json",
+    data: body,
+    // Without this a request that never got through (a dropped connection) is
+    // neither done nor failed, and everything that waits for it waits for good.
+    ignoreUnsent: false,
+  });
+}
+
+function canOutliveThePage(body) {
+  return (
+    !!Session.currentProp("csrfToken") &&
+    new Blob([body]).size <= KEEPALIVE_MAX_BYTES
+  );
+}
+
+// ajax() has no way to ask for this: a browser drops its requests with the page.
+async function sendAsThePageGoes(url, method, body) {
+  const response = await fetch(getURL(url), {
+    method,
+    keepalive: true,
+    headers: {
+      "Content-Type": "application/json",
+      "X-CSRF-Token": Session.currentProp("csrfToken"),
+      "X-Requested-With": "XMLHttpRequest",
+    },
+    body,
+  });
+  if (!response.ok) {
+    throw new Error(`draft not saved: ${response.status}`);
+  }
+  return response.json();
 }

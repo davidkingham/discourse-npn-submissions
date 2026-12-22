@@ -248,7 +248,7 @@ export default class NpnHangWall extends Component {
         ></div>
       {{/each}}
 
-      {{#each this.prints as |print|}}
+      {{#each this.prints key="index" as |print|}}
         <div
           class="npn-hang-wall__frame
             {{if print.framed '--framed'}}
