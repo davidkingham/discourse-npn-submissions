@@ -8,7 +8,7 @@ import DButton from "discourse/ui-kit/d-button";
 import dDiscourseTag from "discourse/ui-kit/helpers/d-discourse-tag";
 import dIcon from "discourse/ui-kit/helpers/d-icon";
 import { i18n } from "discourse-i18n";
-import { focusFieldBySelector } from "../lib/npn-focus-field";
+import { goToField } from "../lib/npn-focus-field";
 import {
   compactCameraLine,
   foldInDepthFields,
@@ -211,12 +211,7 @@ export default class NpnPhotoForm extends NpnImageForm {
     };
     this.cameraDataEdited = true;
     this.scheduleAutosave();
-    schedule("afterRender", () => {
-      focusFieldBySelector("#npn-field-technical_details")?.scrollIntoView({
-        behavior: "smooth",
-        block: "center",
-      });
-    });
+    schedule("afterRender", () => goToField("#npn-field-technical_details"));
   }
 
   @action
@@ -1098,7 +1093,7 @@ export default class NpnPhotoForm extends NpnImageForm {
               class="npn-photo-form__summary-title
                 {{unless this.title 'is-untitled'}}"
               title={{i18n "npn_submissions.photo_form.summary.title_hint"}}
-              {{on "click" (fn this.goToField "#npn-title")}}
+              {{on "click" (fn goToField "#npn-title")}}
             >
               <span class="npn-photo-form__summary-title-text">
                 {{#if this.title}}
@@ -1160,7 +1155,7 @@ export default class NpnPhotoForm extends NpnImageForm {
                 <button
                   type="button"
                   class="npn-image-form__validation-link"
-                  {{on "click" (fn this.goToField item.selector)}}
+                  {{on "click" (fn goToField item.selector)}}
                 >{{item.label}}</button>
               </li>
             {{/each}}
