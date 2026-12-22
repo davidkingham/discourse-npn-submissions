@@ -16,6 +16,10 @@ import { focusFieldBySelector, goToField } from "../lib/npn-focus-field";
 import { saveEdit, startEditing } from "../lib/npn-form-edit";
 import { createHangImage } from "../lib/npn-hang-image";
 import {
+  popupUploadError,
+  refuseOversizedUpload,
+} from "../lib/npn-upload-size";
+import {
   presentationMode,
   resolveHang,
   resolveOrders,
@@ -893,6 +897,9 @@ export default class NpnProjectForm extends Component {
   // @action so the binding survives when passed to NpnImageList as @uploadFile.
   @action
   async uploadFile(file) {
+    if (refuseOversizedUpload(file, this)) {
+      return null;
+    }
     if (await refuseUnsupportedColourProfile(file, this)) {
       return null;
     }
@@ -908,7 +915,7 @@ export default class NpnProjectForm extends Component {
         contentType: false,
       });
     } catch (e) {
-      popupAjaxError(e);
+      popupUploadError(e, file, this);
       return null;
     } finally {
       this.uploading = false;
