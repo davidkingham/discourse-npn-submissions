@@ -29,6 +29,7 @@ en:
         sign_in: "Sign in"
         trial: "Start a 14-day trial"
         trial_note: "You enter a card to start. Nothing is charged for 14 days, and we email you before the trial ends."
+        line_link: "See what's included"
       member:
         title: "Posting is for NPN members"
         body: "Your account doesn't include posting here. Critiques and the Weekly Challenge come with NPN membership."
