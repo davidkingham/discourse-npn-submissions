@@ -32,13 +32,13 @@ describe "NPN submissions | every form opens" do
   end
 
   {
-    "the photo form" => ["image&form=new", ".npn-photo-form"],
-    "the classic image form" => ["image&form=classic", ".npn-image-form:not(.npn-photo-form)"],
-    "the weekly challenge form" => ["weekly_challenge&form=new", ".npn-photo-form"],
-    "the project form" => ["project", ".npn-project-form"],
-    "the introduction form" => ["introduction", ".npn-introduction-form"],
-    "the new member image form" => ["new_member_image", ".npn-new-member-image-form"],
-    "the help form" => ["help", ".npn-help-form"],
+    "the photo form" => %w[image&form=new .npn-photo-form],
+    "the classic image form" => %w[image&form=classic .npn-image-form:not(.npn-photo-form)],
+    "the weekly challenge form" => %w[weekly_challenge&form=new .npn-photo-form],
+    "the project form" => %w[project .npn-project-form],
+    "the introduction form" => %w[introduction .npn-introduction-form],
+    "the new member image form" => %w[new_member_image .npn-new-member-image-form],
+    "the help form" => %w[help .npn-help-form],
   }.each do |name, (query, selector)|
     it "opens #{name}" do
       visit "/submit?type=#{query}"
