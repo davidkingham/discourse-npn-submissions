@@ -683,9 +683,7 @@ export default class NpnProjectForm extends Component {
     } else if (!this.mediaComplete) {
       add(
         i18n("npn_submissions.form.project.media_label"),
-        this.method === "url" && !this.isValidUrl(this.linkUrl)
-          ? "#npn-project-url"
-          : "#npn-project-media"
+        "#npn-project-media"
       );
     }
     if ((this.fields.project_description || "").trim().length === 0) {
