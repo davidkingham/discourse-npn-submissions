@@ -1099,6 +1099,53 @@ body.npn-submit-page {
     }
   }
 
+  // The click that opens the system file picker, and the upload that follows,
+  // both answer on the page at once: the zone lights up, says what is
+  // happening, and while uploading shows the file's name and a thumbnail.
+  &.is-choosing,
+  &.is-busy,
+  &.is-busy:hover {
+    border-color: var(--tertiary);
+    background: var(--tertiary-very-low);
+    color: var(--primary);
+    opacity: 1;
+
+    .d-icon {
+      color: var(--tertiary);
+      opacity: 1;
+    }
+  }
+
+  &.is-choosing &__label,
+  &.is-busy &__label {
+    text-decoration: none;
+  }
+
+  // A long file name (IMG_20241221_…_HDR.jpg) wraps inside the zone.
+  &.is-busy &__label {
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+  }
+
+  &.is-busy {
+    cursor: progress;
+  }
+
+  &__spinner.spinner {
+    flex: 0 0 auto;
+    border-color: var(--tertiary-low);
+    border-right-color: transparent;
+    border-top-color: var(--tertiary);
+  }
+
+  &__preview {
+    flex: 0 0 auto;
+    max-width: 6em;
+    max-height: 4em;
+    border-radius: 2px;
+    object-fit: contain;
+  }
+
   // Visually hidden but kept in the tab order for keyboard access. The wrapping
   // label opens the picker on click/Enter; :focus-within shows the focus state.
   // (`clip-path: inset(50%)` is the modern equivalent of the deprecated

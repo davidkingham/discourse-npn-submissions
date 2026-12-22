@@ -3,19 +3,84 @@ import { tracked } from "@glimmer/tracking";
 import { on } from "@ember/modifier";
 import { action } from "@ember/object";
 import dIcon from "discourse/ui-kit/helpers/d-icon";
+import { i18n } from "discourse-i18n";
+
+// The page gets focus back as the file picker closes, and the "change" event
+// can come seconds later (a phone converting an HEIC photo, a file from a cloud
+// drive). Waiting this long before calling the picker closed keeps the zone
+// answering until the file arrives. "cancel" and "change" end it at once.
+const FOCUS_SETTLE_MS = 3000;
+// A last resort for a browser that sends neither "cancel" nor focus when the
+// picker closes: the "opening your files" line goes after this long.
+const CHOOSING_TIMEOUT_MS = 15000;
+
+// Plain timers, not the run loop's: test helpers wait for every run-loop
+// timer, so a 15-second one would hold up each click in the tests.
 
 // A modern upload control: click (or keyboard) to browse, or drag files from the
 // desktop onto the zone. Emits the chosen files as an array via @onFiles.
 //
+// The system file picker is outside the page, so a click that opens it changes
+// nothing a member (or Clarity) can see. The zone answers every click at once
+// ("Opening your files…"), and while the parent uploads what was chosen
+// (@busy) it shows the file's name and a thumbnail read from the file itself.
+//
 // It only reacts to real file drags (dataTransfer contains "Files"), so dragging
 // an existing image row to reorder it never activates the zone.
 //
-// Args: @onFiles (required), @label, @accept, @multiple, @disabled.
+// Args: @onFiles (required), @label, @accept, @multiple, @disabled, @busy (the
+// parent is uploading what this zone handed it; pass it only for this zone's
+// own upload, not a shared flag), @maxFiles (how many files the parent will
+// take, for the "Uploading 3 photographs" count).
 export default class NpnUploadZone extends Component {
   @tracked dragging = false;
+  // From the click that opens the file picker until it closes.
+  @tracked choosing = false;
+  // { name, count, previewUrl } for what was last chosen or dropped.
+  @tracked chosen = null;
+  // The browser can't draw this file (HEIC in Chrome, say): name only.
+  @tracked previewFailed = false;
+
+  pickerTimer = null;
+
+  willDestroy() {
+    super.willDestroy(...arguments);
+    this.stopWatchingPicker();
+    this.revokePreview();
+  }
 
   get multiple() {
     return this.args.multiple ?? false;
+  }
+
+  get disabled() {
+    return !!(this.args.disabled || this.args.busy);
+  }
+
+  get busy() {
+    return !!this.args.busy;
+  }
+
+  get previewUrl() {
+    return this.busy && !this.previewFailed ? this.chosen?.previewUrl : null;
+  }
+
+  get statusText() {
+    if (this.busy) {
+      const name = this.chosen?.name;
+      if (!name) {
+        return i18n("npn_submissions.form.uploading");
+      }
+      return this.chosen.count > 1
+        ? i18n("npn_submissions.upload_zone.uploading_several", {
+            count: this.chosen.count,
+          })
+        : i18n("npn_submissions.upload_zone.uploading_one", { name });
+    }
+    if (this.choosing) {
+      return i18n("npn_submissions.upload_zone.opening");
+    }
+    return this.args.label;
   }
 
   hasFiles(event) {
@@ -25,8 +90,70 @@ export default class NpnUploadZone extends Component {
   emit(fileList) {
     const files = Array.from(fileList || []);
     if (files.length) {
+      this.remember(files);
       this.args.onFiles?.(files);
     }
+  }
+
+  // How many of these files the parent takes: one for a single-file zone, and
+  // no more than @maxFiles (the free places in an image list).
+  countTaken(files) {
+    const limit = this.multiple ? (this.args.maxFiles ?? files.length) : 1;
+    return Math.max(1, Math.min(files.length, limit));
+  }
+
+  // Keep the file's name and a local thumbnail, so the zone can show what is
+  // uploading before the server has it. A batch shows its count instead, since
+  // each photograph appears in the list as it finishes.
+  remember(files) {
+    this.revokePreview();
+    const [first] = files;
+    const count = this.countTaken(files);
+    this.previewFailed = false;
+    this.chosen = {
+      name: first.name,
+      count,
+      previewUrl:
+        count === 1 && first.type?.startsWith("image/")
+          ? URL.createObjectURL(first)
+          : null,
+    };
+  }
+
+  revokePreview() {
+    if (this.chosen?.previewUrl) {
+      URL.revokeObjectURL(this.chosen.previewUrl);
+    }
+  }
+
+  // Runs for a click anywhere on the zone (the label passes it to the input)
+  // and for Enter or Space on the focused input. A disabled input gets no
+  // click, so an upload in progress can't open a second picker.
+  @action
+  pickerOpening() {
+    this.stopWatchingPicker();
+    this.choosing = true;
+    window.addEventListener("focus", this.pageFocused);
+    this.pickerTimer = setTimeout(this.pickerClosed, CHOOSING_TIMEOUT_MS);
+  }
+
+  @action
+  pageFocused() {
+    window.removeEventListener("focus", this.pageFocused);
+    clearTimeout(this.pickerTimer);
+    this.pickerTimer = setTimeout(this.pickerClosed, FOCUS_SETTLE_MS);
+  }
+
+  @action
+  pickerClosed() {
+    this.stopWatchingPicker();
+    this.choosing = false;
+  }
+
+  stopWatchingPicker() {
+    window.removeEventListener("focus", this.pageFocused);
+    clearTimeout(this.pickerTimer);
+    this.pickerTimer = null;
   }
 
   @action
@@ -36,15 +163,27 @@ export default class NpnUploadZone extends Component {
     // would empty it before emit reads it.
     const files = Array.from(event.target.files || []);
     event.target.value = null;
+    this.pickerClosed();
     this.emit(files);
   }
 
   @action
+  previewBroken() {
+    this.previewFailed = true;
+  }
+
+  // A file dragged over a zone that can't take it (mid-upload, say) is still
+  // held here, refused, so the browser doesn't open it in place of the form.
+  @action
   dragOver(event) {
-    if (this.args.disabled || !this.hasFiles(event)) {
+    if (!this.hasFiles(event)) {
       return;
     }
     event.preventDefault();
+    if (this.disabled) {
+      event.dataTransfer.dropEffect = "none";
+      return;
+    }
     event.dataTransfer.dropEffect = "copy";
     this.dragging = true;
   }
@@ -60,10 +199,13 @@ export default class NpnUploadZone extends Component {
 
   @action
   drop(event) {
-    if (this.args.disabled || !this.hasFiles(event)) {
+    if (!this.hasFiles(event)) {
       return;
     }
     event.preventDefault();
+    if (this.disabled) {
+      return;
+    }
     this.dragging = false;
     this.emit(event.dataTransfer.files);
   }
@@ -72,19 +214,38 @@ export default class NpnUploadZone extends Component {
     <label
       class="npn-upload-zone
         {{if this.dragging 'is-dragging'}}
-        {{if @disabled 'is-disabled'}}"
+        {{if this.choosing 'is-choosing'}}
+        {{if this.busy 'is-busy'}}
+        {{if this.disabled 'is-disabled'}}"
       {{on "dragenter" this.dragOver}}
       {{on "dragover" this.dragOver}}
       {{on "dragleave" this.dragLeave}}
       {{on "drop" this.drop}}
     >
-      {{dIcon "cloud-arrow-up"}}
-      <span class="npn-upload-zone__label">{{@label}}</span>
+      {{#if this.previewUrl}}
+        <img
+          class="npn-upload-zone__preview"
+          src={{this.previewUrl}}
+          alt=""
+          {{on "error" this.previewBroken}}
+        />
+      {{/if}}
+      {{#if this.busy}}
+        <span class="spinner small npn-upload-zone__spinner"></span>
+      {{else}}
+        {{dIcon "cloud-arrow-up"}}
+      {{/if}}
+      <span
+        class="npn-upload-zone__label"
+        aria-live="polite"
+      >{{this.statusText}}</span>
       <input
         type="file"
         accept={{@accept}}
         multiple={{this.multiple}}
-        disabled={{@disabled}}
+        disabled={{this.disabled}}
+        {{on "click" this.pickerOpening}}
+        {{on "cancel" this.pickerClosed}}
         {{on "change" this.filesChosen}}
       />
     </label>

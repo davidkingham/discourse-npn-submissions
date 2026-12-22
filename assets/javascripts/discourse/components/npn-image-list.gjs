@@ -1,5 +1,6 @@
 import Component from "@glimmer/component";
 import { tracked } from "@glimmer/tracking";
+import { isDestroyed, isDestroying } from "@ember/destroyable";
 import { fn } from "@ember/helper";
 import { on } from "@ember/modifier";
 import { action } from "@ember/object";
@@ -32,7 +33,9 @@ function tagNpnLightboxRoot(tries = 0) {
 //   @images        - [{ upload, note }] (required)
 //   @onChange      - (nextImages) => void (required)
 //   @uploadFile    - (file) => Promise<upload|null> (required; parent owns `uploading`)
-//   @uploading     - bool (shows the "Uploading…" hint, disables the add zone)
+//   @uploading     - bool (the parent is uploading something; hides the add
+//                    zone unless the upload is this list's own, which the zone
+//                    shows with the file's name and thumbnail)
 //   @maxImages     - number
 //   @accept        - file accept (default "image/*")
 //   @multiple      - allow selecting several files at once (default true)
@@ -55,6 +58,10 @@ export default class NpnImageList extends Component {
   // Set when a selection repeated an image already added here or in a sibling
   // list (e.g. the same file in project images and alternates).
   @tracked duplicateNotice = null;
+  // True while addFiles is working through files this list's zone handed it.
+  // The parent's @uploading is shared with its other upload controls (the
+  // metadata screenshot, say), so it can't tell this list's upload apart.
+  @tracked adding = false;
 
   // Thumbnail anchors whose core (PhotoSwipe) lightbox has been wired. We init
   // lazily on first click so we never preload every image, and so we don't
@@ -115,8 +122,23 @@ export default class NpnImageList extends Component {
     return this.images.length - 1;
   }
 
+  // The zone stays in place while it uploads its own files, showing what is
+  // on its way; an upload elsewhere in the form hides it as before.
   get canAdd() {
-    return this.images.length < this.maxImages && !this.args.uploading;
+    return (
+      this.images.length < this.maxImages &&
+      (this.adding || !this.args.uploading)
+    );
+  }
+
+  // How many more images fit, so the zone counts only what will upload.
+  get freePlaces() {
+    return Math.max(this.maxImages - this.images.length, 0);
+  }
+
+  // The plain "Uploading…" line is for an upload this list didn't start.
+  get showUploadingLine() {
+    return this.args.uploading && !this.adding;
   }
 
   change(next) {
@@ -125,6 +147,17 @@ export default class NpnImageList extends Component {
 
   @action
   async addFiles(files) {
+    this.adding = true;
+    try {
+      await this.addEach(files);
+    } finally {
+      if (!isDestroying(this) && !isDestroyed(this)) {
+        this.adding = false;
+      }
+    }
+  }
+
+  async addEach(files) {
     this.limitNotice = null;
     this.duplicateNotice = null;
     // Upload ids already in use — this list plus any reserved by a sibling list
@@ -404,6 +437,8 @@ export default class NpnImageList extends Component {
         @accept={{if @accept @accept "image/*"}}
         @multiple={{this.multiple}}
         @disabled={{@uploading}}
+        @busy={{this.adding}}
+        @maxFiles={{this.freePlaces}}
         @label={{this.zoneLabel}}
         @onFiles={{this.addFiles}}
       />
@@ -426,7 +461,7 @@ export default class NpnImageList extends Component {
       >{{this.duplicateNotice}}</p>
     {{/if}}
 
-    {{#if @uploading}}
+    {{#if this.showUploadingLine}}
       <p class="npn-image-form__uploading">
         {{i18n "npn_submissions.form.uploading"}}
       </p>

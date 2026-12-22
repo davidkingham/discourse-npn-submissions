@@ -32,9 +32,11 @@ const NpnPhotoStage = <template>
         <NpnLargeImageWarning @filesize={{@image.filesize}} />
       </div>
     {{else}}
+      {{! @uploading is this photograph's own upload (these forms have no
+        other), so the zone can show the file's name and thumbnail meanwhile. }}
       <NpnUploadZone
         @accept="image/*"
-        @disabled={{@uploading}}
+        @busy={{@uploading}}
         @label={{@label}}
         @onFiles={{@onFiles}}
       />
