@@ -12,7 +12,7 @@ import I18n, { i18n } from "discourse-i18n";
 import { refuseUnsupportedColourProfile } from "../lib/npn-colour-profile";
 import { completeLink } from "../lib/npn-complete-link";
 import NpnDraftAutosaver from "../lib/npn-draft-autosaver";
-import { focusFieldBySelector } from "../lib/npn-focus-field";
+import { focusFieldBySelector, goToField } from "../lib/npn-focus-field";
 import { saveEdit, startEditing } from "../lib/npn-form-edit";
 import { createHangImage } from "../lib/npn-hang-image";
 import {
@@ -683,7 +683,9 @@ export default class NpnProjectForm extends Component {
     } else if (!this.mediaComplete) {
       add(
         i18n("npn_submissions.form.project.media_label"),
-        "#npn-project-media"
+        this.method === "url" && !this.isValidUrl(this.linkUrl)
+          ? "#npn-project-url"
+          : "#npn-project-media"
       );
     }
     if ((this.fields.project_description || "").trim().length === 0) {
@@ -1163,24 +1165,6 @@ export default class NpnProjectForm extends Component {
     if (first) {
       focusFieldBySelector(first.selector);
     }
-  }
-
-  @action
-  goToField(selector, event) {
-    event?.preventDefault();
-    const el = document.querySelector(selector);
-    if (!el) {
-      return;
-    }
-    el.scrollIntoView({ behavior: "smooth", block: "center" });
-    // `.d-editor-input` is the visible ProseMirror surface for an NpnField;
-    // include it so focus lands on the editor, not its hidden <textarea>.
-    const focusable = el.matches("input, textarea, button, select, [tabindex]")
-      ? el
-      : el.querySelector(
-          ".d-editor-input, input, textarea, button, select, [tabindex]"
-        );
-    focusable?.focus({ preventScroll: true });
   }
 
   @action
@@ -1865,7 +1849,7 @@ export default class NpnProjectForm extends Component {
                 <button
                   type="button"
                   class="npn-image-form__validation-link"
-                  {{on "click" (fn this.goToField req.selector)}}
+                  {{on "click" (fn goToField req.selector)}}
                 >{{req.label}}</button>
               </li>
             {{/each}}

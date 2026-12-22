@@ -12,7 +12,7 @@ import { i18n } from "discourse-i18n";
 import { refuseUnsupportedColourProfile } from "../lib/npn-colour-profile";
 import NpnDraftAutosaver from "../lib/npn-draft-autosaver";
 import { extractPhotoMetadata } from "../lib/npn-exif";
-import { focusFieldBySelector } from "../lib/npn-focus-field";
+import { focusFieldBySelector, goToField } from "../lib/npn-focus-field";
 import { rememberImageForm } from "../lib/npn-form-choice";
 import { saveEdit, startEditing } from "../lib/npn-form-edit";
 import { mainUploadId, pendingSuggestions } from "../lib/npn-tag-suggestions";
@@ -1269,26 +1269,6 @@ export default class NpnImageForm extends Component {
     }
   }
 
-  // Jump to a still-missing field from the validation summary: scroll it into
-  // view and move focus to its first interactive control.
-  @action
-  goToField(selector, event) {
-    event?.preventDefault();
-    const el = document.querySelector(selector);
-    if (!el) {
-      return;
-    }
-    el.scrollIntoView({ behavior: "smooth", block: "center" });
-    // `.d-editor-input` is the visible ProseMirror surface for an NpnField;
-    // include it so focus lands on the editor, not its hidden <textarea>.
-    const focusable = el.matches("input, textarea, button, select, [tabindex]")
-      ? el
-      : el.querySelector(
-          ".d-editor-input, input, textarea, button, select, [tabindex]"
-        );
-    focusable?.focus({ preventScroll: true });
-  }
-
   @action
   async openPreview() {
     this.attemptedSubmit = true;
@@ -1864,7 +1844,7 @@ export default class NpnImageForm extends Component {
                 <button
                   type="button"
                   class="npn-image-form__validation-link"
-                  {{on "click" (fn this.goToField field.selector)}}
+                  {{on "click" (fn goToField field.selector)}}
                 >{{field.label}}</button>
               </li>
             {{/each}}
