@@ -11,6 +11,7 @@ import { formatShorthand, parseShorthand } from "../lib/npn-sequence";
 import {
   aspectOf,
   BOOK_FORMATS,
+  currentRowCounts,
   defaultOrderName,
   formatPrintSize,
   formatWallWidth,
@@ -31,6 +32,7 @@ import {
   serializeOrders,
   snapPosition,
   snapSize,
+  stepRowCount,
   stepSize,
   WALLS,
 } from "../lib/npn-wall-layout";
@@ -615,6 +617,7 @@ export default class NpnHangEditor extends Component {
         options: LAYOUTS.filter((v) => v !== FREE_LAYOUT || h.physical).map(
           (v) => this._option("layout", v, h.layout)
         ),
+        rows: this.rowControls,
       },
       {
         key: "wall",
@@ -692,6 +695,47 @@ export default class NpnHangEditor extends Component {
       ...group,
       heading: i18n(`npn_submissions.hang.${group.key}`),
     }));
+  }
+
+  // Rows: how many prints hang in each one, as set by the photographer or as
+  // worked out from the prints.
+  get rowCounts() {
+    return this.hang.layout === "rows" &&
+      (this.hang.mode === "hang" || this.hang.mode === "page") &&
+      this.images.length > 1
+      ? currentRowCounts(this.images.map(aspectOf), this.hang)
+      : null;
+  }
+
+  get rowControls() {
+    const counts = this.rowCounts;
+    return counts?.map((count, index) => ({
+      index,
+      count,
+      label: i18n("npn_submissions.hang.row", { number: index + 1 }),
+      fewerLabel: i18n("npn_submissions.hang.row_fewer", { number: index + 1 }),
+      moreLabel: i18n("npn_submissions.hang.row_more", { number: index + 1 }),
+      cannotShrink: stepRowCount(counts, index, -1) === counts,
+      cannotGrow: stepRowCount(counts, index, 1) === counts,
+    }));
+  }
+
+  get rowsAreAutomatic() {
+    return !this.hang.rowCounts;
+  }
+
+  @action
+  stepRow(index, direction) {
+    this.setRowCounts(stepRowCount(this.rowCounts, index, direction));
+  }
+
+  // null = back to rows worked out from the prints.
+  @action
+  setRowCounts(rowCounts) {
+    this.args.onChange?.({
+      ...serializeHang(this.hang, this.images, this.args.hang),
+      row_counts: rowCounts,
+    });
   }
 
   get intentNote() {
@@ -910,6 +954,48 @@ export default class NpnHangEditor extends Component {
                 </button>
               {{/each}}
             </div>
+            {{#if group.rows}}
+              <div
+                class="npn-hang-editor__group npn-hang-editor__rows"
+                role="group"
+                aria-label={{i18n "npn_submissions.hang.rows_heading"}}
+              >
+                <span class="npn-hang-editor__group-heading">
+                  {{i18n "npn_submissions.hang.rows_heading"}}
+                </span>
+                <button
+                  type="button"
+                  class="npn-hang-editor__option
+                    {{if this.rowsAreAutomatic 'is-active'}}"
+                  aria-pressed={{if this.rowsAreAutomatic "true" "false"}}
+                  {{on "click" (fn this.setRowCounts null)}}
+                >{{i18n "npn_submissions.hang.rows_automatic"}}</button>
+                {{#each group.rows key="index" as |row|}}
+                  <span class="npn-hang-editor__row">
+                    <span
+                      class="npn-hang-editor__row-label"
+                    >{{row.label}}</span>
+                    <DButton
+                      @action={{fn this.stepRow row.index -1}}
+                      @icon="minus"
+                      @translatedTitle={{row.fewerLabel}}
+                      @disabled={{row.cannotShrink}}
+                      class="btn-default btn-small npn-hang-editor__row-fewer"
+                    />
+                    <span class="npn-hang-editor__row-count" aria-live="polite">
+                      {{row.count}}
+                    </span>
+                    <DButton
+                      @action={{fn this.stepRow row.index 1}}
+                      @icon="plus"
+                      @translatedTitle={{row.moreLabel}}
+                      @disabled={{row.cannotGrow}}
+                      class="btn-default btn-small npn-hang-editor__row-more"
+                    />
+                  </span>
+                {{/each}}
+              </div>
+            {{/if}}
           {{/each}}
         </div>
       {{/if}}

@@ -98,20 +98,27 @@ export default class NpnExhibitionWall extends Component {
     }
     // On a phone, more than three prints in one line (or beside a lead
     // print) are too small to read: hang rows of three instead.
-    // A salon hang keeps its placement (it is the arrangement) and scrolls
-    // sideways instead.
+    // A salon hang, or rows the photographer set, is the arrangement: it
+    // stays as it is and scrolls sideways instead.
     if (
       narrowScreen() &&
       this.originals.length > 3 &&
-      hang.layout !== FREE_LAYOUT
+      hang.layout !== FREE_LAYOUT &&
+      !hang.rowCounts
     ) {
       return { ...hang, layout: "rows", perRow: 3 };
     }
     return hang;
   }
 
-  get isSalon() {
-    return this.hang.layout === FREE_LAYOUT && this.hang.physical;
+  // Too wide to read squeezed onto a phone. Set rows of up to three prints
+  // are no wider than the rows a phone gets anyway.
+  get scrollsOnPhone() {
+    const { layout, physical, rowCounts } = this.hang;
+    return (
+      (layout === FREE_LAYOUT && physical) ||
+      (!!rowCounts && Math.max(...rowCounts) > 3)
+    );
   }
 
   get mainWall() {
@@ -245,14 +252,14 @@ export default class NpnExhibitionWall extends Component {
         </div>
       {{/if}}
 
-      <div class="npn-exhibition__scroll {{if this.isSalon '--salon'}}">
+      <div class="npn-exhibition__scroll {{if this.scrollsOnPhone '--wide'}}">
         <NpnHangWall
           @images={{this.prints}}
           @hang={{this.hang}}
           @onPrint={{this.openPrint}}
         />
       </div>
-      {{#if this.isSalon}}
+      {{#if this.scrollsOnPhone}}
         <p class="npn-exhibition__scroll-hint">
           {{i18n "npn_submissions.exhibition.scroll_hint"}}
         </p>

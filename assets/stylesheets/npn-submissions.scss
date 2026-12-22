@@ -2164,8 +2164,8 @@ body.npn-managed-category-create-hidden .d-combo-button:has(#create-topic) {
     margin-top: 1rem;
   }
 
-  // A salon hang keeps its hand placement on a phone: the wall stays a
-  // readable size and scrolls sideways.
+  // A salon hang, or rows the photographer set, keeps its arrangement on a
+  // phone: the wall stays a readable size and scrolls sideways.
   &__scroll-hint {
     display: none;
     margin: 0.3rem 0 0;
@@ -2174,7 +2174,7 @@ body.npn-managed-category-create-hidden .d-combo-button:has(#create-topic) {
   }
 
   @media (width <= 600px) {
-    &__scroll.--salon {
+    &__scroll.--wide {
       overflow-x: auto;
 
       .npn-hang-wall {
@@ -2385,6 +2385,20 @@ body.npn-managed-category-create-hidden .d-combo-button:has(#create-topic) {
     border: 1px solid var(--primary-low);
     border-radius: var(--d-border-radius);
     background: var(--primary-very-low);
+  }
+
+  &__row {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    margin-right: 0.9rem;
+    font-size: var(--font-down-1);
+  }
+
+  &__row-count {
+    min-width: 1.25em;
+    font-weight: bold;
+    text-align: center;
   }
 
   &__group {

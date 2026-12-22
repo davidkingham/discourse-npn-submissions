@@ -38,6 +38,7 @@ module DiscourseNpnSubmissions
     MAX_EXTRA_ORDERS = 2
     MAX_ORDER_NAME = 40
     MAX_ORDER_IDS = 60
+    MAX_ROWS = 60
 
     module_function
 
@@ -59,6 +60,7 @@ module DiscourseNpnSubmissions
         frame: pick(raw["frame"], FRAMES),
         unit: pick(raw["unit"], UNITS) || "in",
         sizes: normalize_sizes(raw["sizes"]),
+        row_counts: normalize_row_counts(raw["row_counts"]),
         positions: normalize_positions(raw["positions"]),
         book_format: pick(raw["book_format"], BOOK_FORMATS),
         cover: raw["cover"].to_i.positive? ? raw["cover"].to_i : nil,
@@ -102,6 +104,15 @@ module DiscourseNpnSubmissions
             end
           end
       spreads.presence
+    end
+
+    # How many prints hang in each row, top to bottom ([4, 3, 4]); nil when the
+    # rows are worked out from the prints. The client fits the counts to the
+    # number of prints.
+    def normalize_row_counts(raw)
+      return nil unless raw.is_a?(Array) && raw.size <= MAX_ROWS
+      counts = raw.map { |value| Integer(value.to_s, 10, exception: false) }
+      counts.presence if counts.all? { |count| count&.between?(1, MAX_ORDER_IDS) }
     end
 
     # { "upload id" => [x, y] } with sane, rounded numbers; nil when empty.
