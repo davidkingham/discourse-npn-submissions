@@ -300,6 +300,13 @@ a list of bare numbers:
   hide sizing. Saved as `data.hang` (sizes keyed by upload id, see
   `lib/discourse_npn_submissions/project_hang.rb`). Like the images, the hang
   is locked once others reply (`Editor.media_signature`).
+- **Images in each row.** The Rows layout works out its rows from the prints'
+  widths (about five per row at most) and does so again whenever an image is
+  added. The photographer can set the count for each row instead, with – / +
+  ("Automatic" goes back). Saved on the hang as `row_counts` (`[4, 3, 4]`);
+  images added later join the last row (`fitRowCounts` in
+  `lib/npn-wall-layout.js`). On a phone, set rows keep their arrangement and
+  scroll sideways when a row has more than three images.
 - **Book spreads.** For a Book goal the same section becomes "Plan Your
   Spreads": the images, in order, laid out spread by spread. Tap an image to
   put it on the left page, the right page or across both, pair it with the

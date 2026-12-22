@@ -238,6 +238,26 @@ describe TopicViewSerializer do
     )
   end
 
+  it "keeps the images set for each row" do
+    create_project!(
+      "method" => "images",
+      "images" => [{ "upload_id" => upload1.id }, { "upload_id" => upload2.id }],
+      "hang" => {
+        "layout" => "rows",
+        "row_counts" => [1, "1"],
+      },
+    )
+
+    expect(serialized[:npn_project_images][:hang]).to include(layout: "rows", row_counts: [1, 1])
+  end
+
+  it "drops unusable row counts" do
+    [[4, 0], [4, "x"], [], "4,3", [1] * 61, [[1]]].each do |row_counts|
+      hang = DiscourseNpnSubmissions::ProjectHang.normalize("row_counts" => row_counts)
+      expect(hang).not_to have_key(:row_counts)
+    end
+  end
+
   it "keeps a salon hang's positions" do
     create_project!(
       "method" => "images",

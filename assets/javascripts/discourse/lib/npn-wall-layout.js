@@ -155,8 +155,62 @@ export function resolveHang(hang, intent, images, pool = images) {
     unit: hang?.unit === "cm" ? "cm" : "in",
     physical,
     sizes,
+    // How many prints hang in each row, when the photographer set it (null =
+    // worked out from the prints' widths).
+    rowCounts:
+      laidOut && layout === "rows"
+        ? fitRowCounts(hang?.row_counts, images.length)
+        : null,
     ...(mode === "spreads" ? resolveBook(hang, images, pool, base) : {}),
   };
+}
+
+// Saved row counts ([4, 3, 4]) fitted to `count` prints: rows keep their
+// counts, prints added since then join the last row, and removed prints come
+// off the end. The saved counts themselves stay as the photographer set them.
+// Null when no usable counts are saved.
+export function fitRowCounts(saved, count) {
+  if (
+    !Array.isArray(saved) ||
+    !saved.length ||
+    !saved.every((n) => Number.isInteger(n) && n > 0)
+  ) {
+    return null;
+  }
+  const rows = [];
+  let left = count;
+  saved.forEach((n) => {
+    if (left > 0) {
+      rows.push(Math.min(n, left));
+      left -= n;
+    }
+  });
+  if (left > 0) {
+    rows[rows.length - 1] += left;
+  }
+  return rows.length ? rows : null;
+}
+
+// One more (direction 1) or one fewer (-1) print in row `index`. The print
+// moves to or from the row below; the last row trades with the row above, or
+// starts a new row. Returns the same array when the change isn't possible.
+export function stepRowCount(rowCounts, index, direction) {
+  const last = rowCounts.length - 1;
+  const next = [...rowCounts];
+  if (direction > 0) {
+    if (last === 0) {
+      return rowCounts;
+    }
+    next[index] += 1;
+    next[index === last ? index - 1 : index + 1] -= 1;
+  } else {
+    if (index === last && next[index] === 1) {
+      return rowCounts;
+    }
+    next[index] -= 1;
+    next[index + 1] = (next[index + 1] ?? 0) + 1;
+  }
+  return next.filter((n) => n > 0);
 }
 
 // The book for these images, in their order: each spread holds one image
@@ -436,9 +490,8 @@ function rowCountFor(count, perRow = 5) {
   return Math.max(1, Math.ceil(count / perRow));
 }
 
-// Rows no wider than `maxWidth`; each row hangs on its own centerline.
-// Positions are relative to (0, 0) = top-left of the group.
-function hangRows(sizes, maxWidth, gap) {
+// The prints of each row, for rows no wider than `maxWidth`.
+function rowsByWidth(sizes, maxWidth, gap) {
   const rows = [];
   let current = [];
   let used = 0;
@@ -455,7 +508,27 @@ function hangRows(sizes, maxWidth, gap) {
   if (current.length) {
     rows.push({ items: current, width: used });
   }
+  return rows;
+}
 
+// The prints of each row, for the photographer's own row counts.
+function rowsByCount(sizes, rowCounts, gap) {
+  let start = 0;
+  return rowCounts.map((count) => {
+    const items = sizes
+      .slice(start, start + count)
+      .map((size, offset) => ({ size, i: start + offset }));
+    start += count;
+    const width =
+      items.reduce((sum, { size }) => sum + size.w, 0) +
+      gap * (items.length - 1);
+    return { items, width };
+  });
+}
+
+// Hangs the rows; each row has its own centerline. Positions are relative to
+// (0, 0) = top-left of the group.
+function hangRows(rows, gap) {
   const widest = Math.max(...rows.map((row) => row.width));
   const boxes = [];
   let y = 0;
@@ -485,16 +558,17 @@ function shift(b, dx, dy) {
 function arrange(aspects, style) {
   const layout = style.layout;
   const gap = GAP[layout] ?? GAP.rows;
-  const sizes = aspects.map((aspect, i) =>
-    framedSize(aspect, style.sizes?.[i] ?? DEFAULT_PRINT_SIZE, style)
-  );
+  const sizes = framedSizes(aspects, style);
 
   if (layout === "lead" && sizes.length > 2) {
     const lead = sizes[0];
     const rest = sizes.slice(1);
     const grid = hangRows(
-      rest,
-      rowWidthFor(rest, rowCountFor(rest.length, style.perRow), gap),
+      rowsByWidth(
+        rest,
+        rowWidthFor(rest, rowCountFor(rest.length, style.perRow), gap),
+        gap
+      ),
       gap
     );
     const height = Math.max(lead.h + PLACARD, grid.height);
@@ -510,13 +584,34 @@ function arrange(aspects, style) {
     };
   }
 
+  return hangRows(wallRows(sizes, style, gap), gap);
+}
+
+// The rows of a one-line or rows hang.
+function wallRows(sizes, style, gap) {
+  if (style.layout === "rows" && style.rowCounts) {
+    return rowsByCount(sizes, style.rowCounts, gap);
+  }
   const rowCount =
-    layout === "rows" ? rowCountFor(sizes.length, style.perRow) : 1;
+    style.layout === "rows" ? rowCountFor(sizes.length, style.perRow) : 1;
   const maxWidth =
     rowCount === 1
       ? Number.POSITIVE_INFINITY
       : rowWidthFor(sizes, rowCount, gap);
-  return hangRows(sizes, maxWidth, gap);
+  return rowsByWidth(sizes, maxWidth, gap);
+}
+
+function framedSizes(aspects, style) {
+  return aspects.map((aspect, i) =>
+    framedSize(aspect, style.sizes?.[i] ?? DEFAULT_PRINT_SIZE, style)
+  );
+}
+
+// How many prints hang in each row right now, set by hand or worked out.
+export function currentRowCounts(aspects, style) {
+  return wallRows(framedSizes(aspects, style), style, GAP.rows).map(
+    (row) => row.items.length
+  );
 }
 
 // aspects: width/height of each print, in hanging order; style: a resolved
