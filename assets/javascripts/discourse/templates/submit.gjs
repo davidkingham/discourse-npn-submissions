@@ -10,6 +10,7 @@ import NpnImageForm from "../components/npn-image-form";
 import NpnIntroductionForm from "../components/npn-introduction-form";
 import NpnMemberNotice from "../components/npn-member-notice";
 import NpnNewMemberImageForm from "../components/npn-new-member-image-form";
+import NpnPauseShortcuts from "../components/npn-pause-shortcuts";
 import NpnPhotoForm from "../components/npn-photo-form";
 import NpnProjectForm from "../components/npn-project-form";
 import NpnSubmitChooser from "../components/npn-submit-chooser";
@@ -39,6 +40,9 @@ export default <template>
       {{/if}}
 
       {{#if @controller.model.resolvedType}}
+        {{! Outside the keyed form below, so that going from one form straight
+          to another doesn't switch the shortcuts back on. }}
+        <NpnPauseShortcuts />
         {{! Seam for sibling plugins to speak before the form — e.g. the
           critique-engagement plugin's give-and-take reminder. }}
         <PluginOutlet

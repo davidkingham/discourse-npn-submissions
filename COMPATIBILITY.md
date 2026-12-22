@@ -398,10 +398,16 @@ index). Verifies the sibling-plugin contract, not just this plugin's output.
 
 - [ ] Starting a fresh submission and typing into any field starts the
       autosave indicator ("Saving…" → "Saved").
-- [ ] Reloading the page shows the draft in "Resume a saved draft".
+- [ ] Reloading the page shows the draft in "Resume a saved draft", with
+      the list already open.
+- [ ] Type a few words and leave within a second, once each by Back, a
+      reload, closing the tab and a link: the draft offered afterwards has
+      those words.
+- [ ] Press a card, then type "u" or "?" with no box selected: nothing
+      happens. On the topic list the same keys work again.
 - [ ] Loading a draft, then "Start New" with unsaved changes prompts a
       confirm dialog; with no pending changes, resets silently.
-- [ ] Discarding a draft from the resume list removes it.
+- [ ] Discarding a draft from the resume list asks first, then removes it.
 - [ ] **Beta-draft compatibility** — an in-progress draft from before
       the In-Depth simplification (carrying `self_critique` data) opens
       without crashing; the `self_critique` text is silently dropped

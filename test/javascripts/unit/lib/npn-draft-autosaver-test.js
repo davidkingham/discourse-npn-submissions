@@ -1,0 +1,256 @@
+import { settled, waitUntil } from "@ember/test-helpers";
+import { setupTest } from "ember-qunit";
+import { module, test } from "qunit";
+import Session from "discourse/models/session";
+import pretender, { response } from "discourse/tests/helpers/create-pretender";
+import NpnDraftAutosaver from "discourse/plugins/discourse-npn-submissions/discourse/lib/npn-draft-autosaver";
+
+const DRAFTS = "/npn-submissions/drafts";
+
+// A form with one box, and the server's side of its drafts.
+module("Unit | Lib | npn-draft-autosaver", function (hooks) {
+  setupTest(hooks);
+
+  hooks.beforeEach(function () {
+    this.form = { text: "", draftId: null };
+    this.requests = [];
+    this.autosaver = new NpnDraftAutosaver({
+      buildPayload: () => ({ text: this.form.text }),
+      hasContent: () => this.form.text.length > 0,
+      getDraftId: () => this.form.draftId,
+      setDraftId: (id) => (this.form.draftId = id),
+    });
+    this.type = (text) => {
+      this.form.text = text;
+      this.autosaver.schedule();
+    };
+
+    // Each request waits in `answers` when the test wants to hold it open.
+    this.answers = null;
+    const answer = (request, body) => {
+      this.requests.push({
+        method: request.method,
+        text: JSON.parse(request.requestBody).text,
+        csrf: request.requestHeaders["X-CSRF-Token"],
+      });
+      if (this.offline) {
+        // What a browser does when the connection drops: no status at all.
+        setTimeout(() => request.onerror(new Event("error")));
+        return new Promise(() => {});
+      }
+      const reply = this.failing ? response(500, {}) : response(body);
+      return this.answers
+        ? new Promise((resolve) => this.answers.push(() => resolve(reply)))
+        : reply;
+    };
+    pretender.post(DRAFTS, (request) =>
+      answer(request, { submission: { id: 7 } })
+    );
+    pretender.put(`${DRAFTS}/:id`, (request) =>
+      answer(request, { submission: { id: Number(request.params.id) } })
+    );
+    this.sent = () => this.requests.map(({ method, text }) => [method, text]);
+  });
+
+  hooks.afterEach(function () {
+    this.autosaver.stop();
+    this.autosaver.teardown();
+  });
+
+  test("says when everything is saved", async function (assert) {
+    assert.false(this.autosaver.hasPendingChanges);
+    this.type("Reeds");
+    assert.true(this.autosaver.hasPendingChanges);
+    await this.autosaver.saveNow();
+    assert.false(this.autosaver.hasPendingChanges, "nothing is left to save");
+
+    this.failing = true;
+    this.type("Reeds and ice");
+    await this.autosaver.save();
+    assert.true(this.autosaver.hasPendingChanges, "a failed save is unsaved");
+  });
+
+  test("saves the last words when the form is torn down", async function (assert) {
+    this.type("Reeds");
+    this.autosaver.teardown();
+    await this.autosaver.savesSettled();
+    assert.deepEqual(this.sent(), [["POST", "Reeds"]]);
+  });
+
+  test("sends nothing on the way out when all is saved", async function (assert) {
+    this.type("Reeds");
+    await this.autosaver.saveNow();
+    window.dispatchEvent(new Event("pagehide"));
+    this.autosaver.teardown();
+    await this.autosaver.savesSettled();
+    assert.deepEqual(this.sent(), [["POST", "Reeds"]]);
+  });
+
+  test("saves as the page goes away, with a request that outlives it", async function (assert) {
+    Session.currentProp("csrfToken", "a-token");
+    const realFetch = window.fetch;
+    let keepalive;
+    window.fetch = (url, options) => {
+      keepalive = options.keepalive;
+      return realFetch(url, options);
+    };
+    try {
+      this.type("Reeds");
+      window.dispatchEvent(new Event("pagehide"));
+      await this.autosaver.savesSettled();
+    } finally {
+      window.fetch = realFetch;
+    }
+
+    assert.true(keepalive);
+    assert.deepEqual(this.sent(), [["POST", "Reeds"]]);
+    assert.strictEqual(this.requests[0].csrf, "a-token");
+    assert.strictEqual(
+      this.form.draftId,
+      7,
+      "a page that comes back goes on with the same draft"
+    );
+  });
+
+  test("makes one draft when the browser announces the leaving twice", async function (assert) {
+    this.type("Reeds");
+    window.dispatchEvent(new Event("beforeunload"));
+    window.dispatchEvent(new Event("pagehide"));
+    await this.autosaver.savesSettled();
+    assert.deepEqual(this.sent(), [["POST", "Reeds"]]);
+  });
+
+  test("sends work too long for such a request the ordinary way", async function (assert) {
+    Session.currentProp("csrfToken", "a-token");
+    const realFetch = window.fetch;
+    let fetched = false;
+    window.fetch = (...args) => {
+      fetched = true;
+      return realFetch(...args);
+    };
+    try {
+      this.type("Reeds ".repeat(11000));
+      window.dispatchEvent(new Event("pagehide"));
+      await this.autosaver.savesSettled();
+    } finally {
+      window.fetch = realFetch;
+    }
+    assert.false(fetched);
+    assert.strictEqual(this.requests.length, 1);
+  });
+
+  test("leaving while the draft is being made doesn't make a second one", async function (assert) {
+    this.answers = [];
+    this.type("Reeds");
+    this.autosaver.saveNow();
+    await waitUntil(() => this.answers.length === 1);
+
+    this.type("Reeds and ice");
+    this.autosaver.teardown();
+    const finishFirst = this.answers.pop();
+    this.answers = null;
+    finishFirst();
+    await this.autosaver.savesSettled();
+
+    assert.deepEqual(this.sent(), [
+      ["POST", "Reeds"],
+      ["PUT", "Reeds and ice"],
+    ]);
+  });
+
+  test("Save Draft waits for a save on its way", async function (assert) {
+    this.answers = [];
+    this.type("Reeds");
+    this.autosaver.save();
+    await waitUntil(() => this.answers.length === 1);
+    this.type("Reeds and ice");
+    const saved = this.autosaver.saveNow();
+    const finishFirst = this.answers.pop();
+    this.answers = null;
+    finishFirst();
+    await saved;
+
+    assert.deepEqual(this.sent(), [
+      ["POST", "Reeds"],
+      ["PUT", "Reeds and ice"],
+    ]);
+  });
+
+  test("gives a submission a draft to use up, and makes no other", async function (assert) {
+    this.type("Reeds");
+    await this.autosaver.hold();
+    assert.deepEqual(this.sent(), [["POST", "Reeds"]]);
+    assert.strictEqual(this.form.draftId, 7);
+
+    this.autosaver.stop();
+    this.autosaver.release();
+    this.autosaver.teardown();
+    await this.autosaver.savesSettled();
+    assert.strictEqual(this.requests.length, 1, "nor once it is accepted");
+  });
+
+  test("makes no draft during a submission that couldn't be given one", async function (assert) {
+    this.failing = true;
+    this.type("Reeds");
+    await this.autosaver.hold();
+    this.failing = false;
+    this.type("Reeds and ice");
+    window.dispatchEvent(new Event("pagehide"));
+    await settled();
+    assert.deepEqual(this.sent(), [["POST", "Reeds"]]);
+  });
+
+  test("a dropped connection holds up nothing, and the words go next time", async function (assert) {
+    this.offline = true;
+    this.type("Reeds");
+    await this.autosaver.save();
+    assert.strictEqual(this.autosaver.status, "failed");
+    await this.autosaver.savesSettled();
+
+    this.offline = false;
+    assert.true(await this.autosaver.settle());
+    assert.deepEqual(this.sent(), [
+      ["POST", "Reeds"],
+      ["POST", "Reeds"],
+    ]);
+  });
+
+  test("another draft waits for a save that starts as one fails", async function (assert) {
+    this.answers = [];
+    this.failing = true;
+    this.type("Reeds");
+    this.autosaver.save();
+    await waitUntil(() => this.answers.length === 1);
+    // Leaving the tab for a moment, then picking another draft.
+    this.autosaver._flush();
+    let ready = false;
+    const settling = this.autosaver.settle().then((ok) => {
+      ready = true;
+      return ok;
+    });
+    this.failing = false;
+    this.answers.pop()();
+    await waitUntil(() => this.answers.length === 1);
+    assert.false(ready, "the second save is still on its way");
+    this.answers.pop()();
+    assert.true(await settling);
+    assert.strictEqual(this.form.draftId, 7);
+  });
+
+  test("goes on saving after a submission was refused", async function (assert) {
+    this.type("Reeds");
+    await this.autosaver.hold();
+    this.type("Reeds and ice");
+    this.autosaver.release();
+    assert.true(this.autosaver.hasPendingChanges);
+    await settled();
+    assert.deepEqual(
+      this.sent(),
+      [
+        ["POST", "Reeds"],
+        ["PUT", "Reeds and ice"],
+      ],
+      "in the same draft"
+    );
+  });
+});
