@@ -132,7 +132,12 @@ acceptance("NPN Submissions | Large photograph warning", function (needs) {
 
       assert.dom(ROW).exists("the upload went ahead");
       assert.dom(WARNING).exists({ count: 1 });
-      assert.dom(WARNING).includesText("over 3 MB").includesText("2000px");
+      assert
+        .dom(WARNING)
+        .includesText("over 3 MB")
+        .includesText("2000px")
+        .includesText("remove this one and add the new one");
+      assert.dom(`${ROW} .d-icon-trash-can`).exists("and it can be removed");
       assert
         .dom(`${WARNING} a`)
         .hasAttribute("href", "/t/export-guide/1", "it links the guide");

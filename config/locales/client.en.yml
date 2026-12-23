@@ -562,7 +562,7 @@ en:
             one: "That image was already added, so it was skipped."
             other: "%{count} images were already added, so they were skipped."
           large_warning_title: "This photograph is over %{threshold} MB."
-          large_warning: "You can still post it, but the forum shrinks files that big. It's better to size it yourself first: export a JPG at 2000px on the longest edge, quality around 70 (about 1 MB), and use that one."
+          large_warning: "You can still post it, but the forum shrinks files that big. It's better to size it yourself first: export a JPG at 2000px on the longest edge, quality around 70 (about 1 MB), then remove this one and add the new one."
           large_warning_link: "Learn how to export images for NPN"
           colour_profile_blocked: "This image uses the %{profile} colour profile, which does not display reliably on the web. Export it in sRGB and upload it again."
 
