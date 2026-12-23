@@ -399,6 +399,7 @@ en:
                   weaker_tech: "Do any images feel technically weaker than the others?"
                   presentation: "Does the presentation support the project?"
 
+        upload_connection_lost: "The connection dropped before your upload finished. Everything you've written is still here. Check your internet connection, then add any file that's missing."
         upload_size:
           too_large: "“%{name}” is %{size} MB, and the forum can take files up to %{limit} MB. Please make it smaller and try again."
           too_large_pdf: "“%{name}” is %{size} MB, and the forum can take files up to %{limit} MB. Export the PDF again with smaller images (about 2000 pixels on the long side is plenty on screen), or run it through a PDF compressor, then try again."
@@ -561,7 +562,8 @@ en:
           duplicate_notice:
             one: "That image was already added, so it was skipped."
             other: "%{count} images were already added, so they were skipped."
-          large_warning: "This image is over %{threshold} MB. It will still upload, but NPN may downsample larger files automatically. For best quality, export a smaller JPEG before uploading."
+          large_warning_title: "This photograph is over %{threshold} MB."
+          large_warning: "You can still post it, but the forum shrinks files that big. It's better to size it yourself first: export a JPG at 2000px on the longest edge, quality around 70 (about 1 MB), then remove this one and add the new one."
           large_warning_link: "Learn how to export images for NPN"
           colour_profile_blocked: "This image uses the %{profile} colour profile, which does not display reliably on the web. Export it in sRGB and upload it again."
 

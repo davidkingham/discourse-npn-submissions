@@ -29,7 +29,7 @@ const NpnPhotoStage = <template>
           @action={{@onRemove}}
           class="btn-flat npn-image-form__remove"
         />
-        <NpnLargeImageWarning @filesize={{@image.filesize}} />
+        <NpnLargeImageWarning @filesize={{@image.sent_filesize}} />
       </div>
     {{else}}
       {{! @uploading is this photograph's own upload (these forms have no
@@ -38,6 +38,7 @@ const NpnPhotoStage = <template>
         @accept="image/*"
         @busy={{@uploading}}
         @label={{@label}}
+        @warnLarge={{true}}
         @onFiles={{@onFiles}}
       />
     {{/if}}

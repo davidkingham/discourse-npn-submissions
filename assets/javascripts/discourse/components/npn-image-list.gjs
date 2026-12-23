@@ -423,7 +423,7 @@ export default class NpnImageList extends Component {
         {{#if @showLargeImageWarning}}
           {{! Last child so it wraps onto its own full-width line below the
           thumbnail and controls, staying tied to this image's card. }}
-          <NpnLargeImageWarning @filesize={{row.entry.upload.filesize}} />
+          <NpnLargeImageWarning @filesize={{row.entry.upload.sent_filesize}} />
         {{/if}}
       </div>
     {{/each}}
@@ -440,6 +440,7 @@ export default class NpnImageList extends Component {
         @busy={{this.adding}}
         @maxFiles={{this.freePlaces}}
         @label={{this.zoneLabel}}
+        @warnLarge={{@showLargeImageWarning}}
         @onFiles={{this.addFiles}}
       />
       {{#if this.zoneHelp}}

@@ -128,44 +128,50 @@ body.npn-submit-page {
   color: var(--primary-medium);
 }
 
-// Gentle per-image "this file is large" notice. Styled as a calm caution (amber
-// highlight palette, theme-aware in light and dark), not a severe error — it's
-// guidance only and never blocks upload, preview, or submission. Inside an image
-// row it claims a full line of its own; in single/standalone thumbnails it just
-// sits below the image.
+// Per-image "this file is large" notice. Members have to notice it, but it is
+// guidance, not an error: it never blocks upload, preview, or submission. So it
+// is a solid box in the theme's accent, away from the red of the validation
+// messages. A pale tint won't do: NPN 3.0's are almost the page's own color.
+// Inside an image row it claims a full line of its own; in single/standalone
+// thumbnails it just sits below the image.
 .npn-large-image-warning {
   flex: 0 0 100%;
 
   // Padding must sit inside the 100% basis, or the note pokes out of its card.
   box-sizing: border-box;
   display: flex;
-  flex-wrap: wrap;
   align-items: baseline;
-  gap: 0.15em 0.5em;
-  margin: 0.4em 0 0;
-  padding: 0.5em 0.7em;
+  gap: 0.6em;
+  margin: 0.5em 0;
+  padding: 0.75em 0.9em;
   border-radius: var(--d-border-radius);
-  border-left: 3px solid var(--highlight-high);
-  background: var(--highlight-low);
-  font-size: var(--font-down-1, 0.9em);
+  background: var(--tertiary-hover);
   line-height: 1.45;
-  color: var(--primary-high);
+  text-align: left;
+  color: var(--secondary);
+
+  &__icon.d-icon {
+    flex: 0 0 auto;
+    color: inherit;
+  }
 
   &__text {
-    // Keep the icon visually attached to the first words of the message.
     flex: 1 1 auto;
     min-width: 0;
+
+    p {
+      margin: 0.15em 0 0.35em;
+    }
   }
 
-  &__icon {
-    margin-right: 0.3em;
-    color: var(--highlight-high);
-  }
-
-  &__link {
-    flex: 0 0 auto;
-    white-space: nowrap;
+  // The theme's link and focus colors would vanish on this background.
+  a.npn-large-image-warning__link {
+    color: inherit;
     text-decoration: underline;
+
+    &:focus-visible {
+      outline-color: currentcolor;
+    }
   }
 }
 

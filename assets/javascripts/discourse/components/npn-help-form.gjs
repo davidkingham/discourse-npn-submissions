@@ -250,6 +250,7 @@ export default class NpnHelpForm extends Component {
         data: formData,
         processData: false,
         contentType: false,
+        ignoreUnsent: false,
       });
     } catch (e) {
       popupUploadError(e, file, this);
