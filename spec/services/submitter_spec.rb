@@ -302,6 +302,17 @@ describe DiscourseNpnSubmissions::Submitter do
       expect(user.topics.count).to eq(0)
     end
 
+    it "is remembered by short ids" do
+      long = "x" * 200
+      expect(described_class.withdrawn_key(user, long).length).to be < 100
+      expect(outcome(attempt: long)).to be_nil
+      expect { submit(attempt: long) }.to raise_error(described_class::Withdrawn)
+
+      submission = submit(form_key: long)
+      expect(outcome(draft_id: nil, form_key: long)).to eq(submission)
+      expect(outcome.data["saved_by"].length).to eq(64)
+    end
+
     it "is only the member's own to ask about or to withdraw" do
       submission = submit
       expect(outcome(user: other_user)).to be_nil

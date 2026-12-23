@@ -105,8 +105,9 @@ module DiscourseNpnSubmissions
       attempt.present? && Discourse.redis.exists?(withdrawn_key(user, attempt))
     end
 
+    # A digest, so that the key is always short.
     def withdrawn_key(user, attempt)
-      "npn_submissions_withdrawn_#{user.id}_#{attempt}"
+      "npn_submissions_withdrawn_#{user.id}_#{Digest::SHA1.hexdigest(attempt.to_s)}"
     end
 
     # Builds the post for an in-memory submission so the client can show a
@@ -538,7 +539,9 @@ module DiscourseNpnSubmissions
           # Lets the edit-with-form path spot later hand edits (see Editor).
           Editor.remember_posted_body!(submission, post.raw)
           # Lets the form tell its own post from one made on another device.
-          submission.data[DraftStore::SAVED_BY_KEY] = form_key if form_key.present?
+          if form_key.present?
+            submission.data[DraftStore::SAVED_BY_KEY] = DraftStore.short_key(form_key)
+          end
           submission.update!(
             status: "submitted",
             topic_id: post.topic_id,
