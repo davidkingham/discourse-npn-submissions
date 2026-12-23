@@ -18,6 +18,7 @@ import { createHangImage } from "../lib/npn-hang-image";
 import {
   popupUploadError,
   refuseOversizedUpload,
+  withSentSize,
 } from "../lib/npn-upload-size";
 import {
   presentationMode,
@@ -908,12 +909,13 @@ export default class NpnProjectForm extends Component {
     formData.append("file", file);
     this.uploading = true;
     try {
-      return await ajax("/uploads.json", {
+      const upload = await ajax("/uploads.json", {
         type: "POST",
         data: formData,
         processData: false,
         contentType: false,
       });
+      return withSentSize(upload, file);
     } catch (e) {
       popupUploadError(e, file, this);
       return null;
@@ -1690,7 +1692,7 @@ export default class NpnProjectForm extends Component {
                     class="btn-flat"
                   />
                   <NpnLargeImageWarning
-                    @filesize={{this.representativeImage.filesize}}
+                    @filesize={{this.representativeImage.sent_filesize}}
                   />
                 </div>
               {{else}}

@@ -76,3 +76,10 @@ export function popupUploadError(error, file, { dialog, siteSettings }) {
     popupAjaxError(error);
   }
 }
+
+// Discourse shrinks a photograph over its size limit while it handles the
+// upload, and its answer gives the size after that. Keep the size of the
+// member's own file beside it, for the "over 3 MB" warning.
+export function withSentSize(upload, file) {
+  return { ...upload, sent_filesize: file.size };
+}

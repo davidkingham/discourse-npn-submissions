@@ -3,11 +3,10 @@ import { service } from "@ember/service";
 import dIcon from "discourse/ui-kit/helpers/d-icon";
 import { i18n } from "discourse-i18n";
 
-// Gentle, non-blocking notice shown beside a member-submitted photo when its
-// uploaded file is over the downsample threshold. Guidance only: it never
-// blocks upload, preview, or submission — it just explains that NPN may
-// downsample larger files and that exporting a smaller JPEG first usually looks
-// better.
+// Gentle, non-blocking notice shown beside a member-submitted photo when the
+// file they chose is over the downsample threshold. Guidance only: it never
+// blocks upload, preview, or submission. It says that the forum shrinks files
+// that big, and gives the export settings to use instead.
 //
 // Deliberately opt-in: NpnImageList and the single-image upload areas only pass
 // a filesize here for true photo contexts (Image Critique, Weekly Challenge,
@@ -16,9 +15,11 @@ import { i18n } from "discourse-i18n";
 // other non-photo uploads never render it.
 //
 // Args:
-//   @filesize - the upload's size in bytes (from the /uploads.json response).
-//               May be undefined for restored-draft uploads, where size isn't
-//               stored; in that case nothing is rendered (no crash, no warning).
+//   @filesize - the size in bytes of the member's own file. Not the filesize in
+//               the /uploads.json response: that is the size after Discourse
+//               has shrunk the photograph, so it is never over the limit.
+//               Undefined for restored drafts, where it isn't stored; in that
+//               case nothing is rendered (no crash, no warning).
 export default class NpnLargeImageWarning extends Component {
   @service siteSettings;
 

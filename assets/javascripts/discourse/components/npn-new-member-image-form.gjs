@@ -16,6 +16,7 @@ import { saveEdit, startEditing } from "../lib/npn-form-edit";
 import {
   popupUploadError,
   refuseOversizedUpload,
+  withSentSize,
 } from "../lib/npn-upload-size";
 import NpnAskIdeas from "./npn-ask-ideas";
 import NpnAutosaveStatus from "./npn-autosave-status";
@@ -261,12 +262,13 @@ export default class NpnNewMemberImageForm extends Component {
     formData.append("file", file);
     this.uploading = true;
     try {
-      return await ajax("/uploads.json", {
+      const upload = await ajax("/uploads.json", {
         type: "POST",
         data: formData,
         processData: false,
         contentType: false,
       });
+      return withSentSize(upload, file);
     } catch (e) {
       popupUploadError(e, file, this);
       return null;

@@ -4,6 +4,7 @@ import { on } from "@ember/modifier";
 import { action } from "@ember/object";
 import dIcon from "discourse/ui-kit/helpers/d-icon";
 import { i18n } from "discourse-i18n";
+import NpnLargeImageWarning from "./npn-large-image-warning";
 
 // The page gets focus back as the file picker closes, and the "change" event
 // can come seconds later (a phone converting an HEIC photo, a file from a cloud
@@ -31,12 +32,14 @@ const CHOOSING_TIMEOUT_MS = 15000;
 // Args: @onFiles (required), @label, @accept, @multiple, @disabled, @busy (the
 // parent is uploading what this zone handed it; pass it only for this zone's
 // own upload, not a shared flag), @maxFiles (how many files the parent will
-// take, for the "Uploading 3 photographs" count).
+// take, for the "Uploading 3 photographs" count), @warnLarge (show the size
+// warning as soon as one large photograph is chosen, while it uploads; the
+// parent shows it beside the photograph afterwards).
 export default class NpnUploadZone extends Component {
   @tracked dragging = false;
   // From the click that opens the file picker until it closes.
   @tracked choosing = false;
-  // { name, count, previewUrl } for what was last chosen or dropped.
+  // { name, size, count, previewUrl } for what was last chosen or dropped.
   @tracked chosen = null;
   // The browser can't draw this file (HEIC in Chrome, say): name only.
   @tracked previewFailed = false;
@@ -63,6 +66,14 @@ export default class NpnUploadZone extends Component {
 
   get previewUrl() {
     return this.busy && !this.previewFailed ? this.chosen?.previewUrl : null;
+  }
+
+  // A batch gets no warning here: "this photograph" would not say which, and
+  // each one gets its own as it lands in the list.
+  get largeFileSize() {
+    return this.args.warnLarge && this.busy && this.chosen?.count === 1
+      ? this.chosen.size
+      : null;
   }
 
   get statusText() {
@@ -112,6 +123,7 @@ export default class NpnUploadZone extends Component {
     this.previewFailed = false;
     this.chosen = {
       name: first.name,
+      size: first.size,
       count,
       previewUrl:
         count === 1 && first.type?.startsWith("image/")
@@ -250,5 +262,6 @@ export default class NpnUploadZone extends Component {
         {{on "change" this.filesChosen}}
       />
     </label>
+    <NpnLargeImageWarning @filesize={{this.largeFileSize}} />
   </template>
 }
