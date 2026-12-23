@@ -472,8 +472,9 @@ and photograph that the public topic lists show. A topic that guests can't find 
 those lists gets no number, and its reader goes to the address as it's set.
 
 The forum also remembers the topic for an hour when the reader wasn't signed in.
-Signing in with `/session/sso?return_path=%2F`, which names no page of its own,
-then goes to that topic.
+A Sign in button on that page, `/session/sso?return_path=%2F`, then goes to that
+topic, once. An account that can't read the topic goes to the forum's first page.
+The forum's own Log in button works as it does without this plugin.
 
 Other addresses, members and search engines are left alone. Without the lockdown
 plugin this does nothing. See `lib/extensions/locked_topic_extension.rb`.

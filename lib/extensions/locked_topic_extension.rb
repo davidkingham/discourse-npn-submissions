@@ -9,6 +9,11 @@ module DiscourseNpnSubmissions
   # Only a topic that guests can find in those lists gets a number. For any other one the address
   # stays as it is.
   class LockedTopic < ::CategoryLockdown::NoAccessLocked
+    # Two notes in the reader's session, each for an hour: the topic a guest was turned away from
+    # last, and the topic a sign-in is on its way back to.
+    OPENED_KEY = "npn_locked_topic_opened"
+    RETURN_KEY = "npn_locked_topic_return"
+
     attr_reader :topic, :redirect_url
 
     def initialize(topic, redirect_url)
@@ -52,6 +57,32 @@ module DiscourseNpnSubmissions
       # Category Lockdown sets this mark when it shows a topic.
       raise if ::RequestStore.store[:is_crawler]
       raise LockedTopic.for(@topic) || $!
+    end
+  end
+
+  # The Sign in button on the page that names the topic is /session/sso?return_path=%2F, and this
+  # takes the reader back to the topic, once. The forum's own Log in button often sends the same
+  # address, but by then the reader has moved on, so a press on the forum stays as Discourse has it.
+  module LockedTopicSignInExtension
+    def sso
+      topic_url = server_session[LockedTopic::OPENED_KEY]
+      server_session.delete(LockedTopic::OPENED_KEY)
+      server_session.delete(LockedTopic::RETURN_KEY)
+
+      if topic_url && params[:return_path] == path("/") && !pressed_on_forum?
+        server_session[LockedTopic::RETURN_KEY] = topic_url
+        params[:return_path] = topic_url
+      end
+
+      super
+    end
+
+    private
+
+    def pressed_on_forum?
+      URI.parse(request.referer.to_s).host == request.host
+    rescue URI::InvalidURIError
+      false
     end
   end
 end

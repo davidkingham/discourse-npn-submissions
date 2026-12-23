@@ -40,21 +40,22 @@ describe "Where Category Lockdown sends the readers it turns away" do
     response.parsed_body["redirect_url"]
   end
 
-  # Where the forum takes someone who presses a Sign in button that names no page.
-  def page_after_sign_in(return_path: "/")
-    SiteSetting.discourse_connect_url = connect_url
-    SiteSetting.discourse_connect_secret = "a made-up secret"
-    SiteSetting.enable_discourse_connect = true
+  def press_sign_in(return_path: "/", from: plain_url)
+    get "/session/sso", params: { return_path: return_path }.compact, headers: { "Referer" => from }
+    expect(response.location).to start_with(connect_url)
+  end
 
-    get "/session/sso", params: { return_path: return_path }
+  # Where someone ends up after pressing Sign in on the page `from`.
+  def page_after_sign_in(return_path: "/", from: plain_url, as: member)
+    press_sign_in(return_path:, from:)
     query = Rack::Utils.parse_query(URI.parse(response.location).query)
     nonce = Rack::Utils.parse_query(Base64.decode64(query["sso"]))["nonce"]
 
     sso = DiscourseConnectBase.new
     sso.sso_secret = SiteSetting.discourse_connect_secret
     sso.nonce = nonce
-    sso.email = member.email
-    sso.external_id = "1"
+    sso.email = as.email
+    sso.external_id = as.id.to_s
     get "/session/sso_login", params: Rack::Utils.parse_query(sso.payload)
     URI.parse(response.location).request_uri
   end
@@ -172,6 +173,12 @@ describe "Where Category Lockdown sends the readers it turns away" do
   end
 
   describe "signing in afterwards" do
+    before do
+      SiteSetting.discourse_connect_url = connect_url
+      SiteSetting.discourse_connect_secret = "a made-up secret"
+      SiteSetting.enable_discourse_connect = true
+    end
+
     it "comes back to the topic" do
       address_for_page
 
@@ -188,6 +195,55 @@ describe "Where Category Lockdown sends the readers it turns away" do
       address_for_page
 
       expect(page_after_sign_in(return_path: "/latest")).to eq("/latest")
+    end
+
+    it "comes back to the topic when the browser doesn't say where the press was" do
+      [nil, "not an address"].each do |from|
+        address_for_page
+
+        expect(page_after_sign_in(from: from)).to eq(topic.relative_url)
+        delete "/session/#{member.username}", xhr: true
+      end
+    end
+
+    it "comes back only once" do
+      address_for_page
+      page_after_sign_in
+      delete "/session/#{member.username}", xhr: true
+
+      expect(page_after_sign_in).to eq("/")
+    end
+
+    it "goes to the forum's first page when the account can't read the topic" do
+      address_for_page
+      expect(page_after_sign_in(as: other_user)).to eq(topic.relative_url)
+
+      get topic.relative_url
+      expect(response).to redirect_to("/")
+
+      expect(address_for_page).to eq(url_with_topic)
+    end
+
+    it "forgets a sign-in that was given up" do
+      address_for_page
+      press_sign_in
+      page_after_sign_in(from: "#{Discourse.base_url}/latest", as: other_user)
+
+      expect(address_for_page).to eq(url_with_topic)
+    end
+
+    it "leaves the forum's own Log in button alone" do
+      address_for_page
+
+      expect(page_after_sign_in(from: "#{Discourse.base_url}/latest")).to eq("/")
+      delete "/session/#{member.username}", xhr: true
+      expect(page_after_sign_in).to eq("/")
+    end
+
+    it "leaves a sign-in that Discourse starts itself alone" do
+      address_for_page
+
+      expect(page_after_sign_in(return_path: nil)).to eq("/")
     end
 
     it "goes to the forum's first page when the topic wasn't named" do
