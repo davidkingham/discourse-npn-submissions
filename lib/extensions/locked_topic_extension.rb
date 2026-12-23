@@ -81,7 +81,7 @@ module DiscourseNpnSubmissions
 
     def pressed_on_forum?
       URI.parse(request.referer.to_s).host == request.host
-    rescue URI::InvalidURIError
+    rescue URI::Error
       false
     end
   end

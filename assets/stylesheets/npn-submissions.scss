@@ -2994,9 +2994,15 @@ body.npn-wall-walk-open {
   color: var(--primary-high);
   font-size: var(--font-0);
   line-height: 1.5;
+  overflow-wrap: anywhere;
 
   @media screen and (width <= 500px) {
     padding-left: 0;
+  }
+
+  // Core's own print page has no such line either.
+  @media print {
+    display: none;
   }
 
   // --primary, because the light theme's link green is too faint at this size.

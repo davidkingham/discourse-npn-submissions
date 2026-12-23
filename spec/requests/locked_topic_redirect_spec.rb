@@ -198,7 +198,7 @@ describe "Where Category Lockdown sends the readers it turns away" do
     end
 
     it "comes back to the topic when the browser doesn't say where the press was" do
-      [nil, "not an address"].each do |from|
+      [nil, "not an address", "mailto:"].each do |from|
         address_for_page
 
         expect(page_after_sign_in(from: from)).to eq(topic.relative_url)
