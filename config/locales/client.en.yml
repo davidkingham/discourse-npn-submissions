@@ -103,11 +103,13 @@ en:
             label: "Location"
             help: "Start typing a place and pick a match. This is used to show where members are based."
             placeholder: "Search for a city or place…"
+            not_picked: "This place isn’t saved, but the rest of your profile is. Please pick a match from the list. If yours isn’t there, try a nearby town, or clear the field."
           bio:
             label: "Your bio"
             help: "Tell us about yourself and your photography."
         save: "Save Profile"
         saved: "Your profile has been updated."
+        connection_lost: "The connection dropped before the forum answered, so we don’t know whether your profile was saved. Everything you’ve entered is still here. Check your internet connection, then press Save Profile again."
         next_introduction: "Next: introduce yourself"
       new_member_image:
         intro:

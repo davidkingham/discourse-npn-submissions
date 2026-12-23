@@ -2045,6 +2045,11 @@ body.npn-managed-category-create-hidden .d-combo-button:has(#create-topic) {
   border-radius: 50%;
 }
 
+// Above the box, because its list of matches opens below.
+.npn-setup-form__location-field .npn-field__error {
+  margin-bottom: 0.75em;
+}
+
 // What Save did, and the next step for someone new. Under the button, and clear
 // of the bar at the bottom of a phone when it's scrolled into view.
 .npn-setup-form__saved {

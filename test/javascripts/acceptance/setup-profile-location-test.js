@@ -1,4 +1,4 @@
-import { click, visit } from "@ember/test-helpers";
+import { click, fillIn, visit } from "@ember/test-helpers";
 import { test } from "qunit";
 import { acceptance } from "discourse/tests/helpers/qunit-helpers";
 
@@ -6,7 +6,8 @@ import { acceptance } from "discourse/tests/helpers/qunit-helpers";
 // discourse-npn-locations' LocationSelector into the `geo_location` user custom
 // field, as a JSON string, through core's PUT /u/:username.
 //
-// We assert that persistence contract by prefilling a location and saving. We
+// We assert that persistence contract by prefilling a location, typing the same
+// one again, since an untouched one isn't sent, and saving. We
 // deliberately do NOT drive the selector's search/pick UI here: that markup
 // lives in discourse-npn-locations and differs between releases, so a UI-drive
 // test would be coupled to that plugin's internals. The geocode search UX is
@@ -70,6 +71,9 @@ acceptance(
           })
         )
       );
+      server.get("/locations/search", () =>
+        helper.response({ locations: [], provider: "nominatim" })
+      );
       server.put("/u/eviltrout.json", (request) => {
         putBody = request.requestBody;
         return helper.response({ user: {} });
@@ -81,6 +85,10 @@ acceptance(
       assert
         .dom(".npn-setup-form__location-field")
         .exists("location field shows");
+      await fillIn(
+        ".npn-setup-form__location-field input",
+        USER_GEO_LOCATION.address
+      );
 
       await click(".npn-image-form__actions .btn-primary");
 

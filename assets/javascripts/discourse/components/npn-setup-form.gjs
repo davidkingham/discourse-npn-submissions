@@ -7,22 +7,29 @@ import { service } from "@ember/service";
 import { ajax } from "discourse/lib/ajax";
 import { popupAjaxError } from "discourse/lib/ajax-error";
 import getURL from "discourse/lib/get-url";
+import { userPath } from "discourse/lib/url";
 import { optionalRequire } from "discourse/lib/utilities";
 import DButton from "discourse/ui-kit/d-button";
 import dIcon from "discourse/ui-kit/helpers/d-icon";
 import { i18n } from "discourse-i18n";
+import { goToField } from "../lib/npn-focus-field";
 import {
+  isConnectionError,
   popupUploadError,
   refuseOversizedUpload,
 } from "../lib/npn-upload-size";
 import NpnField from "./npn-field";
 import NpnUploadZone from "./npn-upload-zone";
 
+// After this long an answer counts as lost. A phone can wait for one on a dead
+// connection for minutes.
+const SAVE_TIMEOUT_MS = 30000;
+
 // Profile setup form — a native port of the old "Fill Out Your Profile" Custom
 // Wizard. All fields are optional. It writes straight to the user's core
 // profile via Discourse's own endpoints (no plugin backend):
-//   - avatar: POST /uploads.json (upload_type=avatar) then user.pickAvatar(id, "custom")
-//   - bio / website: user.save([...]) → PUT /u/:username
+//   - avatar: POST /uploads.json (upload_type=avatar) then PUT /u/:username/preferences/avatar/pick
+//   - bio / website: PUT /u/:username
 //   - location: geo_location user custom field → PUT /u/:username
 //
 // The location field is an OPTIONAL integration with discourse-npn-locations:
@@ -33,6 +40,7 @@ import NpnUploadZone from "./npn-upload-zone";
 // The user model is loaded with full details by routes/setup.js, so existing
 // values are prefilled and this reads as "edit my profile", not a blank wizard.
 export default class NpnSetupForm extends Component {
+  @service currentUser;
   @service dialog;
   @service siteSettings;
 
@@ -40,17 +48,23 @@ export default class NpnSetupForm extends Component {
   // Geocoded location object ({ address, lat, lon, ... }) or null. Persisted as
   // the `geo_location` user custom field owned by discourse-npn-locations.
   @tracked geoLocation = null;
+  // Whether the location box holds words that aren't a picked place.
+  @tracked placeNotPicked = false;
   @tracked bio;
   // Preview URL for a freshly uploaded avatar; null until one is chosen.
   @tracked newAvatarUrl = null;
   @tracked avatarUploadId = null;
   @tracked uploading = false;
   @tracked saving = false;
-  // The answer to Save, shown under the button until something is changed again.
+  // The answer to Save, shown until something is changed again: under the button,
+  // or by the location when that couldn't be saved with the rest.
   @tracked saved = false;
   // Whether something was changed since Save was pressed, so that words typed
   // while it's under way aren't called saved.
   #changed = false;
+  // The location is only sent when it was changed here. The location prompt is on
+  // this page too, and Save would take back what was just saved there.
+  #placeChanged = false;
 
   constructor() {
     super(...arguments);
@@ -98,10 +112,19 @@ export default class NpnSetupForm extends Component {
     return this.uploading || this.saving;
   }
 
+  get allSaved() {
+    return this.saved && !this.placeNotPicked;
+  }
+
+  // The list of matches opens under the box, so this goes above it.
+  get locationProblem() {
+    return this.saved && this.placeNotPicked;
+  }
+
   // Someone who hasn't introduced themselves yet goes on to do that. The next
   // step is then the main button, and Save steps back.
   get showNext() {
-    return this.saved && !!this.args.user?.npn_invite_introduction;
+    return this.allSaved && !!this.args.user?.npn_invite_introduction;
   }
 
   @action
@@ -129,6 +152,8 @@ export default class NpnSetupForm extends Component {
   // LocationSelector emits the full geo object on pick, or undefined/{} on clear.
   @action
   onLocationChange(location) {
+    this.placeNotPicked = false;
+    this.#placeChanged = true;
     this.#markChanged();
     if (
       !location ||
@@ -138,6 +163,16 @@ export default class NpnSetupForm extends Component {
     } else {
       this.geoLocation = location;
     }
+  }
+
+  // LocationSelector says nothing about words that are typed and not picked, so
+  // read them from its box.
+  @action
+  onLocationInput(event) {
+    const typed = event.target.value.trim();
+    this.placeNotPicked = !!typed && typed !== this.geoLocation?.address;
+    this.#placeChanged = true;
+    this.#markChanged();
   }
 
   @action
@@ -200,45 +235,79 @@ export default class NpnSetupForm extends Component {
     this.saved = false;
     this.#changed = false;
     try {
-      const user = this.args.user;
-
       // Avatar first so a failure here doesn't leave the profile half-saved
-      // with no clear cause. pickAvatar only returns success; the live header
-      // avatar refreshes on the next navigation/reload, while the in-form
-      // preview already shows the chosen photo.
+      // with no clear cause.
       if (this.avatarUploadId) {
-        await user.pickAvatar(this.avatarUploadId, "custom");
+        const url = this.newAvatarUrl;
+        const picked = await this.#put("/preferences/avatar/pick", {
+          upload_id: this.avatarUploadId,
+          type: "custom",
+        });
+        if (!picked) {
+          return;
+        }
         this.avatarUploadId = null;
+        // The forum's own address for it comes with the next page load. Until
+        // then this one keeps the member from being asked for a photo.
+        this.currentUser.set("avatar_template", url);
+        // It's no longer a new one that can be taken out of the form.
+        this.args.user.set("avatar_template", url);
+        this.newAvatarUrl = null;
       }
 
-      user.setProperties({
-        bio_raw: this.bio,
-        website: this.website,
-      });
+      const data = { bio_raw: this.bio, website: this.website };
 
       // Persist the geocoded location as the `geo_location` user custom field,
       // mirroring discourse-npn-locations: a JSON string when set, "" to clear.
       // The locations plugin's server modifier validates and stores it; we just
-      // send custom_fields through core's PUT /u/:username.
-      if (this.locationEnabled) {
-        if (!user.custom_fields) {
-          user.set("custom_fields", {});
-        }
-        user.set(
-          "custom_fields.geo_location",
-          this.geoLocation ? JSON.stringify(this.geoLocation) : ""
-        );
-        await user.save(["bio_raw", "website", "custom_fields"]);
-      } else {
-        await user.save(["bio_raw", "website"]);
+      // send custom_fields through core's PUT /u/:username. While the box holds
+      // words that aren't a picked place, the stored one stays as it is.
+      const place = this.geoLocation;
+      const savesPlace = this.#placeChanged && !this.placeNotPicked;
+      if (savesPlace) {
+        data.custom_fields = {
+          geo_location: place ? JSON.stringify(place) : "",
+        };
+      }
+
+      if (!(await this.#put(".json", data))) {
+        return;
+      }
+      if (savesPlace) {
+        // The location prompt of discourse-npn-locations goes by this.
+        this.currentUser.set("geo_location", place);
       }
 
       this.saved = !this.#changed;
     } catch (e) {
-      popupAjaxError(e);
+      if (this.isDestroying) {
+        return; // The member has left, and the form's words with them.
+      }
+      if (isConnectionError(e)) {
+        this.dialog.alert(i18n("npn_submissions.setup.connection_lost"));
+      } else {
+        popupAjaxError(e);
+      }
     } finally {
       this.saving = false;
     }
+  }
+
+  // Core's user.save() and user.pickAvatar() never settle when the connection
+  // drops, see isConnectionError(). Resolves to nothing when the member turns out
+  // to be signed out, and core says so.
+  #put(path, data) {
+    return ajax(userPath(`${this.args.user.username_lower}${path}`), {
+      type: "PUT",
+      data,
+      ignoreUnsent: false,
+      timeout: SAVE_TIMEOUT_MS,
+    });
+  }
+
+  // The list of matches opens as its box takes the focus.
+  revealLocation() {
+    goToField(".npn-setup-form__location-field");
   }
 
   // Save is at the bottom of a phone's screen, so its answer starts below it.
@@ -325,7 +394,15 @@ export default class NpnSetupForm extends Component {
           <p class="npn-help">{{i18n
               "npn_submissions.setup.fields.location.help"
             }}</p>
+          {{#if this.locationProblem}}
+            <p
+              class="npn-field__error"
+              role="alert"
+              {{didInsert this.revealLocation}}
+            >{{i18n "npn_submissions.setup.fields.location.not_picked"}}</p>
+          {{/if}}
           <this.locationSelector
+            {{on "input" this.onLocationInput}}
             @location={{this.geoLocation}}
             @onChangeCallback={{this.onLocationChange}}
             @showType={{false}}
@@ -359,7 +436,7 @@ export default class NpnSetupForm extends Component {
       {{! Always here, since a screen reader only reads what is added to a
         region that it already knows. }}
       <div role="status">
-        {{#if this.saved}}
+        {{#if this.allSaved}}
           <div class="npn-setup-form__saved" {{didInsert this.revealSaved}}>
             <p>
               {{dIcon "check"}}
