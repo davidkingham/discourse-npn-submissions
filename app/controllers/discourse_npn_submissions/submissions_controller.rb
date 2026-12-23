@@ -29,6 +29,8 @@ module DiscourseNpnSubmissions
         Submitter.call(
           user: current_user,
           draft_id: params[:draft_id],
+          form_key: params[:form_key],
+          seen_at: params[:seen_at],
           attrs: submission_params,
           tz_name: params[:client_timezone],
         )

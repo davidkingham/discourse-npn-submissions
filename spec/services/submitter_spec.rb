@@ -163,6 +163,22 @@ describe DiscourseNpnSubmissions::Submitter do
       expect(submission.status).to eq("submitted")
       expect(submission.image_entries.size).to eq(1)
     end
+
+    it "leaves newer words from another device in their draft" do
+      draft = DiscourseNpnSubmissions::DraftStore.create(user, attrs(title: "Newer words here"))
+      submit = -> do
+        described_class.call(user: user, draft_id: draft.id, attrs: attrs, form_key: "desk")
+      end
+
+      submission = submit.call
+      expect(submission.id).not_to eq(draft.id)
+      expect(submission.status).to eq("submitted")
+      expect(draft.reload).to have_attributes(status: "draft", title: "Newer words here")
+
+      # The answer was lost, and the member presses Submit again.
+      expect { submit.call }.to raise_error(ActiveRecord::RecordNotFound)
+      expect(Topic.where(user: user).count).to eq(1)
+    end
   end
 
   describe "authorization" do
@@ -439,6 +455,21 @@ describe DiscourseNpnSubmissions::Submitter do
       draft.reload
       expect(draft.status).to eq("failed")
       expect(draft.error_message).to eq("boom")
+    end
+
+    it "leaves the form its draft" do
+      allow_any_instance_of(PostCreator).to receive(:create).and_return(nil)
+      drafts = DiscourseNpnSubmissions::DraftStore
+      draft = drafts.create(user, attrs)
+      seen_at = draft.reload.updated_at.as_json
+
+      freeze_time 1.minute.from_now
+      expect { described_class.call(user:, draft_id: draft.id, seen_at:) }.to raise_error(
+        described_class::CreationFailed,
+      )
+
+      saved = drafts.save(user, draft.id, { title: "Another try" }, form_key: "phone", seen_at:)
+      expect(saved.id).to eq(draft.id)
     end
   end
 

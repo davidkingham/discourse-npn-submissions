@@ -38,5 +38,10 @@ export default class NpnAutosaveStatus extends Component {
         aria-live="polite"
       >{{this.label}}</p>
     {{/if}}
+    {{#if @autosaver.keptBoth}}
+      <p class="npn-kept-both" role="status">
+        {{i18n "npn_submissions.form.drafts.kept_both"}}
+      </p>
+    {{/if}}
   </template>
 }

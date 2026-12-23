@@ -406,6 +406,9 @@ index). Verifies the sibling-plugin contract, not just this plugin's output.
       those words.
 - [ ] Press a card, then type "u" or "?" with no box selected: nothing
       happens. On the topic list the same keys work again.
+- [ ] Open one draft in two tabs, type in the first, then in the second:
+      the second says that both versions are kept, and the list offers the
+      other one. Typing on in either adds no third draft.
 - [ ] Loading a draft, then "Start New" with unsaved changes prompts a
       confirm dialog; with no pending changes, resets silently.
 - [ ] Discarding a draft from the resume list asks first, then removes it.

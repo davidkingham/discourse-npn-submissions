@@ -4,6 +4,7 @@ import { fn } from "@ember/helper";
 import { on } from "@ember/modifier";
 import { action } from "@ember/object";
 import { service } from "@ember/service";
+import { longDate } from "discourse/lib/formatter";
 import { escapeExpression } from "discourse/lib/utilities";
 import DButton from "discourse/ui-kit/d-button";
 import { i18n } from "discourse-i18n";
@@ -14,12 +15,23 @@ import { i18n } from "discourse-i18n";
 // from the other image form) it stays a slim closed line, as it does once a
 // draft has been picked.
 //
-// Args: @drafts ([{ id, label }]), @activeDraftId, @onLoad (resolves to false
+// Args: @drafts ([{ id, label, updated_at }]), @activeDraftId, @onLoad (resolves to false
 // when the draft didn't open), @onDiscard.
 export default class NpnDraftList extends Component {
   @service dialog;
 
   @tracked open = !this.args.activeDraftId;
+
+  // Two versions of one draft have the same name, so those say when.
+  get drafts() {
+    const names = this.args.drafts.map(({ label }) => label);
+    return this.args.drafts.map((draft) => {
+      const { label, updated_at } = draft;
+      return names.indexOf(label) === names.lastIndexOf(label)
+        ? draft
+        : { ...draft, label: `${label} (${longDate(new Date(updated_at))})` };
+    });
+  }
 
   @action
   toggled(event) {
@@ -56,7 +68,7 @@ export default class NpnDraftList extends Component {
       <div class="npn-image-form__drafts-body">
         <p class="npn-help">{{i18n "npn_submissions.form.drafts.help"}}</p>
         <ul class="npn-image-form__draft-list">
-          {{#each @drafts key="id" as |draft|}}
+          {{#each this.drafts key="id" as |draft|}}
             <li class="npn-image-form__draft">
               <DButton
                 @translatedLabel={{draft.label}}

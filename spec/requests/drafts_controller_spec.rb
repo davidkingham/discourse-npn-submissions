@@ -118,7 +118,7 @@ describe DiscourseNpnSubmissions::DraftsController do
   end
 
   describe "PUT #update" do
-    let(:draft) do
+    let!(:draft) do
       DiscourseNpnSubmissions::DraftStore.create(user, submission_type: "image", title: "Reeds")
     end
 
@@ -139,6 +139,39 @@ describe DiscourseNpnSubmissions::DraftsController do
       kept = DiscourseNpnSubmissions::DraftStore.list(user).sole
       expect(kept).to have_attributes(title: "Reeds and ice")
       expect(response.parsed_body["submission"]["id"]).to eq(kept.id)
+      expect(response.parsed_body["kept_both"]).to eq(false)
+    end
+
+    it "keeps both versions when the draft was changed on another device" do
+      sign_in(user)
+      get "/npn-submissions/drafts.json"
+      seen_at = response.parsed_body["drafts"].sole["updated_at"]
+
+      save = ->(form_key, title) do
+        put "/npn-submissions/drafts/#{draft.id}.json",
+            params: {
+              submission_type: "image",
+              title: title,
+              data: {
+                fields: {
+                  about: title,
+                },
+              },
+              form_key: form_key,
+              seen_at: seen_at,
+            },
+            as: :json
+        response.parsed_body
+      end
+
+      expect(save.call("phone", "Reeds and ice")).to include("kept_both" => false)
+      second = save.call("desk", "Reeds at dawn")
+      expect(second["kept_both"]).to eq(true)
+      expect(second["submission"]["id"]).not_to eq(draft.id)
+      expect(DiscourseNpnSubmissions::DraftStore.list(user).pluck(:title)).to contain_exactly(
+        "Reeds and ice",
+        "Reeds at dawn",
+      )
     end
 
     it "leaves a draft alone once it was sent" do

@@ -2,9 +2,9 @@ import { ajax } from "discourse/lib/ajax";
 import { popupAjaxError } from "discourse/lib/ajax-error";
 import { i18n } from "discourse-i18n";
 
-// Opening one of the member's saved drafts, shared by the submission forms.
-// `form` needs autosaver, dialog, draftId, hydrate() and loadDrafts(). Both
-// resolve to false, with the reason shown, when the form stays as it was.
+// What the submission forms share about the member's saved drafts. `form` needs
+// autosaver, dialog, draftId, hydrate() and loadDrafts(). Each resolves to false,
+// with the reason shown, when the form stays as it was.
 
 // For a draft picked from the list. The list can be older than what another tab
 // has saved since, so this asks the server for the draft as it is now.
@@ -34,11 +34,33 @@ export async function openDraft(form, { id }) {
 
 // Whatever is in the form now stays a draft of its own, with its last words.
 export async function showDraft(form, draft) {
-  if (!(await form.autosaver.settle())) {
+  if (!(await settleDraft(form))) {
     return false;
   }
   form.draftId = draft.id;
+  form.autosaver.opened(draft);
   form.hydrate(draft);
   form.loadDrafts();
   return true;
+}
+
+// Before the form shows something else. See NpnDraftAutosaver.settle().
+export async function settleDraft(form) {
+  const settled = await form.autosaver.settle();
+  sayIfBothKept(form);
+  return settled;
+}
+
+// Before a submission is sent. Newer words from another device are the member's
+// to look at first, so it isn't sent then. Pressing Submit again sends it.
+export async function holdDraft(form) {
+  const ready = await form.autosaver.hold();
+  sayIfBothKept(form);
+  return ready;
+}
+
+function sayIfBothKept(form) {
+  if (form.autosaver.keptBoth) {
+    form.dialog.alert(i18n("npn_submissions.form.drafts.kept_both"));
+  }
 }

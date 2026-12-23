@@ -15,7 +15,7 @@ import NpnDraftAutosaver from "../lib/npn-draft-autosaver";
 import { focusFieldBySelector, goToField } from "../lib/npn-focus-field";
 import { saveEdit, startEditing } from "../lib/npn-form-edit";
 import { createHangImage } from "../lib/npn-hang-image";
-import { openDraft } from "../lib/npn-open-draft";
+import { holdDraft, openDraft } from "../lib/npn-open-draft";
 import {
   popupUploadError,
   refuseOversizedUpload,
@@ -168,6 +168,7 @@ export default class NpnProjectForm extends Component {
       setDraftId: (id) => {
         this.draftId = id;
       },
+      onKeptBoth: () => this.loadDrafts(),
     });
     if (startEditing(this, this.args.editState)) {
       this.hydrate(this.args.editState.submission);
@@ -1228,11 +1229,13 @@ export default class NpnProjectForm extends Component {
     this.submitting = true;
     try {
       await this.prepareHangImage();
-      await this.autosaver.hold();
-      const payload = this.buildPayload();
-      if (this.draftId) {
-        payload.draft_id = this.draftId;
+      if (!(await holdDraft(this))) {
+        return false;
       }
+      const payload = {
+        ...this.buildPayload(),
+        ...this.autosaver.draftParams,
+      };
       const result = await ajax("/npn-submissions/submissions", {
         type: "POST",
         contentType: "application/json",

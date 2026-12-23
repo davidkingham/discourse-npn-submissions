@@ -15,7 +15,12 @@ import { extractPhotoMetadata } from "../lib/npn-exif";
 import { focusFieldBySelector, goToField } from "../lib/npn-focus-field";
 import { rememberImageForm } from "../lib/npn-form-choice";
 import { saveEdit, startEditing } from "../lib/npn-form-edit";
-import { openDraft, showDraft } from "../lib/npn-open-draft";
+import {
+  holdDraft,
+  openDraft,
+  settleDraft,
+  showDraft,
+} from "../lib/npn-open-draft";
 import { mainUploadId, pendingSuggestions } from "../lib/npn-tag-suggestions";
 import {
   popupUploadError,
@@ -167,6 +172,7 @@ export default class NpnImageForm extends Component {
       setDraftId: (id) => {
         this.draftId = id;
       },
+      onKeptBoth: () => this.loadDrafts(),
     });
 
     if (startEditing(this, this.args.editState)) {
@@ -281,10 +287,12 @@ export default class NpnImageForm extends Component {
     try {
       await this.autosaver.savesSettled();
       const result = await ajax("/npn-submissions/drafts");
-      this.drafts = (result.drafts || [])
+      const drafts = (result.drafts || [])
         .filter((draft) => draft.submission_type === this.submissionType)
         .map((draft) => ({ ...draft, label: this.draftLabel(draft) }));
-      this.resumeRequestedDraft();
+      // First, since the list starts folded only when a draft is open by then.
+      await this.resumeRequestedDraft(drafts);
+      this.drafts = drafts;
     } catch {
       // A failed draft fetch should never block submitting; just show nothing.
       this.drafts = [];
@@ -332,17 +340,17 @@ export default class NpnImageForm extends Component {
 
   // Switching between the classic and photo-first forms carries the draft
   // across (/submit?…&draft=<id>), so nothing typed so far is lost.
-  resumeRequestedDraft() {
+  async resumeRequestedDraft(drafts) {
     const id = parseInt(this.args.resumeDraftId, 10);
     if (!id || this.draftId || this.resumedRequestedDraft) {
       return;
     }
     // Once only, or "Start New" would fill the form with it again.
     this.resumedRequestedDraft = true;
-    const draft = this.drafts.find((d) => d.id === id);
+    const draft = drafts.find((d) => d.id === id);
     if (draft) {
       // Straight from the list, which is as new as it gets.
-      showDraft(this, draft);
+      await showDraft(this, draft);
     }
   }
 
@@ -371,7 +379,7 @@ export default class NpnImageForm extends Component {
     // Saved again even if nothing changed: the draft may have been discarded in
     // another tab, or be of another type by now.
     this.autosaver.schedule();
-    if (!(await this.autosaver.settle())) {
+    if (!(await settleDraft(this))) {
       return;
     }
     // The member's own choice sticks, so they aren't sent back to the site's
@@ -1348,11 +1356,13 @@ export default class NpnImageForm extends Component {
 
     this.submitting = true;
     try {
-      await this.autosaver.hold();
-      const payload = this.buildPayload();
-      if (this.draftId) {
-        payload.draft_id = this.draftId;
+      if (!(await holdDraft(this))) {
+        return false;
       }
+      const payload = {
+        ...this.buildPayload(),
+        ...this.autosaver.draftParams,
+      };
       const result = await ajax("/npn-submissions/submissions", {
         type: "POST",
         contentType: "application/json",
