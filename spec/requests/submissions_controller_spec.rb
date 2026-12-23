@@ -192,9 +192,7 @@ describe DiscourseNpnSubmissions::SubmissionsController do
       expect(response.status).to eq(200)
       expect(response.parsed_body).to eq({ "submission" => nil })
 
-      expect { submit }.not_to change {
-        [DiscourseNpnSubmissions::Submission.count, Topic.count]
-      }
+      expect { submit }.not_to change { [DiscourseNpnSubmissions::Submission.count, Topic.count] }
       expect(response.status).to eq(409)
     end
 
