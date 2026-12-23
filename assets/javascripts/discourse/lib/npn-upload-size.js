@@ -67,11 +67,21 @@ export function isTooLargeError(error) {
   return error?.jqXHR?.status === 413;
 }
 
+// The connection dropped before the server answered. Core's ajax() stays silent
+// about this unless the request has `ignoreUnsent: false`, and the form would
+// wait for an answer for good, so every upload here passes it.
+export function isConnectionError(error) {
+  return error?.jqXHR?.readyState === 0;
+}
+
 // Use in place of popupAjaxError after a failed upload: a 413 gets the plain
-// "too big" message, anything else the usual error popup.
+// "too big" message, a dropped connection says what to do next, and anything
+// else gets the usual error popup.
 export function popupUploadError(error, file, { dialog, siteSettings }) {
   if (isTooLargeError(error)) {
     dialog.alert(tooLargeMessage(file, siteSettings));
+  } else if (isConnectionError(error)) {
+    dialog.alert(i18n("npn_submissions.form.upload_connection_lost"));
   } else {
     popupAjaxError(error);
   }

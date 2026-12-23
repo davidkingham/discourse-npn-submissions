@@ -257,6 +257,7 @@ export default class NpnIntroductionForm extends Component {
         data: formData,
         processData: false,
         contentType: false,
+        ignoreUnsent: false,
       });
       return withSentSize(upload, file);
     } catch (e) {

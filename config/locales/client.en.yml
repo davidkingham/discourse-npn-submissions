@@ -399,6 +399,7 @@ en:
                   weaker_tech: "Do any images feel technically weaker than the others?"
                   presentation: "Does the presentation support the project?"
 
+        upload_connection_lost: "The connection dropped before your upload finished. Everything you've written is still here. Check your internet connection, then add any file that's missing."
         upload_size:
           too_large: "“%{name}” is %{size} MB, and the forum can take files up to %{limit} MB. Please make it smaller and try again."
           too_large_pdf: "“%{name}” is %{size} MB, and the forum can take files up to %{limit} MB. Export the PDF again with smaller images (about 2000 pixels on the long side is plenty on screen), or run it through a PDF compressor, then try again."

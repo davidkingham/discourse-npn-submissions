@@ -316,11 +316,12 @@ export async function uploadCanvas(canvas, basename) {
       data: formData,
       processData: false,
       contentType: false,
+      ignoreUnsent: false,
     });
   } catch (e) {
     const error = new Error(
       e?.jqXHR?.responseJSON?.errors?.join(" ") ||
-        `upload failed (${e?.jqXHR?.status ?? "no response"})`
+        `upload failed (${e?.jqXHR?.status || "no response"})`
     );
     error.stage = "upload";
     throw error;

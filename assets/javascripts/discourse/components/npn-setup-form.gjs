@@ -147,6 +147,7 @@ export default class NpnSetupForm extends Component {
         data: formData,
         processData: false,
         contentType: false,
+        ignoreUnsent: false,
       });
       if (upload) {
         this.avatarUploadId = upload.id;

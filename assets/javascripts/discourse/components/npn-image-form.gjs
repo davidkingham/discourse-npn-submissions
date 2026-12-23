@@ -1095,6 +1095,7 @@ export default class NpnImageForm extends Component {
         data: formData,
         processData: false,
         contentType: false,
+        ignoreUnsent: false,
       });
       return withSentSize(upload, file);
     } catch (e) {

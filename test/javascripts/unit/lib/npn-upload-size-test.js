@@ -1,5 +1,6 @@
 import { module, test } from "qunit";
 import {
+  isConnectionError,
   isTooLargeError,
   maxUploadBytes,
   popupUploadError,
@@ -71,5 +72,19 @@ module("Unit | NPN Submissions | upload size", function () {
     assert.strictEqual(dialog.alerts.length, 1);
     assert.true(dialog.alerts[0].includes("132 MB"));
     assert.false(isTooLargeError({ jqXHR: { status: 422 } }));
+  });
+
+  test("a dropped connection gets its own message", function (assert) {
+    const dialog = fakeDialog();
+    const file = fakeFile("photo.jpg", 4 * 1000 * 1000, "image/jpeg");
+    const error = { jqXHR: { readyState: 0, status: 0 } };
+    assert.true(isConnectionError(error));
+    popupUploadError(error, file, { dialog, siteSettings });
+    assert.strictEqual(dialog.alerts.length, 1);
+    assert.true(dialog.alerts[0].includes("connection dropped"));
+    assert.false(
+      isConnectionError({ jqXHR: { readyState: 4, status: 502 } }),
+      "the server answered, so it keeps its own message"
+    );
   });
 });

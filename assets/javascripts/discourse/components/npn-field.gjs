@@ -159,6 +159,7 @@ export default class NpnField extends Component {
         data: formData,
         processData: false,
         contentType: false,
+        ignoreUnsent: false,
       });
       const url = upload.short_url || upload.url;
       const dimensions =
@@ -168,8 +169,13 @@ export default class NpnField extends Component {
       const markdown = `![${upload.original_filename}${dimensions}](${url})`;
       this.#textManipulation.replaceText(placeholder, markdown);
     } catch (e) {
-      // Drop the placeholder so a failed upload leaves no stray text.
-      this.#textManipulation.replaceText(placeholder, "");
+      // Drop the placeholder so a failed upload leaves no stray text. The rich
+      // editor works out where the cursor goes by counting back the length of
+      // the text it takes away, which can end up before the start of the box and
+      // throw. The member then never saw the message below.
+      this.#textManipulation.replaceText(placeholder, "", {
+        skipNewSelection: true,
+      });
       popupUploadError(e, file, this.#uploadServices);
     }
   }
