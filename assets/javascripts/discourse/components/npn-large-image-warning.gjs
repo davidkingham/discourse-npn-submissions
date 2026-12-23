@@ -3,7 +3,7 @@ import { service } from "@ember/service";
 import dIcon from "discourse/ui-kit/helpers/d-icon";
 import { i18n } from "discourse-i18n";
 
-// Gentle, non-blocking notice shown beside a member-submitted photo when the
+// Friendly, non-blocking notice shown beside a member-submitted photo when the
 // file they chose is over the downsample threshold. Guidance only: it never
 // blocks upload, preview, or submission. It says that the forum shrinks files
 // that big, and gives the export settings to use instead.
@@ -52,23 +52,26 @@ export default class NpnLargeImageWarning extends Component {
   <template>
     {{#if this.isOver}}
       <div class="npn-large-image-warning" role="note">
-        <span class="npn-large-image-warning__text">
-          {{dIcon "triangle-exclamation" class="npn-large-image-warning__icon"}}
-          {{i18n
-            "npn_submissions.form.images.large_warning"
-            threshold=this.thresholdMb
-          }}
-        </span>
-        {{#if this.exportGuideUrl}}
-          <a
-            class="npn-large-image-warning__link"
-            href={{this.exportGuideUrl}}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            {{i18n "npn_submissions.form.images.large_warning_link"}}
-          </a>
-        {{/if}}
+        {{dIcon "circle-info" class="npn-large-image-warning__icon"}}
+        <div class="npn-large-image-warning__text">
+          <strong class="npn-large-image-warning__title">
+            {{i18n
+              "npn_submissions.form.images.large_warning_title"
+              threshold=this.thresholdMb
+            }}
+          </strong>
+          <p>{{i18n "npn_submissions.form.images.large_warning"}}</p>
+          {{#if this.exportGuideUrl}}
+            <a
+              class="npn-large-image-warning__link"
+              href={{this.exportGuideUrl}}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              {{i18n "npn_submissions.form.images.large_warning_link"}}
+            </a>
+          {{/if}}
+        </div>
       </div>
     {{/if}}
   </template>

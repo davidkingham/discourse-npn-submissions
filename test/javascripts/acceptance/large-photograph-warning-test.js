@@ -27,6 +27,27 @@ function photo(size) {
   });
 }
 
+// NPN 3.0's colors, light and dark: the page, the text on it, and its accent.
+const NPN_COLORS = {
+  light: ["#fafafa", "#2f2e2c", "#6f7f73", "#535f56"],
+  dark: ["#2b2f2d", "#e3e4e1", "#6f7f74", "#8b9a8f"],
+};
+
+function luminance(color) {
+  const [r, g, b] = color
+    .match(/[\d.]+/g)
+    .map((c) => c / 255)
+    .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+function contrast(one, other) {
+  const [light, dark] = [luminance(one), luminance(other)].sort(
+    (a, b) => b - a
+  );
+  return (light + 0.05) / (dark + 0.05);
+}
+
 // The colour profile check reads the file first, which the test helpers don't
 // wait for, so wait for the photograph itself.
 async function choose(size) {
@@ -117,6 +138,39 @@ acceptance("NPN Submissions | Large photograph warning", function (needs) {
 
     assert.dom(`${ROW} ${WARNING}`).exists({ count: 1 });
   });
+
+  for (const [scheme, colors] of Object.entries(NPN_COLORS)) {
+    test(`the warning stands out in NPN's ${scheme} colors`, async function (assert) {
+      await visit("/submit?type=image&form=new");
+      await choose(3 * MB + 1);
+
+      const page = document.querySelector("#ember-testing");
+      const names = ["secondary", "primary", "tertiary", "tertiary-hover"];
+      names.forEach((name, i) =>
+        page.style.setProperty(`--${name}`, colors[i])
+      );
+      page.style.backgroundColor = "var(--secondary)";
+
+      try {
+        const color = (selector, property) =>
+          getComputedStyle(document.querySelector(selector))[property];
+        const box = color(WARNING, "backgroundColor");
+
+        assert.true(
+          contrast(box, color("#ember-testing", "backgroundColor")) >= 3,
+          "the box stands out from the page"
+        );
+        for (const part of ["strong", "p", "a", ".d-icon"]) {
+          assert.true(
+            contrast(box, color(`${WARNING} ${part}`, "color")) >= 4.5,
+            `${part} is easy to read on it`
+          );
+        }
+      } finally {
+        page.removeAttribute("style");
+      }
+    });
+  }
 
   test("the warning shows while the photograph is still uploading", async function (assert) {
     holdUpload = true;
