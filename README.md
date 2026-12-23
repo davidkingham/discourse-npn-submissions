@@ -121,6 +121,17 @@ to the wrong place.
 > is implemented as `npn_submissions_allowed_groups` (a group list supporting
 > more than one group).
 
+### Photographs over the upload limit
+
+Discourse halves the width and height of an image over its own `max_image_size_kb`
+setting, and stores that file in place of the upload. Since October 2026 it saves
+a halved JPEG at quality 75 with a quarter of the colour detail. While this plugin
+is enabled, a halved JPEG is saved at quality 95 with full colour detail, or 90
+when 95 would still be over the limit. If neither fits, or anything goes wrong,
+Discourse saves it as it does without the plugin. Discourse still converts halved
+images to sRGB. See `lib/extensions/halved_photograph_extension.rb`, which can be
+deleted once Discourse sets a quality itself: its spec fails when that happens.
+
 ### Tags / categories to create first
 
 - The weekly-challenge tag and project tag (auto-applied) must exist; the plugin
