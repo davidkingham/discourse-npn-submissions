@@ -1701,6 +1701,7 @@ export default class NpnProjectForm extends Component {
                   @accept="image/*"
                   @disabled={{this.uploading}}
                   @label={{i18n "npn_submissions.form.project.media.rep_add"}}
+                  @warnLarge={{true}}
                   @onFiles={{this.handleRepresentativeImage}}
                 />
               {{/if}}

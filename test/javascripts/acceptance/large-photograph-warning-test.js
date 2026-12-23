@@ -6,6 +6,7 @@ import {
   waitUntil,
 } from "@ember/test-helpers";
 import { test } from "qunit";
+import { getOwnerWithFallback } from "discourse/lib/get-owner";
 import { acceptance } from "discourse/tests/helpers/qunit-helpers";
 
 const MB = 1024 * 1024;
@@ -21,10 +22,17 @@ const PIXEL = Uint8Array.from(
   (c) => c.charCodeAt(0)
 );
 
-function photo(size) {
-  return new File([PIXEL, new Uint8Array(size - PIXEL.length)], "heron.png", {
+function photo(size, name = "heron.png") {
+  return new File([PIXEL, new Uint8Array(size - PIXEL.length)], name, {
     type: "image/png",
   });
+}
+
+// What a screen reader was told about photographs over the limit.
+function announcements() {
+  return getOwnerWithFallback()
+    .lookup("service:a11y")
+    .announcementHistory.filter(({ text }) => text.includes("over 3 MB"));
 }
 
 // NPN 3.0's colors, light and dark: the page, the text on it, and its accent.
@@ -199,6 +207,50 @@ acceptance("NPN Submissions | Large photograph warning", function (needs) {
 
     assert.dom(ROW).exists();
     assert.dom(WARNING).doesNotExist();
+    assert.strictEqual(announcements().length, 0);
+  });
+
+  test("a screen reader hears the warning once", async function (assert) {
+    await visit("/submit?type=image&form=new");
+    await choose(3 * MB + 1);
+
+    const [heard, ...more] = announcements();
+    assert.strictEqual(heard.type, "polite", "it interrupts nothing");
+    assert.true(heard.text.startsWith("heron.png: This photograph is over"));
+    assert.true(heard.text.includes("You can still post it"));
+    assert.strictEqual(more.length, 0, "not again beside the photograph");
+  });
+
+  test("a screen reader hears which photographs of a batch are large", async function (assert) {
+    await visit("/submit?type=project");
+    await click("#npn-project-method .npn-card:first-child");
+    await triggerEvent(FILE_INPUT, "change", {
+      files: [
+        photo(3 * MB + 1, "heron.png"),
+        photo(MB, "reeds.png"),
+        photo(4 * MB, "frost.png"),
+      ],
+    });
+    await waitFor(ROW);
+
+    const [heard, ...more] = announcements();
+    assert.true(heard.text.includes("heron.png: This photograph is over"));
+    assert.true(heard.text.includes("frost.png: This photograph is over"));
+    assert.false(heard.text.includes("reeds.png"));
+    assert.strictEqual(more.length, 0);
+  });
+
+  test("a project's representative image is announced too", async function (assert) {
+    await visit("/submit?type=project");
+    await click("#npn-project-method .npn-card:nth-child(2)");
+    await triggerEvent(
+      "#npn-project-representative-image input[type='file']",
+      "change",
+      { files: [photo(3 * MB + 1)] }
+    );
+    await waitFor(`${ROW} ${WARNING}`);
+
+    assert.strictEqual(announcements().length, 1);
   });
 
   test("removing the photograph removes the warning", async function (assert) {

@@ -2,8 +2,10 @@ import Component from "@glimmer/component";
 import { tracked } from "@glimmer/tracking";
 import { on } from "@ember/modifier";
 import { action } from "@ember/object";
+import { service } from "@ember/service";
 import dIcon from "discourse/ui-kit/helpers/d-icon";
 import { i18n } from "discourse-i18n";
+import { isLargePhoto, largePhotoMb } from "../lib/npn-upload-size";
 import NpnLargeImageWarning from "./npn-large-image-warning";
 
 // The page gets focus back as the file picker closes, and the "change" event
@@ -33,9 +35,13 @@ const CHOOSING_TIMEOUT_MS = 15000;
 // parent is uploading what this zone handed it; pass it only for this zone's
 // own upload, not a shared flag), @maxFiles (how many files the parent will
 // take, for the "Uploading 3 photographs" count), @warnLarge (show the size
-// warning as soon as one large photograph is chosen, while it uploads; the
-// parent shows it beside the photograph afterwards).
+// warning as soon as one large photograph is chosen, while it uploads, and
+// announce it to screen readers; the parent shows it beside the photograph
+// afterwards).
 export default class NpnUploadZone extends Component {
+  @service a11y;
+  @service siteSettings;
+
   @tracked dragging = false;
   // From the click that opens the file picker until it closes.
   @tracked choosing = false;
@@ -102,6 +108,7 @@ export default class NpnUploadZone extends Component {
     const files = Array.from(fileList || []);
     if (files.length) {
       this.remember(files);
+      this.announceLarge(files);
       this.args.onFiles?.(files);
     }
   }
@@ -130,6 +137,29 @@ export default class NpnUploadZone extends Component {
           ? URL.createObjectURL(first)
           : null,
     };
+  }
+
+  // Read the size warning out once, as the files are chosen. Later the photo
+  // form moves the cursor to the title, which would cut it off. Each large
+  // photograph is named, since a batch can hold several.
+  announceLarge(files) {
+    if (!this.args.warnLarge) {
+      return;
+    }
+    const large = files
+      .slice(0, this.countTaken(files))
+      .filter((file) => isLargePhoto(file.size, this.siteSettings));
+    if (large.length) {
+      const title = i18n("npn_submissions.form.images.large_warning_title", {
+        threshold: largePhotoMb(this.siteSettings),
+      });
+      this.a11y.announce(
+        [
+          ...large.map((file) => `${file.name}: ${title}`),
+          i18n("npn_submissions.form.images.large_warning"),
+        ].join(" ")
+      );
+    }
   }
 
   revokePreview() {

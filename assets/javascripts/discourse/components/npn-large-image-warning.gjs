@@ -2,6 +2,7 @@ import Component from "@glimmer/component";
 import { service } from "@ember/service";
 import dIcon from "discourse/ui-kit/helpers/d-icon";
 import { i18n } from "discourse-i18n";
+import { isLargePhoto, largePhotoMb } from "../lib/npn-upload-size";
 
 // Friendly, non-blocking notice shown beside a member-submitted photo when the
 // file they chose is over the downsample threshold. Guidance only: it never
@@ -14,6 +15,8 @@ import { i18n } from "discourse-i18n";
 // Introduction images). Support screenshots, metadata screenshots, PDFs, and
 // other non-photo uploads never render it.
 //
+// NpnUploadZone reads it out to screen readers when the file is chosen.
+//
 // Args:
 //   @filesize - the size in bytes of the member's own file. Not the filesize in
 //               the /uploads.json response: that is the size after Discourse
@@ -23,24 +26,12 @@ import { i18n } from "discourse-i18n";
 export default class NpnLargeImageWarning extends Component {
   @service siteSettings;
 
-  // Configurable threshold (MB). Shared with the image-spec copy so the warning
-  // stays accurate if an admin changes the downsample threshold.
   get thresholdMb() {
-    return (
-      parseInt(this.siteSettings.npn_submissions_downsample_threshold_mb, 10) ||
-      3
-    );
+    return largePhotoMb(this.siteSettings);
   }
 
-  get thresholdBytes() {
-    return this.thresholdMb * 1024 * 1024;
-  }
-
-  // Only show for a real, known size over the threshold. A missing/NaN size
-  // (restored drafts) is treated as "unknown" — stay quiet rather than guess.
   get isOver() {
-    const size = this.args.filesize;
-    return typeof size === "number" && size > this.thresholdBytes;
+    return isLargePhoto(this.args.filesize, this.siteSettings);
   }
 
   // The export/image-sizing guide. When blank, the link is hidden and only the

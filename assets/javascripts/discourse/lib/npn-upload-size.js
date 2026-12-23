@@ -77,6 +77,22 @@ export function popupUploadError(error, file, { dialog, siteSettings }) {
   }
 }
 
+// The size over which the forms suggest a smaller export, in MB. Shared with
+// the image-spec copy, so both follow the downsample threshold.
+export function largePhotoMb(siteSettings) {
+  return (
+    parseInt(siteSettings.npn_submissions_downsample_threshold_mb, 10) || 3
+  );
+}
+
+// Only for a real, known size. A missing one (restored drafts) is "unknown",
+// so stay quiet rather than guess.
+export function isLargePhoto(size, siteSettings) {
+  return (
+    typeof size === "number" && size > largePhotoMb(siteSettings) * 1024 * 1024
+  );
+}
+
 // Discourse shrinks a photograph over its size limit while it handles the
 // upload, and its answer gives the size after that. Keep the size of the
 // member's own file beside it, for the "over 3 MB" warning.
