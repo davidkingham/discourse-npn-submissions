@@ -91,6 +91,28 @@ after_initialize do
     end
   end
 
+  # Tell the page that Category Lockdown sends guests to which topic they opened. This plugin loads
+  # after that one, so this check wraps its check and this handler is found before its handler.
+  if defined?(::CategoryLockdown::NoAccessLocked)
+    require_relative "lib/extensions/locked_topic_extension"
+
+    reloadable_patch { |plugin| TopicView.prepend(DiscourseNpnSubmissions::LockedTopicExtension) }
+
+    rescue_from(DiscourseNpnSubmissions::LockedTopic) do |locked|
+      # The next sign-in within the hour that names no page of its own comes back to this topic.
+      server_session[:destination_url] = locked.topic.relative_url if !current_user
+
+      if request.format.json?
+        render_json_dump(
+          { error: "Payment Required", redirect_url: locked.redirect_url },
+          status: 402,
+        )
+      else
+        redirect_to path(locked.redirect_url), allow_other_host: true
+      end
+    end
+  end
+
   # Register the topic custom fields we attach to successfully created
   # submissions so they typecast correctly on read. See TopicMetadata for the
   # rationale (durable, forward-looking signal for future plugins/features).
