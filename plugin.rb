@@ -181,6 +181,15 @@ after_initialize do
           tag.present? && npn_submission_row.nil? &&
             object.topic.tags.any? { |t| t.name.downcase == tag }
       end
+
+      # The fields below follow the first post's visibility, as Discourse does.
+      # The post is normally on the page already; only later pages look it up.
+      def npn_first_post_visible?
+        return @npn_first_post_visible if defined?(@npn_first_post_visible)
+
+        post = object.posts.find(&:is_first_post?) || object.topic.first_post_with_deleted
+        @npn_first_post_visible = post.present? && !post.user_deleted && scope.can_see_post?(post)
+      end
     end
   end
 
@@ -204,7 +213,7 @@ after_initialize do
     add_to_serializer(
       :topic_view,
       attr,
-      include_condition: -> { npn_submission_row.present? },
+      include_condition: -> { npn_submission_row.present? && npn_first_post_visible? },
       # `.presence` normalizes blank/absent optional fields to nil (the model
       # returns "" for a missing key) so the client gets a clean null rather
       # than an empty string.
@@ -221,7 +230,7 @@ after_initialize do
   add_to_serializer(
     :topic_view,
     :npn_feedback_requested,
-    include_condition: -> { npn_submission_row.present? },
+    include_condition: -> { npn_submission_row.present? && npn_first_post_visible? },
   ) do
     npn_submission_row.field("feedback_requested").presence ||
       npn_submission_row.field("feedback").presence
@@ -251,7 +260,9 @@ after_initialize do
   add_to_serializer(
     :topic_view,
     :npn_project_images,
-    include_condition: -> { npn_submission_row&.project? || npn_project_fallback_topic? },
+    include_condition: -> do
+      (npn_submission_row&.project? || npn_project_fallback_topic?) && npn_first_post_visible?
+    end,
   ) do
     # A form submission with no usable images (link/PDF method, or images
     # added to the post afterwards) still falls back to reading the post.
