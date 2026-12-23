@@ -2,12 +2,14 @@ import Component from "@glimmer/component";
 import { tracked } from "@glimmer/tracking";
 import { on } from "@ember/modifier";
 import { action } from "@ember/object";
+import didInsert from "@ember/render-modifiers/modifiers/did-insert";
 import { service } from "@ember/service";
 import { ajax } from "discourse/lib/ajax";
 import { popupAjaxError } from "discourse/lib/ajax-error";
 import getURL from "discourse/lib/get-url";
 import { optionalRequire } from "discourse/lib/utilities";
 import DButton from "discourse/ui-kit/d-button";
+import dIcon from "discourse/ui-kit/helpers/d-icon";
 import { i18n } from "discourse-i18n";
 import {
   popupUploadError,
@@ -33,7 +35,6 @@ import NpnUploadZone from "./npn-upload-zone";
 export default class NpnSetupForm extends Component {
   @service dialog;
   @service siteSettings;
-  @service toasts;
 
   @tracked website;
   // Geocoded location object ({ address, lat, lon, ... }) or null. Persisted as
@@ -45,6 +46,11 @@ export default class NpnSetupForm extends Component {
   @tracked avatarUploadId = null;
   @tracked uploading = false;
   @tracked saving = false;
+  // The answer to Save, shown under the button until something is changed again.
+  @tracked saved = false;
+  // Whether something was changed since Save was pressed, so that words typed
+  // while it's under way aren't called saved.
+  #changed = false;
 
   constructor() {
     super(...arguments);
@@ -56,6 +62,11 @@ export default class NpnSetupForm extends Component {
     // NpnField is a controlled DEditor bound to `@value={{this.bio}}`, so
     // assigning the tracked value here seeds the editor — no DOM write needed.
     this.bio = user?.bio_raw || "";
+  }
+
+  #markChanged() {
+    this.#changed = true;
+    this.saved = false;
   }
 
   // What the upload-size helpers need to check a file and explain a refusal.
@@ -87,9 +98,16 @@ export default class NpnSetupForm extends Component {
     return this.uploading || this.saving;
   }
 
+  // Someone who hasn't introduced themselves yet goes on to do that. The next
+  // step is then the main button, and Save steps back.
+  get showNext() {
+    return this.saved && !!this.args.user?.npn_invite_introduction;
+  }
+
   @action
   updateWebsite(event) {
     this.website = event.target.value;
+    this.#markChanged();
   }
 
   // The LocationSelector component from discourse-npn-locations, or undefined if
@@ -111,6 +129,7 @@ export default class NpnSetupForm extends Component {
   // LocationSelector emits the full geo object on pick, or undefined/{} on clear.
   @action
   onLocationChange(location) {
+    this.#markChanged();
     if (
       !location ||
       (typeof location === "object" && Object.keys(location).length === 0)
@@ -124,6 +143,7 @@ export default class NpnSetupForm extends Component {
   @action
   updateBio(event) {
     this.bio = event.target.value;
+    this.#markChanged();
   }
 
   // --- Avatar ---------------------------------------------------------------
@@ -141,6 +161,7 @@ export default class NpnSetupForm extends Component {
     formData.append("upload_type", "avatar");
     formData.append("file", file);
     this.uploading = true;
+    this.#markChanged();
     try {
       const upload = await ajax("/uploads.json", {
         type: "POST",
@@ -164,6 +185,7 @@ export default class NpnSetupForm extends Component {
   removeAvatar() {
     this.avatarUploadId = null;
     this.newAvatarUrl = null;
+    this.#markChanged();
   }
 
   // --- Save -----------------------------------------------------------------
@@ -171,7 +193,12 @@ export default class NpnSetupForm extends Component {
   @action
   async save(event) {
     event?.preventDefault();
+    if (this.busy) {
+      return;
+    }
     this.saving = true;
+    this.saved = false;
+    this.#changed = false;
     try {
       const user = this.args.user;
 
@@ -206,15 +233,17 @@ export default class NpnSetupForm extends Component {
         await user.save(["bio_raw", "website"]);
       }
 
-      this.toasts.success({
-        duration: "short",
-        data: { message: i18n("npn_submissions.setup.saved") },
-      });
+      this.saved = !this.#changed;
     } catch (e) {
       popupAjaxError(e);
     } finally {
       this.saving = false;
     }
+  }
+
+  // Save is at the bottom of a phone's screen, so its answer starts below it.
+  revealSaved(element) {
+    element.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }
 
   <template>
@@ -258,7 +287,7 @@ export default class NpnSetupForm extends Component {
 
           <NpnUploadZone
             @accept="image/*"
-            @disabled={{this.uploading}}
+            @disabled={{this.busy}}
             @label={{i18n "npn_submissions.setup.fields.avatar.upload_label"}}
             @onFiles={{this.addAvatarFiles}}
           />
@@ -323,8 +352,29 @@ export default class NpnSetupForm extends Component {
           @action={{this.save}}
           @disabled={{this.busy}}
           @isLoading={{this.saving}}
-          class="btn-primary"
+          class={{if this.showNext "btn-default" "btn-primary"}}
         />
+      </div>
+
+      {{! Always here, since a screen reader only reads what is added to a
+        region that it already knows. }}
+      <div role="status">
+        {{#if this.saved}}
+          <div class="npn-setup-form__saved" {{didInsert this.revealSaved}}>
+            <p>
+              {{dIcon "check"}}
+              {{i18n "npn_submissions.setup.saved"}}
+            </p>
+            {{#if this.showNext}}
+              <a
+                href={{getURL "/submit?type=introduction"}}
+                class="btn btn-primary"
+              >
+                {{i18n "npn_submissions.setup.next_introduction"}}
+              </a>
+            {{/if}}
+          </div>
+        {{/if}}
       </div>
     </form>
   </template>

@@ -70,6 +70,16 @@ module DiscourseNpnSubmissions
       !in_allowed_group?(user)
     end
 
+    # Whether Setup should lead this member on to the introduction form: they may
+    # post, and have no topic of their own in the introductions category yet,
+    # however it was made.
+    def invite_introduction?(user)
+      category_id = SiteSetting.npn_submissions_introduction_category_id.to_i
+      return false if category_id.zero?
+      return false unless can_submit?(user)
+      !Topic.exists?(user_id: user.id, category_id: category_id)
+    end
+
     # --- Descriptive tag constraint --------------------------------------------
 
     def descriptive_tag_group_names

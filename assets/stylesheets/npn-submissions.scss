@@ -1469,6 +1469,10 @@ body.npn-submit-page {
     }
   }
 
+  .npn-setup-form__saved .btn {
+    width: 100%;
+  }
+
   // Smaller square thumbnails on phones, via the size variable.
   .npn-image-form {
     --npn-thumb-size: 92px;
@@ -2038,6 +2042,21 @@ body.npn-managed-category-create-hidden .d-combo-button:has(#create-topic) {
 // than a square submission thumbnail. The upload zone keeps its default look.
 .npn-setup-form__avatar-thumb img {
   border-radius: 50%;
+}
+
+// What Save did, and the next step for someone new. Under the button, and clear
+// of the bar at the bottom of a phone when it's scrolled into view.
+.npn-setup-form__saved {
+  margin-top: 1em;
+  scroll-margin-bottom: 6em;
+
+  p {
+    margin: 0 0 0.75em;
+  }
+
+  .d-icon {
+    color: var(--success);
+  }
 }
 
 // Project strip pinned at the top of the reply composer (image projects only).

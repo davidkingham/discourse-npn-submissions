@@ -108,6 +108,7 @@ en:
             help: "Tell us about yourself and your photography."
         save: "Save Profile"
         saved: "Your profile has been updated."
+        next_introduction: "Next: introduce yourself"
       new_member_image:
         intro:
           title: "Share an Image in the New Members Area"
