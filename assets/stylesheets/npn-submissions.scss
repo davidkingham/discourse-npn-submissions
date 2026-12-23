@@ -1436,12 +1436,13 @@ body.npn-submit-page {
 
   // Stop iOS from zooming the page when a field is focused — it does that
   // whenever the focused control's font-size is under 16px.
+  // Above that, what people type follows the forum's text size, like the labels.
   .npn-submissions {
     input[type="text"],
     input[type="url"],
     textarea,
     .npn-field__editor .d-editor-input {
-      font-size: 16px;
+      font-size: max(16px, 1em);
     }
   }
 
