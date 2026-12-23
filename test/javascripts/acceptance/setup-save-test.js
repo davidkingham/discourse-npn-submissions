@@ -1,6 +1,7 @@
 import {
   click,
   fillIn,
+  settled,
   triggerEvent,
   visit,
   waitUntil,
@@ -95,15 +96,17 @@ acceptance("NPN Submissions | Setup | Save", function (needs) {
         },
       })
     );
-    server.get("/locations/search", (request) =>
-      helper.response({
-        locations:
-          request.queryParams["request[query]"] === MOAB.address
-            ? forum.towns
-            : [PARK],
+    server.get("/locations/search", (request) => {
+      const town = request.queryParams["request[query]"] === MOAB.address;
+      if (town && !forum.towns) {
+        // What the forum answers when the map service is down.
+        return helper.response({ failed: "FAILED", message: "Try later" });
+      }
+      return helper.response({
+        locations: town ? forum.towns : [PARK],
         provider: "mapbox",
-      })
-    );
+      });
+    });
     server.post("/uploads.json", () => helper.response({ id: 7, url: PHOTO }));
     server.put("/u/eviltrout/preferences/avatar/pick", (request) => {
       if (forum.lose === "photo") {
@@ -221,16 +224,66 @@ acceptance("NPN Submissions | Setup | Save", function (needs) {
     assert.strictEqual(saved.address, MOAB.address);
   });
 
-  test("a place whose town isn't found is never called saved", async function (assert) {
-    forum.towns = [];
+  test("a match that is picked twice is still saved as its town", async function (assert) {
+    await visit("/setup");
+    await fillIn(PLACE, "Example Park");
+    const match = document.querySelector(MATCH);
+    match.click();
+    match.click();
+    await settled();
+    assert.dom(PLACE).hasValue(MOAB.address);
+
+    await click(SAVE);
+    assert.deepEqual(
+      JSON.parse(forum.saves[0].get("custom_fields[geo_location]")),
+      { ...MOAB, lat: 38.57, lon: -109.55 }
+    );
+  });
+
+  test("Save looks a place up again when its town wasn't found", async function (assert) {
+    forum.towns = null;
     await visit("/setup");
     await fillIn(PLACE, "Example Park");
     await click(MATCH);
     await click(SAVE);
     assert
       .dom(PROBLEM)
-      .hasText(i18n("npn_submissions.setup.fields.location.not_picked"));
+      .hasText(i18n("npn_submissions.setup.fields.location.not_found"));
+    assert.dom(STATUS).hasText("");
+    assert.dom(PLACE).hasValue(MOAB.address);
     assert.false(forum.saves[0].has("custom_fields[geo_location]"));
+
+    forum.towns = [{ ...MOAB, lat: 38.57, lon: -109.55 }];
+    await click(SAVE);
+    assert.dom(PROBLEM).doesNotExist();
+    assert.dom(STATUS).hasText(i18n("npn_submissions.setup.saved"));
+    assert.strictEqual(
+      JSON.parse(forum.saves[1].get("custom_fields[geo_location]")).address,
+      MOAB.address
+    );
+  });
+
+  test("a place that was saved elsewhere on the page stays", async function (assert) {
+    forum.place = null;
+    await visit("/setup");
+    await fillIn(PLACE, "Moab");
+    await fillIn(PLACE, "");
+    User.current().set("geo_location", LONDON); // The location prompt does this.
+    await click(SAVE);
+    assert.false(forum.saves[0].has("custom_fields[geo_location]"));
+    assert.strictEqual(User.current().get("geo_location"), LONDON);
+    assert.dom(STATUS).hasText(i18n("npn_submissions.setup.saved"));
+  });
+
+  test("a saved place isn't sent again", async function (assert) {
+    await visit("/setup");
+    await fillIn(PLACE, "");
+    await click(SAVE);
+    assert.strictEqual(forum.saves[0].get("custom_fields[geo_location]"), "");
+
+    User.current().set("geo_location", LONDON); // The location prompt does this.
+    await click(SAVE);
+    assert.false(forum.saves[1].has("custom_fields[geo_location]"));
   });
 
   test("says nothing to someone who has left", async function (assert) {

@@ -104,6 +104,7 @@ en:
             help: "Start typing a place and pick a match. This is used to show where members are based."
             placeholder: "Search for a city or place…"
             not_picked: "This place isn’t saved, but the rest of your profile is. Please pick a match from the list. If yours isn’t there, try a nearby town, or clear the field."
+            not_found: "We couldn’t look up this place, so it isn’t saved, but the rest of your profile is. Press Save Profile to try again. If that doesn’t help, try a nearby town, or clear the field."
           bio:
             label: "Your bio"
             help: "Tell us about yourself and your photography."

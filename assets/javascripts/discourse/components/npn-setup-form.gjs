@@ -49,8 +49,10 @@ export default class NpnSetupForm extends Component {
   // Geocoded location object ({ address, lat, lon, ... }) or null. Persisted as
   // the `geo_location` user custom field owned by discourse-npn-locations.
   @tracked geoLocation = null;
-  // Whether the location box holds words that aren't a picked place.
-  @tracked placeNotPicked = false;
+  // Why Save can't store what the location box holds, if it can't: "not_picked"
+  // for words that aren't a picked place, "not_found" when the look-up of a
+  // picked one failed.
+  @tracked placeProblem = null;
   @tracked bio;
   // Preview URL for a freshly uploaded avatar; null until one is chosen.
   @tracked newAvatarUrl = null;
@@ -66,6 +68,11 @@ export default class NpnSetupForm extends Component {
   // The location is only sent when it was changed here. The location prompt is on
   // this page too, and Save would take back what was just saved there.
   #placeChanged = false;
+  // The member's saved location when it was last changed here.
+  #placeBefore = null;
+  // The town of each place that was picked here, by the object that
+  // LocationSelector handed over. It can hand over the same one twice.
+  #towns = new WeakMap();
 
   constructor() {
     super(...arguments);
@@ -82,6 +89,12 @@ export default class NpnSetupForm extends Component {
   #markChanged() {
     this.#changed = true;
     this.saved = false;
+  }
+
+  #markPlaceChanged() {
+    this.#placeChanged = true;
+    this.#placeBefore = this.currentUser.geo_location;
+    this.#markChanged();
   }
 
   // What the upload-size helpers need to check a file and explain a refusal.
@@ -114,12 +127,16 @@ export default class NpnSetupForm extends Component {
   }
 
   get allSaved() {
-    return this.saved && !this.placeNotPicked;
+    return this.saved && !this.placeProblem;
   }
 
   // The list of matches opens under the box, so this goes above it.
   get locationProblem() {
-    return this.saved && this.placeNotPicked;
+    return (
+      this.saved &&
+      this.placeProblem &&
+      i18n(`npn_submissions.setup.fields.location.${this.placeProblem}`)
+    );
   }
 
   // Someone who hasn't introduced themselves yet goes on to do that. The next
@@ -153,11 +170,17 @@ export default class NpnSetupForm extends Component {
   // LocationSelector emits the full geo object on pick, or undefined/{} on clear.
   @action
   onLocationChange(location) {
-    this.#placeChanged = true;
-    this.#markChanged();
-    const cleared = !location || Object.keys(location).length === 0;
-    this.geoLocation = cleared ? null : townOf(location);
-    this.placeNotPicked = !cleared && !this.geoLocation;
+    this.#markPlaceChanged();
+    if (!location || Object.keys(location).length === 0) {
+      this.geoLocation = null;
+      this.placeProblem = null;
+      return;
+    }
+    if (!this.#towns.has(location)) {
+      this.#towns.set(location, townOf(location));
+    }
+    this.geoLocation = this.#towns.get(location);
+    this.placeProblem = this.geoLocation ? null : "not_picked";
     if (this.geoLocation) {
       // LocationSelector goes on to show the object it handed over, and its box
       // should say what will be saved.
@@ -170,9 +193,9 @@ export default class NpnSetupForm extends Component {
   @action
   onLocationInput(event) {
     const typed = event.target.value.trim();
-    this.placeNotPicked = !!typed && typed !== this.geoLocation?.address;
-    this.#placeChanged = true;
-    this.#markChanged();
+    this.placeProblem =
+      typed && typed !== this.geoLocation?.address ? "not_picked" : null;
+    this.#markPlaceChanged();
   }
 
   @action
@@ -234,6 +257,9 @@ export default class NpnSetupForm extends Component {
     this.saving = true;
     this.saved = false;
     this.#changed = false;
+    if (this.placeProblem === "not_found") {
+      this.placeProblem = null; // Save looks it up again.
+    }
     try {
       // Avatar first so a failure here doesn't leave the profile half-saved
       // with no clear cause.
@@ -262,15 +288,21 @@ export default class NpnSetupForm extends Component {
       // The locations plugin's server modifier validates and stores it; we just
       // send custom_fields through core's PUT /u/:username. While the box holds
       // words that aren't a picked place, the stored one stays as it is.
+      // So does one that the location prompt saved after the box was emptied.
       const picked = this.geoLocation;
-      let savesPlace = this.#placeChanged && !this.placeNotPicked;
+      const emptied =
+        !picked && this.currentUser.geo_location === this.#placeBefore;
+      let savesPlace =
+        this.#placeChanged && !this.placeProblem && (!!picked || emptied);
       let place = picked;
       if (savesPlace && picked) {
         place = await this.#findTown(picked);
         if (!place) {
           savesPlace = false;
-          // Unless another one was picked meanwhile.
-          this.placeNotPicked ||= this.geoLocation === picked;
+          if (this.geoLocation === picked) {
+            // Unless other words were typed meanwhile.
+            this.placeProblem ??= "not_found";
+          }
         }
       }
       if (savesPlace) {
@@ -285,6 +317,9 @@ export default class NpnSetupForm extends Component {
       if (savesPlace) {
         // The location prompt of discourse-npn-locations goes by this.
         this.currentUser.set("geo_location", place);
+        if (this.geoLocation === picked && !this.placeProblem) {
+          this.#placeChanged = false;
+        }
       }
 
       this.saved = !this.#changed;
@@ -423,7 +458,7 @@ export default class NpnSetupForm extends Component {
               class="npn-field__error"
               role="alert"
               {{didInsert this.revealLocation}}
-            >{{i18n "npn_submissions.setup.fields.location.not_picked"}}</p>
+            >{{this.locationProblem}}</p>
           {{/if}}
           <this.locationSelector
             {{on "input" this.onLocationInput}}
