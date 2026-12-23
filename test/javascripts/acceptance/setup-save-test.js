@@ -275,7 +275,36 @@ acceptance("NPN Submissions | Setup | Save", function (needs) {
     assert.dom(STATUS).hasText(i18n("npn_submissions.setup.saved"));
   });
 
+  test("a place that is cleared during Save is cleared by the next one", async function (assert) {
+    await visit("/setup");
+    await fillIn(PLACE, "Example Park");
+    await click(MATCH);
+    document.querySelector(SAVE).click();
+    await waitUntil(() => document.querySelector(SAVE).disabled);
+    const box = document.querySelector(PLACE);
+    box.value = "";
+    box.dispatchEvent(new Event("input", { bubbles: true }));
+    await settled();
+
+    await click(SAVE);
+    assert.strictEqual(
+      forum.saves.at(-1).get("custom_fields[geo_location]"),
+      ""
+    );
+  });
+
   test("a saved place isn't sent again", async function (assert) {
+    await visit("/setup");
+    await fillIn(PLACE, "Example Park");
+    await click(MATCH);
+    await click(SAVE);
+    assert.true(forum.saves[0].has("custom_fields[geo_location]"));
+
+    await click(SAVE);
+    assert.false(forum.saves[1].has("custom_fields[geo_location]"));
+  });
+
+  test("a place that was saved elsewhere after Save stays", async function (assert) {
     await visit("/setup");
     await fillIn(PLACE, "");
     await click(SAVE);

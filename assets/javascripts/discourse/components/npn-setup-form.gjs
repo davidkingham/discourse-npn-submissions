@@ -315,6 +315,11 @@ export default class NpnSetupForm extends Component {
         return;
       }
       if (savesPlace) {
+        if (this.#placeBefore === this.currentUser.geo_location) {
+          // The box may have been emptied meanwhile, and the next Save has to
+          // know that nobody else changed the place.
+          this.#placeBefore = place;
+        }
         // The location prompt of discourse-npn-locations goes by this.
         this.currentUser.set("geo_location", place);
         if (this.geoLocation === picked && !this.placeProblem) {
