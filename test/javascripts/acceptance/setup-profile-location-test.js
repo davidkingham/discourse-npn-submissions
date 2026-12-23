@@ -16,7 +16,7 @@ import { acceptance } from "discourse/tests/helpers/qunit-helpers";
 const USER_GEO_LOCATION = {
   lat: "51.5073219",
   lon: "-0.1276474",
-  address: "London, Greater London, England, United Kingdom",
+  address: "London, England, United Kingdom",
   countrycode: "gb",
   city: "London",
   state: "England",

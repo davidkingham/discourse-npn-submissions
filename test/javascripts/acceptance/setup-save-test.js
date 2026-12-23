@@ -6,25 +6,47 @@ import {
   waitUntil,
 } from "@ember/test-helpers";
 import { test } from "qunit";
+import sinon from "sinon";
 import User from "discourse/models/user";
 import { acceptance } from "discourse/tests/helpers/qunit-helpers";
 import { i18n } from "discourse-i18n";
 
 // What Save on Setup tells the member, and what the rest of the page knows
-// afterwards. The location box comes from discourse-npn-locations. Only its input
-// is used here, not its list of matches.
+// afterwards. The location box comes from discourse-npn-locations.
 
 const SAVE = ".npn-image-form__actions .btn";
 const STATUS = ".npn-setup-form [role='status']";
 const LOCATION = ".npn-setup-form__location-field";
 const PLACE = `${LOCATION} input`;
+const MATCH = `${LOCATION} .location-selector-inline__result`;
+const HERE = `${LOCATION} .location-current-btn`;
 const PROBLEM = `${LOCATION} [role='alert']`;
 const DIALOG = ".dialog-body";
 const CLOSE_DIALOG = ".dialog-footer .btn-primary";
 
 const LETTER_AVATAR = "/letter_avatar/eviltrout/{size}/abc.png";
 const PHOTO = "/images/discourse-logo-sketch-small.png";
-const LONDON = { lat: "51.5", lon: "-0.1", address: "London, United Kingdom" };
+const LONDON = {
+  lat: "51.5",
+  lon: "-0.1",
+  address: "London, United Kingdom",
+  city: "London",
+  country: "United Kingdom",
+};
+const MOAB = {
+  address: "Moab, Utah, United States",
+  city: "Moab",
+  state: "Utah",
+  country: "United States",
+  countrycode: "US",
+};
+const PARK = {
+  ...MOAB,
+  lat: 38.51,
+  lon: -109.51,
+  address: "Example Park, Moab, Utah 84532, United States",
+  postalcode: "84532",
+};
 
 acceptance("NPN Submissions | Setup | Save", function (needs) {
   const forum = {};
@@ -45,6 +67,7 @@ acceptance("NPN Submissions | Setup | Save", function (needs) {
     forum.lose = null;
     forum.slow = false;
     forum.place = LONDON;
+    forum.towns = [{ ...MOAB, lat: 38.57, lon: -109.55 }];
     forum.saves = [];
     forum.picks = 0;
   });
@@ -72,8 +95,14 @@ acceptance("NPN Submissions | Setup | Save", function (needs) {
         },
       })
     );
-    server.get("/locations/search", () =>
-      helper.response({ locations: [], provider: "nominatim" })
+    server.get("/locations/search", (request) =>
+      helper.response({
+        locations:
+          request.queryParams["request[query]"] === MOAB.address
+            ? forum.towns
+            : [PARK],
+        provider: "mapbox",
+      })
     );
     server.post("/uploads.json", () => helper.response({ id: 7, url: PHOTO }));
     server.put("/u/eviltrout/preferences/avatar/pick", (request) => {
@@ -158,6 +187,50 @@ acceptance("NPN Submissions | Setup | Save", function (needs) {
     await click(SAVE);
     assert.dom(PROBLEM).doesNotExist();
     assert.dom(STATUS).hasText(i18n("npn_submissions.setup.saved"));
+  });
+
+  test("a picked place is saved as its town", async function (assert) {
+    await visit("/setup");
+    await fillIn(PLACE, "Example Park");
+    await click(MATCH);
+    assert.dom(PLACE).hasValue(MOAB.address);
+
+    await click(SAVE);
+    const town = { ...MOAB, lat: 38.57, lon: -109.55 };
+    assert.deepEqual(
+      JSON.parse(forum.saves[0].get("custom_fields[geo_location]")),
+      town
+    );
+    assert.deepEqual(User.current().get("geo_location"), town);
+    assert.dom(STATUS).hasText(i18n("npn_submissions.setup.saved"));
+  });
+
+  test("the current location is saved as its town", async function (assert) {
+    sinon
+      .stub(navigator.geolocation, "getCurrentPosition")
+      .callsFake((found) =>
+        found({ coords: { latitude: PARK.lat, longitude: PARK.lon } })
+      );
+    await visit("/setup");
+    await click(HERE);
+    assert.dom(PLACE).hasValue(MOAB.address);
+
+    await click(SAVE);
+    const saved = JSON.parse(forum.saves[0].get("custom_fields[geo_location]"));
+    assert.deepEqual([saved.lat, saved.lon], [38.57, -109.55]);
+    assert.strictEqual(saved.address, MOAB.address);
+  });
+
+  test("a place whose town isn't found is never called saved", async function (assert) {
+    forum.towns = [];
+    await visit("/setup");
+    await fillIn(PLACE, "Example Park");
+    await click(MATCH);
+    await click(SAVE);
+    assert
+      .dom(PROBLEM)
+      .hasText(i18n("npn_submissions.setup.fields.location.not_picked"));
+    assert.false(forum.saves[0].has("custom_fields[geo_location]"));
   });
 
   test("says nothing to someone who has left", async function (assert) {

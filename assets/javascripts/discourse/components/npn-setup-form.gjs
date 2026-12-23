@@ -13,6 +13,7 @@ import DButton from "discourse/ui-kit/d-button";
 import dIcon from "discourse/ui-kit/helpers/d-icon";
 import { i18n } from "discourse-i18n";
 import { goToField } from "../lib/npn-focus-field";
+import { townOf } from "../lib/npn-town";
 import {
   isConnectionError,
   popupUploadError,
@@ -152,16 +153,15 @@ export default class NpnSetupForm extends Component {
   // LocationSelector emits the full geo object on pick, or undefined/{} on clear.
   @action
   onLocationChange(location) {
-    this.placeNotPicked = false;
     this.#placeChanged = true;
     this.#markChanged();
-    if (
-      !location ||
-      (typeof location === "object" && Object.keys(location).length === 0)
-    ) {
-      this.geoLocation = null;
-    } else {
-      this.geoLocation = location;
+    const cleared = !location || Object.keys(location).length === 0;
+    this.geoLocation = cleared ? null : townOf(location);
+    this.placeNotPicked = !cleared && !this.geoLocation;
+    if (this.geoLocation) {
+      // LocationSelector goes on to show the object it handed over, and its box
+      // should say what will be saved.
+      location.address = this.geoLocation.address;
     }
   }
 
@@ -262,8 +262,17 @@ export default class NpnSetupForm extends Component {
       // The locations plugin's server modifier validates and stores it; we just
       // send custom_fields through core's PUT /u/:username. While the box holds
       // words that aren't a picked place, the stored one stays as it is.
-      const place = this.geoLocation;
-      const savesPlace = this.#placeChanged && !this.placeNotPicked;
+      const picked = this.geoLocation;
+      let savesPlace = this.#placeChanged && !this.placeNotPicked;
+      let place = picked;
+      if (savesPlace && picked) {
+        place = await this.#findTown(picked);
+        if (!place) {
+          savesPlace = false;
+          // Unless another one was picked meanwhile.
+          this.placeNotPicked ||= this.geoLocation === picked;
+        }
+      }
       if (savesPlace) {
         data.custom_fields = {
           geo_location: place ? JSON.stringify(place) : "",
@@ -291,6 +300,21 @@ export default class NpnSetupForm extends Component {
     } finally {
       this.saving = false;
     }
+  }
+
+  // Resolves to the town with its `lat` and `lon`, or null when there's none.
+  async #findTown(place) {
+    const town = townOf(place);
+    if (!town || town.lat) {
+      return town;
+    }
+    const answer = await ajax("/locations/search", {
+      data: { request: { query: town.address } },
+      ignoreUnsent: false,
+      timeout: SAVE_TIMEOUT_MS,
+    });
+    const match = answer?.locations?.find((found) => found?.lat);
+    return match ? { ...town, lat: match.lat, lon: match.lon } : null;
   }
 
   // Core's user.save() and user.pickAvatar() never settle when the connection
@@ -406,6 +430,7 @@ export default class NpnSetupForm extends Component {
             @location={{this.geoLocation}}
             @onChangeCallback={{this.onLocationChange}}
             @showType={{false}}
+            @coarse={{true}}
             @placeholder={{i18n
               "npn_submissions.setup.fields.location.placeholder"
             }}
