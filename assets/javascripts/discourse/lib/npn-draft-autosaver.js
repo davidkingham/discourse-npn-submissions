@@ -45,7 +45,7 @@ export default class NpnDraftAutosaver {
   // A save that failed is tried again then.
   @tracked tick = 0;
   // The form's words were kept beside another version of its draft. Until the
-  // form shows another draft, or begins settle() or hold().
+  // form shows another draft, or begins settle().
   @tracked keptBoth = false;
 
   constructor({
@@ -66,6 +66,8 @@ export default class NpnDraftAutosaver {
     this._tornDown = false;
     // Between hold() and release(): the form is being submitted.
     this._held = false;
+    // The member hasn't been asked yet which of the two to submit.
+    this._askFirst = false;
     // There are edits that no save has picked up yet.
     this._unsaved = false;
     // The save on its way, as a promise that never rejects.
@@ -111,6 +113,7 @@ export default class NpnDraftAutosaver {
     this._formKey = crypto.randomUUID();
     this._seenAt = draft?.updated_at;
     this.keptBoth = false;
+    this._askFirst = false;
   }
 
   get minutesSinceSave() {
@@ -170,16 +173,18 @@ export default class NpnDraftAutosaver {
   // draft is made until release(), which picks up again if the submission was
   // refused.
   //
-  // Resolves to false when this save found newer words in the draft and kept
-  // both. The member should hear of that before anything is posted.
+  // Resolves to false, once, when both versions of the draft were kept, by this
+  // save or by one before it. The member may not have seen the note, and should
+  // hear of the other version before this one is posted.
   async hold() {
-    this.keptBoth = false;
     this._cancelDebounce();
     await this._savesDone();
     await this.save();
     this._held = true;
     this._cancelDebounce();
-    return !this.keptBoth;
+    const ask = this._askFirst;
+    this._askFirst = false;
+    return !ask;
   }
 
   release() {
@@ -246,6 +251,7 @@ export default class NpnDraftAutosaver {
           this._seenAt = updated_at;
           if (result.kept_both) {
             this.keptBoth = true;
+            this._askFirst = true;
             this._onKeptBoth();
           }
         }

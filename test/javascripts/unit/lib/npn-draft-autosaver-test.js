@@ -332,6 +332,30 @@ module("Unit | Lib | npn-draft-autosaver", function (hooks) {
     assert.true(await this.autosaver.hold());
   });
 
+  test("holds a submission back too when both were kept before it", async function (assert) {
+    this.form.draftId = 5;
+    this.newId = 9;
+    this.keptBoth = true;
+    this.type("Reeds");
+    await this.autosaver.saveNow();
+
+    this.keptBoth = false;
+    this.type("Reeds and ice");
+    await this.autosaver.saveNow();
+    assert.false(await this.autosaver.hold());
+    this.autosaver.release();
+    assert.true(this.autosaver.keptBoth, "the note stays");
+    assert.true(await this.autosaver.hold());
+    this.autosaver.release();
+
+    this.keptBoth = true;
+    this.type("Fog");
+    await this.autosaver.saveNow();
+    this.keptBoth = false;
+    this.autosaver.opened({ updated_at: "2026-12-23T10:00:00.000Z" });
+    assert.true(await this.autosaver.hold(), "not for another draft");
+  });
+
   test("says only what the last settling found", async function (assert) {
     this.form.draftId = 5;
     this.newId = 9;

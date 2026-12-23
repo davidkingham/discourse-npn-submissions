@@ -47,20 +47,18 @@ export async function showDraft(form, draft) {
 // Before the form shows something else. See NpnDraftAutosaver.settle().
 export async function settleDraft(form) {
   const settled = await form.autosaver.settle();
-  sayIfBothKept(form);
-  return settled;
-}
-
-// Before a submission is sent. Newer words from another device are the member's
-// to look at first, so it isn't sent then. Pressing Submit again sends it.
-export async function holdDraft(form) {
-  const ready = await form.autosaver.hold();
-  sayIfBothKept(form);
-  return ready;
-}
-
-function sayIfBothKept(form) {
   if (form.autosaver.keptBoth) {
     form.dialog.alert(i18n("npn_submissions.form.drafts.kept_both"));
   }
+  return settled;
+}
+
+// Before a submission is sent. When there is another version from another device,
+// the member hears of it first, and the next Submit sends this one.
+export async function holdDraft(form) {
+  const ready = await form.autosaver.hold();
+  if (!ready) {
+    form.dialog.alert(i18n("npn_submissions.form.drafts.not_posted_yet"));
+  }
+  return ready;
 }

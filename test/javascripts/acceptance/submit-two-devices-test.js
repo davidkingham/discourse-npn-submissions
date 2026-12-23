@@ -82,7 +82,7 @@ acceptance("NPN Submissions | Submit form | two devices", function (needs) {
     await click(PICK_DRAFT);
     await click(SUBMIT);
     await waitFor(".dialog-body");
-    assert.dom(".dialog-body").includesText("Both versions are kept.");
+    assert.dom(".dialog-body").includesText("it hasn’t been posted yet");
     assert.deepEqual(submitted, []);
     await click(".dialog-footer .btn-primary");
 
@@ -92,6 +92,22 @@ acceptance("NPN Submissions | Submit form | two devices", function (needs) {
     assert.strictEqual(submitted[0].draft_id, 2);
     assert.true(submitted[0].form_key.length > 20);
     assert.strictEqual(submitted[0].user_id, 19);
+  });
+
+  test("asks too when the note was already there", async function (assert) {
+    await visit("/submit?type=help");
+    await click(PICK_DRAFT);
+    await fillIn("#npn-title", "Frost on the reeds at dawn");
+    assert.dom(NOTE).exists();
+    await click(SUBMIT);
+    await waitFor(".dialog-body");
+    assert.dom(".dialog-body").includesText("it hasn’t been posted yet");
+    assert.deepEqual(submitted, []);
+    await click(".dialog-footer .btn-primary");
+
+    await click(SUBMIT);
+    assert.true(currentURL().startsWith("/t/"));
+    assert.strictEqual(submitted.length, 1);
   });
 
   test("posts once when Enter is pressed twice", async function (assert) {
