@@ -455,6 +455,30 @@ the classic form. It opens by default; the classic form is one link away.
   Members form the title is the photograph's caption and the question box has
   tappable example questions. What they send to the server is unchanged.
 
+## Members-only topics
+
+With [`discourse-category-lockdown`](https://github.com/paviliondev/discourse-category-lockdown)
+installed, a reader who opens a topic in a members-only category is sent to the
+"redirect url" of that category. When that address has `from=forum` in it, this
+plugin adds the topic's number:
+
+```
+https://www.example.com/member-hub/?from=forum            in the category's settings
+https://www.example.com/member-hub/?from=forum&topic=123  where the reader is sent
+```
+
+The page can then ask `/latest.json?topic_ids=123` as a guest, and show the title
+and photograph that the public topic lists show. A topic that guests can't find in
+those lists gets no number, and its reader goes to the address as it's set.
+
+The forum also remembers the topic for an hour when the reader wasn't signed in.
+A Sign in button on that page, `/session/sso?return_path=%2F`, then goes to that
+topic, once. An account that can't read the topic goes to the forum's first page.
+The forum's own Log in button works as it does without this plugin.
+
+Other addresses, members and search engines are left alone. Without the lockdown
+plugin this does nothing. See `lib/extensions/locked_topic_extension.rb`.
+
 ## Admin dashboard
 
 **Admin → Plugins → NPN Submissions** (admin-only; moderators have no access).
