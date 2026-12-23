@@ -15,6 +15,12 @@ import { extractPhotoMetadata } from "../lib/npn-exif";
 import { focusFieldBySelector, goToField } from "../lib/npn-focus-field";
 import { rememberImageForm } from "../lib/npn-form-choice";
 import { saveEdit, startEditing } from "../lib/npn-form-edit";
+import {
+  holdDraft,
+  openDraft,
+  settleDraft,
+  showDraft,
+} from "../lib/npn-open-draft";
 import { mainUploadId, pendingSuggestions } from "../lib/npn-tag-suggestions";
 import {
   popupUploadError,
@@ -166,6 +172,7 @@ export default class NpnImageForm extends Component {
       setDraftId: (id) => {
         this.draftId = id;
       },
+      onKeptBoth: () => this.loadDrafts(),
     });
 
     if (startEditing(this, this.args.editState)) {
@@ -280,10 +287,12 @@ export default class NpnImageForm extends Component {
     try {
       await this.autosaver.savesSettled();
       const result = await ajax("/npn-submissions/drafts");
-      this.drafts = (result.drafts || [])
+      const drafts = (result.drafts || [])
         .filter((draft) => draft.submission_type === this.submissionType)
         .map((draft) => ({ ...draft, label: this.draftLabel(draft) }));
-      this.resumeRequestedDraft();
+      // First, since the list starts folded only when a draft is open by then.
+      await this.resumeRequestedDraft(drafts);
+      this.drafts = drafts;
     } catch {
       // A failed draft fetch should never block submitting; just show nothing.
       this.drafts = [];
@@ -331,16 +340,17 @@ export default class NpnImageForm extends Component {
 
   // Switching between the classic and photo-first forms carries the draft
   // across (/submit?…&draft=<id>), so nothing typed so far is lost.
-  resumeRequestedDraft() {
+  async resumeRequestedDraft(drafts) {
     const id = parseInt(this.args.resumeDraftId, 10);
     if (!id || this.draftId || this.resumedRequestedDraft) {
       return;
     }
     // Once only, or "Start New" would fill the form with it again.
     this.resumedRequestedDraft = true;
-    const draft = this.drafts.find((d) => d.id === id);
+    const draft = drafts.find((d) => d.id === id);
     if (draft) {
-      this.loadDraft(draft);
+      // Straight from the list, which is as new as it gets.
+      await showDraft(this, draft);
     }
   }
 
@@ -366,13 +376,15 @@ export default class NpnImageForm extends Component {
   async switchForm(event) {
     event?.preventDefault();
     const url = this.otherFormUrl;
+    // Saved again even if nothing changed: the draft may have been discarded in
+    // another tab, or be of another type by now.
+    this.autosaver.schedule();
+    if (!(await settleDraft(this))) {
+      return;
+    }
     // The member's own choice sticks, so they aren't sent back to the site's
     // default form on their next visit.
     rememberImageForm(this.otherFormName);
-    if (this.hasMeaningfulContent) {
-      await this.autosaver.saveNow();
-    }
-    this.autosaver.stop();
     this.router.transitionTo(
       this.draftId ? `${url}&draft=${this.draftId}` : url
     );
@@ -395,14 +407,8 @@ export default class NpnImageForm extends Component {
 
   // Rehydrate the whole form from a saved draft. Subsequent saves update it.
   @action
-  async loadDraft(draft) {
-    // Whatever is in the form now stays a draft of its own, with its last words.
-    if (!(await this.autosaver.settle())) {
-      return;
-    }
-    this.draftId = draft.id;
-    this.hydrate(draft);
-    this.loadDrafts();
+  loadDraft(draft) {
+    return openDraft(this, draft);
   }
 
   // Fill the form from a serialized submission (a draft, or a published post
@@ -1296,6 +1302,7 @@ export default class NpnImageForm extends Component {
         type: "POST",
         contentType: "application/json",
         data: JSON.stringify(this.buildPayload()),
+        ignoreUnsent: false,
       });
       this.modal.show(NpnPreviewModal, {
         model: {
@@ -1330,6 +1337,10 @@ export default class NpnImageForm extends Component {
   @action
   async submit(event) {
     event?.preventDefault();
+    // Two presses can come before the button is off.
+    if (this.submitting) {
+      return false;
+    }
     if (this.editing) {
       return this.submitEdit();
     }
@@ -1349,11 +1360,13 @@ export default class NpnImageForm extends Component {
 
     this.submitting = true;
     try {
-      await this.autosaver.hold();
-      const payload = this.buildPayload();
-      if (this.draftId) {
-        payload.draft_id = this.draftId;
+      if (!(await holdDraft(this))) {
+        return false;
       }
+      const payload = {
+        ...this.buildPayload(),
+        ...this.autosaver.draftParams,
+      };
       const result = await ajax("/npn-submissions/submissions", {
         type: "POST",
         contentType: "application/json",
@@ -1371,7 +1384,8 @@ export default class NpnImageForm extends Component {
       popupAjaxError(e);
     } finally {
       this.autosaver.release();
-      this.submitting = false;
+      // Once it's posted there is nothing left to submit.
+      this.submitting = this.autosaver.isStopped;
     }
     return false;
   }

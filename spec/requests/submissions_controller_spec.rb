@@ -136,6 +136,23 @@ describe DiscourseNpnSubmissions::SubmissionsController do
     end
   end
 
+  describe "POST #create" do
+    def submit(form_of)
+      post "/npn-submissions/submissions.json", params: payload(user_id: form_of.id), as: :json
+    end
+
+    it "posts only for the member whose form it is" do
+      sign_in(user)
+      expect { submit(Fabricate(:user)) }.not_to change {
+        [DiscourseNpnSubmissions::Submission.count, Topic.count]
+      }
+      expect(response.status).to eq(403)
+
+      expect { submit(user) }.to change { user.topics.count }.by(1)
+      expect(response.status).to eq(200)
+    end
+  end
+
   describe "POST #preview (project)" do
     before do
       SiteSetting.npn_submissions_project_category_id = category.id.to_s

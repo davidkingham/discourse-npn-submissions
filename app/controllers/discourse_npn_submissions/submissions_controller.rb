@@ -25,10 +25,14 @@ module DiscourseNpnSubmissions
 
     # POST /npn-submissions/submissions
     def create
+      raise Submitter::NotAllowed unless Policy.own_form?(current_user, params[:user_id])
+
       submission =
         Submitter.call(
           user: current_user,
           draft_id: params[:draft_id],
+          form_key: params[:form_key],
+          seen_at: params[:seen_at],
           attrs: submission_params,
           tz_name: params[:client_timezone],
         )

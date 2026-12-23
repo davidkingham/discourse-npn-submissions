@@ -13,6 +13,7 @@ import { refuseUnsupportedColourProfile } from "../lib/npn-colour-profile";
 import NpnDraftAutosaver from "../lib/npn-draft-autosaver";
 import { focusFieldBySelector } from "../lib/npn-focus-field";
 import { saveEdit, startEditing } from "../lib/npn-form-edit";
+import { holdDraft, openDraft } from "../lib/npn-open-draft";
 import {
   popupUploadError,
   refuseOversizedUpload,
@@ -83,6 +84,7 @@ export default class NpnIntroductionForm extends Component {
       setDraftId: (id) => {
         this.draftId = id;
       },
+      onKeptBoth: () => this.loadDrafts(),
     });
     if (startEditing(this, this.args.editState)) {
       this.hydrate(this.args.editState.submission);
@@ -160,14 +162,8 @@ export default class NpnIntroductionForm extends Component {
   }
 
   @action
-  async loadDraft(draft) {
-    // Whatever is in the form now stays a draft of its own, with its last words.
-    if (!(await this.autosaver.settle())) {
-      return;
-    }
-    this.draftId = draft.id;
-    this.hydrate(draft);
-    this.loadDrafts();
+  loadDraft(draft) {
+    return openDraft(this, draft);
   }
 
   // Fill the form from a serialized submission (a draft, or a published post
@@ -381,6 +377,7 @@ export default class NpnIntroductionForm extends Component {
         type: "POST",
         contentType: "application/json",
         data: JSON.stringify(this.buildPayload()),
+        ignoreUnsent: false,
       });
       this.modal.show(NpnPreviewModal, {
         model: {
@@ -406,6 +403,10 @@ export default class NpnIntroductionForm extends Component {
   @action
   async submit(event) {
     event?.preventDefault();
+    // Two presses can come before the button is off.
+    if (this.submitting) {
+      return false;
+    }
     if (this.editing) {
       return this.submitEdit();
     }
@@ -417,11 +418,13 @@ export default class NpnIntroductionForm extends Component {
 
     this.submitting = true;
     try {
-      await this.autosaver.hold();
-      const payload = this.buildPayload();
-      if (this.draftId) {
-        payload.draft_id = this.draftId;
+      if (!(await holdDraft(this))) {
+        return false;
       }
+      const payload = {
+        ...this.buildPayload(),
+        ...this.autosaver.draftParams,
+      };
       const result = await ajax("/npn-submissions/submissions", {
         type: "POST",
         contentType: "application/json",
@@ -438,7 +441,8 @@ export default class NpnIntroductionForm extends Component {
       popupAjaxError(e);
     } finally {
       this.autosaver.release();
-      this.submitting = false;
+      // Once it's posted there is nothing left to submit.
+      this.submitting = this.autosaver.isStopped;
     }
     return false;
   }

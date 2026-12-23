@@ -27,10 +27,25 @@ module DiscourseNpnSubmissions
     # Returns the submission record (status "submitted") on success. Raises
     # NotAllowed / InvalidType / InvalidSubmission / DailyLimit::Exceeded /
     # CreationFailed. On the non-creation failures the draft is left untouched.
-    def call(user:, draft_id: nil, attrs: {}, tz_name: nil)
+    def call(user:, draft_id: nil, attrs: {}, tz_name: nil, form_key: nil, seen_at: nil)
       raise NotAllowed unless Policy.can_submit?(user)
 
-      submission = resolve_submission(user, draft_id, attrs, tz_name)
+      submission =
+        if draft_id.present? && attrs.blank?
+          DraftStore.find(user, draft_id)
+        else
+          # Submit reflects the current form. Fold the submitted attrs into the
+          # existing draft before validating; otherwise edits made since the last
+          # "Save draft" (e.g. a newly added image) are silently dropped and the
+          # stale, possibly image-less, stored draft is submitted instead.
+          DraftStore.save(
+            user,
+            draft_id,
+            attrs.merge(client_timezone: tz_name),
+            form_key: form_key,
+            seen_at: seen_at,
+          )
+        end
 
       raise InvalidType if Submission::SUBMISSION_TYPES.exclude?(submission.submission_type)
 
@@ -80,22 +95,6 @@ module DiscourseNpnSubmissions
 
       raise InvalidSubmission,
             "There's no Weekly Challenge this week. Please post your image as an Image for Critique."
-    end
-
-    def resolve_submission(user, draft_id, attrs, tz_name)
-      if draft_id.present?
-        # Submit reflects the current form. Fold the submitted attrs into the
-        # existing draft before validating; otherwise edits made since the last
-        # "Save draft" (e.g. a newly added image) are silently dropped and the
-        # stale, possibly image-less, stored draft is submitted instead.
-        if attrs.present?
-          DraftStore.update(user, draft_id, attrs.merge(client_timezone: tz_name))
-        else
-          DraftStore.find(user, draft_id)
-        end
-      else
-        DraftStore.create(user, attrs.merge(client_timezone: tz_name))
-      end
     end
 
     # An unsaved Submission mirroring the submitted form, used only to build a
@@ -515,8 +514,10 @@ module DiscourseNpnSubmissions
         # transaction and surfaces in the admin troubleshooting dashboard.
         # `reload` discards any stale in-memory attributes from the rolled-back
         # update so we don't persist a topic_id for a topic that no longer exists.
+        # `updated_at` stays as it is: the words haven't changed, and by it a
+        # form knows its draft (see DraftStore.save).
         submission.reload
-        submission.update!(
+        submission.update_columns(
           status: "failed",
           error_message: failure,
           client_timezone: tz_name || submission.client_timezone,

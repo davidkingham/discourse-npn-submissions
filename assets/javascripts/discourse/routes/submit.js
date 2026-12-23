@@ -47,7 +47,9 @@ export default class SubmitRoute extends DiscourseRoute {
       }
       try {
         const editState = await ajax(
-          `/npn-submissions/submissions/${encodeURIComponent(params.edit)}/edit`
+          `/npn-submissions/submissions/${encodeURIComponent(params.edit)}/edit`,
+          // See isConnectionError() in npn-upload-size.js.
+          { ignoreUnsent: false }
         );
         const type = editState.submission?.submission_type;
         return {

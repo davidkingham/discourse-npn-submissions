@@ -1813,6 +1813,13 @@ body.npn-submit-page {
   }
 }
 
+// Under it, when the draft was changed on another device too.
+.npn-kept-both {
+  flex-basis: 100%;
+  margin: 0.5em 0 0;
+  font-size: var(--font-down-1, 0.85em);
+}
+
 // Metadata screenshots in the final post (and the preview modal, which cooks the
 // same Markdown) are supporting technical context — not the photographic work —
 // so render them small and secondary. Scoped class; main critique images and
@@ -2994,9 +3001,15 @@ body.npn-wall-walk-open {
   color: var(--primary-high);
   font-size: var(--font-0);
   line-height: 1.5;
+  overflow-wrap: anywhere;
 
   @media screen and (width <= 500px) {
     padding-left: 0;
+  }
+
+  // Core's own print page has no such line either.
+  @media print {
+    display: none;
   }
 
   // --primary, because the light theme's link green is too faint at this size.
