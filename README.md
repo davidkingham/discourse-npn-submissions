@@ -418,7 +418,7 @@ the classic form. It opens by default; the classic form is one link away.
 - **Switching:** the new form has "Back to the classic form" and "Tell us what
   you think" at the top; the classic form shows "Switch to the new form".
   Switching either way saves what has been started, reopens it in the other
-  form, and is remembered for next time.
+  form, and is remembered for next time. If saving fails, the form stays open.
 - **What is different:** the photograph is shown large on a dark mat with the
   title as its caption; camera data read from the file is a line under it with
   an "Include in post" tick; tags are tappable when the descriptive tag group

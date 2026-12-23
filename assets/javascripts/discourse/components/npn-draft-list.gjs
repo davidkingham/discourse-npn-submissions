@@ -14,7 +14,8 @@ import { i18n } from "discourse-i18n";
 // from the other image form) it stays a slim closed line, as it does once a
 // draft has been picked.
 //
-// Args: @drafts ([{ id, label }]), @activeDraftId, @onLoad, @onDiscard.
+// Args: @drafts ([{ id, label }]), @activeDraftId, @onLoad (resolves to false
+// when the draft didn't open), @onDiscard.
 export default class NpnDraftList extends Component {
   @service dialog;
 
@@ -26,9 +27,9 @@ export default class NpnDraftList extends Component {
   }
 
   @action
-  load(draft) {
+  async load(draft) {
     this.open = false;
-    return this.args.onLoad(draft);
+    this.open = !(await this.args.onLoad(draft));
   }
 
   @action

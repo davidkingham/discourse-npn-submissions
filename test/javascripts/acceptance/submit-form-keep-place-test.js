@@ -97,7 +97,28 @@ acceptance("NPN Submissions | Submit form | coming back", function (needs) {
       assert
         .dom("#npn-project-title, #npn-title, #npn-intro-title")
         .hasNoValue("the form isn't filled in by itself");
+
+      drafts[0].title = "Frosted reeds, as another tab left them";
+      await click(PICK_DRAFT);
+      assert
+        .dom("#npn-project-title, #npn-title, #npn-intro-title")
+        .hasValue("Frosted reeds, as another tab left them");
     });
+  });
+
+  test("a draft that is gone by now says so", async function (assert) {
+    saved("project", "Frosted reeds");
+    saved("project", "Night herons");
+    await visit("/submit?type=project");
+    await fillIn("#npn-project-title", "Ice");
+    drafts = drafts.filter(({ title }) => title !== "Frosted reeds");
+    await click(`${DRAFTS} li:nth-child(2) ${PICK_DRAFT}`);
+
+    assert.dom(".dialog-body").includesText("posted or discarded");
+    await click(".dialog-footer .btn-primary");
+    assert.dom("#npn-project-title").hasValue("Ice");
+    assert.dom(DRAFTS).hasAttribute("open");
+    assert.dom(PICK_DRAFT).exists({ count: 1 }).hasText("Night herons");
   });
 
   test("picking a draft folds the list away", async function (assert) {
@@ -117,6 +138,18 @@ acceptance("NPN Submissions | Submit form | coming back", function (needs) {
 
     assert.dom("#npn-title").hasValue("Frosted reeds");
     assert.dom(DRAFTS).doesNotHaveAttribute("open");
+  });
+
+  test("switching forms files the draft under the type it has now", async function (assert) {
+    saved("image", "Frosted reeds");
+    await visit("/submit?type=image&form=new");
+    await click(PICK_DRAFT);
+    // As when it was begun for a Weekly Challenge that is over by now.
+    drafts[0].submission_type = "weekly_challenge";
+    await click(".npn-image-form a[href*='form=classic']");
+
+    assert.true(currentURL().includes("form=classic"));
+    assert.dom("#npn-title").hasValue("Frosted reeds");
   });
 
   test("Start New stays empty after a draft was carried to another form", async function (assert) {

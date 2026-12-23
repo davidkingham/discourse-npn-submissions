@@ -36,6 +36,7 @@ export default class NpnDraftAutosaver {
   @tracked status = "idle";
   @tracked lastSavedAt = null;
   // Advances each minute so the "saved N minutes ago" label refreshes while idle.
+  // A save that failed is tried again then.
   @tracked tick = 0;
 
   constructor({ buildPayload, hasContent, getDraftId, setDraftId }) {
@@ -112,21 +113,26 @@ export default class NpnDraftAutosaver {
   // Before the form shows another draft: save what is in it now. Resolves to
   // false, with the error shown, when that isn't safely saved.
   async settle() {
-    this._cancelDebounce();
-    await this._savesDone();
-    return this._unsaved ? this.save({ manual: true }) : true;
+    let saved;
+    do {
+      this._cancelDebounce();
+      await this._savesDone();
+      saved = !this._unsaved || (await this.save({ manual: true }));
+      // Again if the member typed on meanwhile. A held save would never end it.
+    } while (saved && this._unsaved && !this._held);
+    return saved;
   }
 
   // Before a submission is sent: see that there is a draft for it to use up. The
   // server makes one of its own otherwise, and if it then refuses the
-  // submission, that one and the form's next save are two. No new draft is made
-  // until release(), which picks up again if the submission was refused.
+  // submission, that one and the form's next save are two. The form's own draft
+  // may have been discarded in another tab, so it is saved again too. No new
+  // draft is made until release(), which picks up again if the submission was
+  // refused.
   async hold() {
     this._cancelDebounce();
     await this._savesDone();
-    if (!this._getDraftId()) {
-      await this.save();
-    }
+    await this.save();
     this._held = true;
     this._cancelDebounce();
   }
@@ -186,8 +192,11 @@ export default class NpnDraftAutosaver {
       // If the form was reset (Start New) while this save was in flight, don't
       // re-attach the now-blank form to the abandoned draft.
       if (generation === this._generation) {
-        if (!draftId) {
-          this._setDraftId(result.submission.id);
+        // A new id when the draft was discarded in another tab. Signed out there
+        // is no submission at all, and this throws: nothing was saved.
+        const { id } = result.submission;
+        if (this._getDraftId() === draftId) {
+          this._setDraftId(id);
         }
         this.lastSavedAt = Date.now();
         this.status = "saved";
@@ -198,9 +207,11 @@ export default class NpnDraftAutosaver {
       if (generation === this._generation) {
         this._unsaved = true;
         this.status = "failed";
+        this._startTicking();
       }
       // Autosave failures stay quiet (inline status); manual saves surface.
-      if (manual) {
+      // Without a request to blame the member is signed out, and core says so.
+      if (manual && e.jqXHR) {
         popupAjaxError(e);
       }
       return false;
@@ -287,7 +298,12 @@ export default class NpnDraftAutosaver {
     }
     // A plain timer: test helpers wait for every run-loop timer, so each save in
     // a test would hold it up for a minute.
-    this._tickTimer = setInterval(() => this.tick++, TICK_MS);
+    this._tickTimer = setInterval(() => {
+      this.tick++;
+      if (this.status === "failed" && !this._held) {
+        this.save();
+      }
+    }, TICK_MS);
   }
 
   _cancelDebounce() {

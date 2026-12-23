@@ -105,7 +105,8 @@ export function isLargePhoto(size, siteSettings) {
 
 // Discourse shrinks a photograph over its size limit while it handles the
 // upload, and its answer gives the size after that. Keep the size of the
-// member's own file beside it, for the "over 3 MB" warning.
+// member's own file beside it, for the "over 3 MB" warning. There is no upload
+// when the member turns out to be signed out.
 export function withSentSize(upload, file) {
-  return { ...upload, sent_filesize: file.size };
+  return upload && { ...upload, sent_filesize: file.size };
 }

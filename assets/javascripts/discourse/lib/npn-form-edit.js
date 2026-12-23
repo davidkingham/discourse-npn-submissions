@@ -42,6 +42,8 @@ export async function saveEdit(form, force = false) {
         type: "PUT",
         contentType: "application/json",
         data: JSON.stringify(payload),
+        // See isConnectionError() in npn-upload-size.js.
+        ignoreUnsent: false,
       }
     );
     form.router.transitionTo(result.submission?.topic_url || form.editTopicUrl);

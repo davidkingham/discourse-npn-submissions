@@ -12,6 +12,7 @@ import { collectDiagnostics, formatDiagnostics } from "../lib/npn-diagnostics";
 import NpnDraftAutosaver from "../lib/npn-draft-autosaver";
 import { focusFieldBySelector } from "../lib/npn-focus-field";
 import { saveEdit, startEditing } from "../lib/npn-form-edit";
+import { openDraft } from "../lib/npn-open-draft";
 import {
   popupUploadError,
   refuseOversizedUpload,
@@ -166,14 +167,8 @@ export default class NpnHelpForm extends Component {
   }
 
   @action
-  async loadDraft(draft) {
-    // Whatever is in the form now stays a draft of its own, with its last words.
-    if (!(await this.autosaver.settle())) {
-      return;
-    }
-    this.draftId = draft.id;
-    this.hydrate(draft);
-    this.loadDrafts();
+  loadDraft(draft) {
+    return openDraft(this, draft);
   }
 
   // Fill the form from a serialized submission (a draft, or a published post
@@ -402,6 +397,7 @@ export default class NpnHelpForm extends Component {
         type: "POST",
         contentType: "application/json",
         data: JSON.stringify(this.buildPayload()),
+        ignoreUnsent: false,
       });
       this.modal.show(NpnPreviewModal, {
         model: {

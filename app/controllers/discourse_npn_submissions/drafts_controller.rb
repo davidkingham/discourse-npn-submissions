@@ -20,7 +20,10 @@ module DiscourseNpnSubmissions
       draft = DraftStore.update(current_user, params[:id], draft_params)
       render_serialized(draft, SubmissionSerializer)
     rescue ActiveRecord::RecordNotFound
-      raise Discourse::NotFound
+      raise Discourse::NotFound if Submission.exists?(id: params[:id])
+      # A draft discarded in one tab can still be open in another. What is
+      # written there becomes a new draft.
+      create
     end
 
     def destroy

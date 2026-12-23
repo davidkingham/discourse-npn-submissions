@@ -426,6 +426,7 @@ en:
           untitled: "Untitled draft"
           discard: "Discard draft"
           discard_confirm: "Discard “%{name}”? You won’t be able to get it back."
+          gone: "That draft isn’t here any more. It was posted or discarded in another tab or on another device."
           start_new:
             image: "Start a New Image Critique"
             weekly_challenge: "Start a New Weekly Challenge Submission"

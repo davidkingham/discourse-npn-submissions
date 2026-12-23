@@ -15,6 +15,7 @@ import { extractPhotoMetadata } from "../lib/npn-exif";
 import { focusFieldBySelector, goToField } from "../lib/npn-focus-field";
 import { rememberImageForm } from "../lib/npn-form-choice";
 import { saveEdit, startEditing } from "../lib/npn-form-edit";
+import { openDraft, showDraft } from "../lib/npn-open-draft";
 import { mainUploadId, pendingSuggestions } from "../lib/npn-tag-suggestions";
 import {
   popupUploadError,
@@ -340,7 +341,8 @@ export default class NpnImageForm extends Component {
     this.resumedRequestedDraft = true;
     const draft = this.drafts.find((d) => d.id === id);
     if (draft) {
-      this.loadDraft(draft);
+      // Straight from the list, which is as new as it gets.
+      showDraft(this, draft);
     }
   }
 
@@ -366,13 +368,15 @@ export default class NpnImageForm extends Component {
   async switchForm(event) {
     event?.preventDefault();
     const url = this.otherFormUrl;
+    // Saved again even if nothing changed: the draft may have been discarded in
+    // another tab, or be of another type by now.
+    this.autosaver.schedule();
+    if (!(await this.autosaver.settle())) {
+      return;
+    }
     // The member's own choice sticks, so they aren't sent back to the site's
     // default form on their next visit.
     rememberImageForm(this.otherFormName);
-    if (this.hasMeaningfulContent) {
-      await this.autosaver.saveNow();
-    }
-    this.autosaver.stop();
     this.router.transitionTo(
       this.draftId ? `${url}&draft=${this.draftId}` : url
     );
@@ -395,14 +399,8 @@ export default class NpnImageForm extends Component {
 
   // Rehydrate the whole form from a saved draft. Subsequent saves update it.
   @action
-  async loadDraft(draft) {
-    // Whatever is in the form now stays a draft of its own, with its last words.
-    if (!(await this.autosaver.settle())) {
-      return;
-    }
-    this.draftId = draft.id;
-    this.hydrate(draft);
-    this.loadDrafts();
+  loadDraft(draft) {
+    return openDraft(this, draft);
   }
 
   // Fill the form from a serialized submission (a draft, or a published post
@@ -1296,6 +1294,7 @@ export default class NpnImageForm extends Component {
         type: "POST",
         contentType: "application/json",
         data: JSON.stringify(this.buildPayload()),
+        ignoreUnsent: false,
       });
       this.modal.show(NpnPreviewModal, {
         model: {

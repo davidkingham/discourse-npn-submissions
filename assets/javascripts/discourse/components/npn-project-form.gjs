@@ -15,6 +15,7 @@ import NpnDraftAutosaver from "../lib/npn-draft-autosaver";
 import { focusFieldBySelector, goToField } from "../lib/npn-focus-field";
 import { saveEdit, startEditing } from "../lib/npn-form-edit";
 import { createHangImage } from "../lib/npn-hang-image";
+import { openDraft } from "../lib/npn-open-draft";
 import {
   popupUploadError,
   refuseOversizedUpload,
@@ -966,14 +967,8 @@ export default class NpnProjectForm extends Component {
   // --- Drafts ----------------------------------------------------------------
 
   @action
-  async loadDraft(draft) {
-    // Whatever is in the form now stays a draft of its own, with its last words.
-    if (!(await this.autosaver.settle())) {
-      return;
-    }
-    this.draftId = draft.id;
-    this.hydrate(draft);
-    this.loadDrafts();
+  loadDraft(draft) {
+    return openDraft(this, draft);
   }
 
   // Project media in NpnLockedImages' shape: images, then alternates, then
@@ -1190,6 +1185,7 @@ export default class NpnProjectForm extends Component {
         type: "POST",
         contentType: "application/json",
         data: JSON.stringify(this.buildPayload()),
+        ignoreUnsent: false,
       });
       this.modal.show(NpnPreviewModal, {
         model: {

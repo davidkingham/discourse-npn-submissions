@@ -116,4 +116,45 @@ describe DiscourseNpnSubmissions::DraftsController do
       expect(response.status).to eq(403)
     end
   end
+
+  describe "PUT #update" do
+    let(:draft) do
+      DiscourseNpnSubmissions::DraftStore.create(user, submission_type: "image", title: "Reeds")
+    end
+
+    def save_again
+      sign_in(user)
+      put "/npn-submissions/drafts/#{draft.id}.json",
+          params: {
+            submission_type: "image",
+            title: "Reeds and ice",
+          }
+    end
+
+    it "keeps the words as a new draft when the draft was discarded in another tab" do
+      draft.destroy!
+      save_again
+
+      expect(response.status).to eq(200)
+      kept = DiscourseNpnSubmissions::DraftStore.list(user).sole
+      expect(kept).to have_attributes(title: "Reeds and ice")
+      expect(response.parsed_body["submission"]["id"]).to eq(kept.id)
+    end
+
+    it "leaves a draft alone once it was sent" do
+      draft.update!(status: "submitted")
+      save_again
+
+      expect(response.status).to eq(404)
+      expect(DiscourseNpnSubmissions::Submission.sole.title).to eq("Reeds")
+    end
+
+    it "makes nothing of another user's draft" do
+      draft.update!(user: other_user)
+      save_again
+
+      expect(response.status).to eq(404)
+      expect(DiscourseNpnSubmissions::Submission.sole.title).to eq("Reeds")
+    end
+  end
 end

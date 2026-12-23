@@ -6,6 +6,7 @@ import {
   popupUploadError,
   refuseOversizedUpload,
   tooLargeMessage,
+  withSentSize,
 } from "discourse/plugins/discourse-npn-submissions/discourse/lib/npn-upload-size";
 
 const siteSettings = { max_attachment_size_kb: 100000 };
@@ -86,5 +87,14 @@ module("Unit | NPN Submissions | upload size", function () {
       isConnectionError({ jqXHR: { readyState: 4, status: 502 } }),
       "the server answered, so it keeps its own message"
     );
+  });
+
+  test("an upload gets the size of the member's own file, if there is one", function (assert) {
+    const file = fakeFile("photo.jpg", 4 * 1000 * 1000, "image/jpeg");
+    assert.deepEqual(withSentSize({ id: 1 }, file), {
+      id: 1,
+      sent_filesize: 4 * 1000 * 1000,
+    });
+    assert.strictEqual(withSentSize(undefined, file), undefined);
   });
 });

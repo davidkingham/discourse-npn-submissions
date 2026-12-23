@@ -1,6 +1,7 @@
 import { settled, waitUntil } from "@ember/test-helpers";
 import { setupTest } from "ember-qunit";
 import { module, test } from "qunit";
+import sinon from "sinon";
 import Session from "discourse/models/session";
 import pretender, { response } from "discourse/tests/helpers/create-pretender";
 import NpnDraftAutosaver from "discourse/plugins/discourse-npn-submissions/discourse/lib/npn-draft-autosaver";
@@ -47,12 +48,15 @@ module("Unit | Lib | npn-draft-autosaver", function (hooks) {
       answer(request, { submission: { id: 7 } })
     );
     pretender.put(`${DRAFTS}/:id`, (request) =>
-      answer(request, { submission: { id: Number(request.params.id) } })
+      answer(request, {
+        submission: { id: this.newId ?? Number(request.params.id) },
+      })
     );
     this.sent = () => this.requests.map(({ method, text }) => [method, text]);
   });
 
   hooks.afterEach(function () {
+    this.clock?.restore();
     this.autosaver.stop();
     this.autosaver.teardown();
   });
@@ -212,6 +216,99 @@ module("Unit | Lib | npn-draft-autosaver", function (hooks) {
     assert.deepEqual(this.sent(), [
       ["POST", "Reeds"],
       ["POST", "Reeds"],
+    ]);
+  });
+
+  test("a failed save goes again by itself", async function (assert) {
+    this.clock = sinon.useFakeTimers({
+      toFake: ["setInterval", "clearInterval"],
+    });
+    this.offline = true;
+    this.type("Reeds");
+    await this.autosaver.save();
+    this.clock.tick(60000);
+    await this.autosaver.savesSettled();
+    assert.strictEqual(this.autosaver.status, "failed", "still no connection");
+
+    this.offline = false;
+    this.clock.tick(60000);
+    await this.autosaver.savesSettled();
+    assert.strictEqual(this.autosaver.status, "saved");
+    assert.strictEqual(this.form.draftId, 7);
+
+    this.clock.tick(180000);
+    await this.autosaver.savesSettled();
+    assert.strictEqual(this.requests.length, 3, "and then no more");
+  });
+
+  test("a failed save isn't tried again once the form is gone", async function (assert) {
+    this.clock = sinon.useFakeTimers({
+      toFake: ["setInterval", "clearInterval"],
+    });
+    this.offline = true;
+    this.type("Reeds");
+    await this.autosaver.save();
+    this.autosaver.teardown();
+    await this.autosaver.savesSettled();
+    this.clock.tick(180000);
+    await this.autosaver.savesSettled();
+    assert.strictEqual(this.requests.length, 2, "one save, one on leaving");
+  });
+
+  test("goes on with the draft the server kept the words in", async function (assert) {
+    // The draft was discarded in another tab, so the server made a new one.
+    this.form.draftId = 5;
+    this.newId = 9;
+    this.type("Reeds");
+    await this.autosaver.saveNow();
+    assert.strictEqual(this.form.draftId, 9);
+  });
+
+  test("sees that a submission's draft is still there", async function (assert) {
+    this.form.draftId = 5;
+    this.newId = 9;
+    await this.autosaver.hold();
+    assert.strictEqual(this.form.draftId, 9);
+  });
+
+  test("a failed save isn't tried again during a submission", async function (assert) {
+    this.clock = sinon.useFakeTimers({
+      toFake: ["setInterval", "clearInterval"],
+    });
+    this.form.draftId = 5;
+    this.offline = true;
+    this.type("Reeds");
+    await this.autosaver.hold();
+    this.clock.tick(60000);
+    await this.autosaver.savesSettled();
+    assert.strictEqual(this.requests.length, 1);
+  });
+
+  test("doesn't call it saved when the member is signed out", async function (assert) {
+    // Core's ajax() then resolves with nothing.
+    pretender.put(`${DRAFTS}/:id`, () => [200, {}, ""]);
+    this.form.draftId = 5;
+    this.type("Reeds");
+    await this.autosaver.saveNow();
+    assert.strictEqual(this.autosaver.status, "failed");
+    assert.true(this.autosaver.hasPendingChanges);
+  });
+
+  test("words typed while another draft is on its way are saved too", async function (assert) {
+    this.answers = [];
+    this.type("Reeds");
+    const settling = this.autosaver.settle();
+    await waitUntil(() => this.answers.length === 1);
+    this.type("Reeds and ice");
+    const finishFirst = this.answers.pop();
+    this.answers = null;
+    finishFirst();
+
+    assert.true(await settling);
+    assert.false(this.autosaver.hasPendingChanges);
+    assert.deepEqual(this.sent(), [
+      ["POST", "Reeds"],
+      ["PUT", "Reeds and ice"],
     ]);
   });
 
