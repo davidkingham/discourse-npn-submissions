@@ -13,9 +13,15 @@ const DRAFTS_URL = "/npn-submissions/drafts";
 // Browsers refuse to finish a larger request once the page has gone (64 KB for
 // all of a page's requests together).
 const KEEPALIVE_MAX_BYTES = 60000;
+// On a dead connection a browser can wait for minutes, and Submit with it. It's
+// safe to send a save again (see DraftStore.save).
+const SAVE_TIMEOUT_MS = 30000;
 
 // Every save on its way to the server, from any form on the page.
 const outstanding = new Set();
+
+// From one photo form to the other, see handOver().
+let handedOver = null;
 
 function track(promise) {
   outstanding.add(promise);
@@ -47,6 +53,9 @@ export default class NpnDraftAutosaver {
   // The form's words were kept beside another version of its draft. Until the
   // form shows another draft, or begins settle().
   @tracked keptBoth = false;
+  // A submission of this form that never got an answer, while nobody knows what
+  // became of it. See npn-submit.js.
+  @tracked unanswered = null;
 
   constructor({
     buildPayload,
@@ -66,8 +75,9 @@ export default class NpnDraftAutosaver {
     this._tornDown = false;
     // Between hold() and release(): the form is being submitted.
     this._held = false;
-    // The member hasn't been asked yet which of the two to submit.
-    this._askFirst = false;
+    // The id of the other version, while the member hasn't been asked yet which
+    // of the two to submit.
+    this._other = null;
     // There are edits that no save has picked up yet.
     this._unsaved = false;
     // The save on its way, as a promise that never rejects.
@@ -113,7 +123,23 @@ export default class NpnDraftAutosaver {
     this._formKey = crypto.randomUUID();
     this._seenAt = draft?.updated_at;
     this.keptBoth = false;
-    this._askFirst = false;
+    this.unanswered = null;
+    this._other = null;
+    if (draft && handedOver) {
+      if (handedOver.draftId === draft.id) {
+        this.keptBoth = true;
+        this._other = handedOver.other;
+      }
+      handedOver = null;
+    }
+  }
+
+  // Before another form opens the same draft, so that it still asks.
+  handOver() {
+    handedOver = this._other && {
+      draftId: this._getDraftId(),
+      other: this._other,
+    };
   }
 
   get minutesSinceSave() {
@@ -173,18 +199,18 @@ export default class NpnDraftAutosaver {
   // draft is made until release(), which picks up again if the submission was
   // refused.
   //
-  // Resolves to false, once, when both versions of the draft were kept, by this
-  // save or by one before it. The member may not have seen the note, and should
-  // hear of the other version before this one is posted.
+  // Resolves to the id of the other version, once, when both versions of the
+  // draft were kept, by this save or by one before it. The member may not have
+  // seen the note, and should hear of the other one before this one is posted.
   async hold() {
     this._cancelDebounce();
     await this._savesDone();
     await this.save();
     this._held = true;
     this._cancelDebounce();
-    const ask = this._askFirst;
-    this._askFirst = false;
-    return !ask;
+    const other = this._other;
+    this._other = null;
+    return other;
   }
 
   release() {
@@ -251,7 +277,7 @@ export default class NpnDraftAutosaver {
           this._seenAt = updated_at;
           if (result.kept_both) {
             this.keptBoth = true;
-            this._askFirst = true;
+            this._other = draftId;
             this._onKeptBoth();
           }
         }
@@ -317,12 +343,14 @@ export default class NpnDraftAutosaver {
   stop() {
     this._stopped = true;
     this._unsaved = false;
+    this.unanswered = null;
     this._clearTimers();
   }
 
   // The form is going away. Its last words go with one more save.
   teardown() {
     this._tornDown = true;
+    this.unanswered = null;
     this._clearTimers();
     window.removeEventListener("beforeunload", this._pageLeaving);
     window.removeEventListener("pagehide", this._pageLeaving);
@@ -392,6 +420,7 @@ function sendDraft(draftId, payload, leaving) {
     // Without this a request that never got through (a dropped connection) is
     // neither done nor failed, and everything that waits for it waits for good.
     ignoreUnsent: false,
+    timeout: SAVE_TIMEOUT_MS,
   });
 }
 

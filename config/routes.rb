@@ -5,6 +5,7 @@ DiscourseNpnSubmissions::Engine.routes.draw do
   get "/setup" => "submissions#new"
 
   post "/npn-submissions/submissions" => "submissions#create"
+  post "/npn-submissions/submissions/outcome" => "submissions#outcome"
   post "/npn-submissions/preview" => "submissions#preview"
   get "/npn-submissions/submissions/:id/edit" => "submissions#edit"
   put "/npn-submissions/submissions/:id" => "submissions#update"

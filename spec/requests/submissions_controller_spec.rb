@@ -153,6 +153,64 @@ describe DiscourseNpnSubmissions::SubmissionsController do
     end
   end
 
+  describe "POST #outcome" do
+    def ask(overrides = {})
+      post "/npn-submissions/submissions/outcome.json",
+           params: { user_id: user.id, form_key: "desk", attempt: "first" }.merge(overrides),
+           as: :json
+    end
+
+    def submit
+      post "/npn-submissions/submissions.json",
+           params: payload(user_id: user.id, form_key: "desk", attempt: "first"),
+           as: :json
+    end
+
+    it "gives the same as the answer that was lost" do
+      sign_in(user)
+      submit
+      answer = response.parsed_body
+      expect(answer["submission"]["topic_url"]).to be_present
+
+      ask
+      expect(response.status).to eq(200)
+      expect(response.parsed_body).to eq(answer)
+    end
+
+    # A browser sends a request again by itself when the connection drops. To
+    # the form a 4xx means that nothing was posted.
+    it "never calls a repeated request refused" do
+      sign_in(user)
+      submit
+      expect { submit }.not_to change { Topic.count }
+      expect(response.status).to eq(500)
+    end
+
+    it "says that nothing was posted, and sees that it stays so" do
+      sign_in(user)
+      ask
+      expect(response.status).to eq(200)
+      expect(response.parsed_body).to eq({ "submission" => nil })
+
+      expect { submit }.not_to change {
+        [DiscourseNpnSubmissions::Submission.count, Topic.count]
+      }
+      expect(response.status).to eq(409)
+    end
+
+    it "answers only the member whose form it is" do
+      ask
+      expect(response.status).to eq(403)
+
+      sign_in(user)
+      ask(user_id: Fabricate(:user).id)
+      expect(response.status).to eq(403)
+
+      ask(attempt: nil)
+      expect(response.status).to eq(400)
+    end
+  end
+
   describe "POST #preview (project)" do
     before do
       SiteSetting.npn_submissions_project_category_id = category.id.to_s

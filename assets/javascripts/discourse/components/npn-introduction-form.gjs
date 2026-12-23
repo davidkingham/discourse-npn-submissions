@@ -13,7 +13,8 @@ import { refuseUnsupportedColourProfile } from "../lib/npn-colour-profile";
 import NpnDraftAutosaver from "../lib/npn-draft-autosaver";
 import { focusFieldBySelector } from "../lib/npn-focus-field";
 import { saveEdit, startEditing } from "../lib/npn-form-edit";
-import { holdDraft, openDraft } from "../lib/npn-open-draft";
+import { openDraft } from "../lib/npn-open-draft";
+import { submitForm } from "../lib/npn-submit";
 import {
   popupUploadError,
   refuseOversizedUpload,
@@ -416,35 +417,7 @@ export default class NpnIntroductionForm extends Component {
       return false;
     }
 
-    this.submitting = true;
-    try {
-      if (!(await holdDraft(this))) {
-        return false;
-      }
-      const payload = {
-        ...this.buildPayload(),
-        ...this.autosaver.draftParams,
-      };
-      const result = await ajax("/npn-submissions/submissions", {
-        type: "POST",
-        contentType: "application/json",
-        data: JSON.stringify(payload),
-        ignoreUnsent: false,
-      });
-      const submission = result.submission;
-      if (submission?.topic_url) {
-        this.autosaver.stop();
-        this.router.transitionTo(submission.topic_url);
-        return true;
-      }
-    } catch (e) {
-      popupAjaxError(e);
-    } finally {
-      this.autosaver.release();
-      // Once it's posted there is nothing left to submit.
-      this.submitting = this.autosaver.isStopped;
-    }
-    return false;
+    return submitForm(this);
   }
 
   // Validate like Submit, then save over the published post.

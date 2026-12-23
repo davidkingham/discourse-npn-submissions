@@ -410,6 +410,10 @@ index). Verifies the sibling-plugin contract, not just this plugin's output.
       the second says that both versions are kept, and the list offers the
       other one. Typing on in either adds no third draft. The first Submit
       there says that nothing is posted yet, the second one posts.
+- [ ] Submit with the browser's network set to offline: the form says that it
+      doesn't know yet, and keeps saying so under the buttons. Back online,
+      it says by itself that nothing was posted, and the words are still
+      there. The next Submit posts once.
 - [ ] Loading a draft, then "Start New" with unsaved changes prompts a
       confirm dialog; with no pending changes, resets silently.
 - [ ] Discarding a draft from the resume list asks first, then removes it.

@@ -1813,7 +1813,9 @@ body.npn-submit-page {
   }
 }
 
-// Under it, when the draft was changed on another device too.
+// Under it, when the answer to Submit was lost, and when the draft was changed on
+// another device too.
+.npn-unanswered,
 .npn-kept-both {
   flex-basis: 100%;
   margin: 0.5em 0 0;

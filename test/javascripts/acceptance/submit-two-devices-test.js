@@ -22,21 +22,45 @@ const help = (id, description, updated_at) => ({
 });
 
 acceptance("NPN Submissions | Submit form | two devices", function (needs) {
-  let drafts, submitted;
+  let drafts, submitted, otherGone;
 
   needs.user({ can_npn_submit: true });
-  needs.settings({ npn_submissions_enabled: true });
+  needs.settings({
+    npn_submissions_enabled: true,
+    npn_submissions_new_image_form_enabled: true,
+    npn_submissions_ai_tag_suggestions_enabled: false,
+  });
 
   needs.pretender((server, helper) => {
-    server.get("/npn-submissions/drafts", () => helper.response({ drafts }));
+    server.get("/npn-submissions/drafts", () =>
+      helper.response({
+        drafts: drafts.filter(({ id }) => !(otherGone && id === 1)),
+      })
+    );
     // Draft 1 has been changed on another device since the form opened it.
     server.put("/npn-submissions/drafts/:id", (request) => {
       const kept_both = request.params.id === "1";
       if (kept_both) {
-        drafts = [help(2, "Mine", "2026-12-23T18:30:00.000Z"), ...drafts];
+        drafts = [
+          {
+            ...drafts[0],
+            ...help(2, "Mine", "2026-12-23T18:30:00.000Z"),
+            submission_type: drafts[0].submission_type,
+          },
+          ...drafts,
+        ];
       }
       return helper.response({ submission: drafts[0], kept_both });
     });
+    server.get("/npn-submissions/daily-limit", () =>
+      helper.response({ limit_reached: false })
+    );
+    server.get("/npn-submissions/weekly-challenge", () =>
+      helper.response({ challenge: null, between_challenges: false })
+    );
+    server.get("/npn-submissions/descriptive-tags", () =>
+      helper.response({ constrained: false, tags: [] })
+    );
     server.post("/npn-submissions/submissions", (request) => {
       submitted.push(JSON.parse(request.requestBody));
       return helper.response({ submission: { topic_url: "/t/280" } });
@@ -46,6 +70,7 @@ acceptance("NPN Submissions | Submit form | two devices", function (needs) {
   needs.hooks.beforeEach(() => {
     drafts = [help(1, "Theirs", "2026-12-23T18:00:00.000Z")];
     submitted = [];
+    otherGone = false;
   });
 
   test("says that both versions are kept, and offers the other", async function (assert) {
@@ -108,6 +133,35 @@ acceptance("NPN Submissions | Submit form | two devices", function (needs) {
     await click(SUBMIT);
     assert.true(currentURL().startsWith("/t/"));
     assert.strictEqual(submitted.length, 1);
+  });
+
+  test("says so when the other one was posted or discarded since", async function (assert) {
+    await visit("/submit?type=help");
+    await click(PICK_DRAFT);
+    await fillIn("#npn-title", "Frost on the reeds at dawn");
+    assert.dom(PICK_DRAFT).exists({ count: 1 });
+    otherGone = true;
+    await click(SUBMIT);
+    await waitFor(".dialog-body");
+    assert.dom(".dialog-body").includesText("already posted or discarded");
+    assert.deepEqual(submitted, []);
+    await click(".dialog-footer .btn-primary");
+    assert.dom(PICK_DRAFT).doesNotExist("the list no longer offers it");
+    assert.dom(NOTE).doesNotExist();
+
+    await click(SUBMIT);
+    assert.true(currentURL().startsWith("/t/"));
+    assert.strictEqual(submitted.length, 1);
+  });
+
+  test("still has the note in the other photo form", async function (assert) {
+    drafts[0].submission_type = "image";
+    await visit("/submit?type=image&form=new&draft=1");
+    await fillIn("#npn-title", "Frost on the reeds at dawn");
+    assert.dom(NOTE).exists();
+    await click(".npn-image-form a[href*='form=classic']");
+    assert.true(currentURL().includes("draft=2"));
+    assert.dom(NOTE).exists();
   });
 
   test("posts once when Enter is pressed twice", async function (assert) {
