@@ -539,6 +539,13 @@ body.npn-submit-page {
   // unsaved content; clears the form to a blank submission of the same type.
   &__start-new {
     margin: 0 0 1.5em;
+
+    // The longest of these labels doesn't fit on one line of a phone, and
+    // Discourse keeps a button's label on one.
+    .btn {
+      max-width: 100%;
+      white-space: normal;
+    }
   }
 
   &__draft-list {
@@ -729,11 +736,15 @@ body.npn-submit-page {
     bottom: 0;
     left: 0;
     right: 0;
-    padding: 1px 0;
-    font-size: 0.6em;
+    padding: 2px 3px;
+
+    // The thumbnail stays the same size when the text is larger, so there's a
+    // limit to how far this can grow.
+    font-size: clamp(12px, 0.7em, 13px);
     font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.03em;
+
+    // The thumbnail around it takes its own line height away.
+    line-height: 1.2;
     text-align: center;
     color: #fff;
     background: rgb(0, 0, 0, 0.6);

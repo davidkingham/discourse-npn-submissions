@@ -561,7 +561,7 @@ en:
         images:
           label: "Images"
           help: "Most critique posts work best with one image. You may add additional images only when they help show a variation, comparison, or closely related version of the same work."
-          main_badge: "Main — appears first"
+          main_badge: "Appears first"
           note_placeholder: "Optional note or caption"
           add_button: "Add image"
           remove: "Remove image"
