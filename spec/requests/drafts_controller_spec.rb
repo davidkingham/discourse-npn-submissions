@@ -142,6 +142,21 @@ describe DiscourseNpnSubmissions::DraftsController do
       expect(response.parsed_body["kept_both"]).to eq(false)
     end
 
+    it "refuses the words of someone who was signed in before" do
+      sign_in(user)
+      expect do
+        put "/npn-submissions/drafts/#{draft.id}.json", params: { user_id: 0, title: "Theirs" }
+        expect(response.status).to eq(403)
+        post "/npn-submissions/drafts.json",
+             params: {
+               user_id: Fabricate(:user).id,
+               submission_type: "image",
+               title: "Theirs",
+             }
+        expect(response.status).to eq(403)
+      end.not_to change { [draft.reload.title, DiscourseNpnSubmissions::Submission.count] }
+    end
+
     it "keeps both versions when the draft was changed on another device" do
       sign_in(user)
       get "/npn-submissions/drafts.json"

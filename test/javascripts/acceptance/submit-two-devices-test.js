@@ -1,4 +1,11 @@
-import { click, currentURL, fillIn, visit, waitFor } from "@ember/test-helpers";
+import {
+  click,
+  currentURL,
+  fillIn,
+  triggerEvent,
+  visit,
+  waitFor,
+} from "@ember/test-helpers";
 import { test } from "qunit";
 import { acceptance } from "discourse/tests/helpers/qunit-helpers";
 
@@ -84,6 +91,18 @@ acceptance("NPN Submissions | Submit form | two devices", function (needs) {
     assert.strictEqual(submitted.length, 1);
     assert.strictEqual(submitted[0].draft_id, 2);
     assert.true(submitted[0].form_key.length > 20);
+    assert.strictEqual(submitted[0].user_id, 19);
+  });
+
+  test("posts once when Enter is pressed twice", async function (assert) {
+    drafts = [help(2, "Mine", "2026-12-23T18:30:00.000Z")];
+    await visit("/submit?type=help");
+    await click(PICK_DRAFT);
+    triggerEvent(".npn-help-form", "submit");
+    await triggerEvent(".npn-help-form", "submit");
+    assert.true(currentURL().startsWith("/t/"));
+    assert.strictEqual(submitted.length, 1);
+    assert.dom(".dialog-body").doesNotExist();
   });
 
   test("tells two drafts of one name apart by their time", async function (assert) {

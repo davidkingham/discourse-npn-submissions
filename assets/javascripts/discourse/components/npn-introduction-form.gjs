@@ -403,6 +403,10 @@ export default class NpnIntroductionForm extends Component {
   @action
   async submit(event) {
     event?.preventDefault();
+    // Two presses can come before the button is off.
+    if (this.submitting) {
+      return false;
+    }
     if (this.editing) {
       return this.submitEdit();
     }
@@ -437,7 +441,8 @@ export default class NpnIntroductionForm extends Component {
       popupAjaxError(e);
     } finally {
       this.autosaver.release();
-      this.submitting = false;
+      // Once it's posted there is nothing left to submit.
+      this.submitting = this.autosaver.isStopped;
     }
     return false;
   }

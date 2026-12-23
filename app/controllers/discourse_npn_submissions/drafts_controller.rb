@@ -29,6 +29,8 @@ module DiscourseNpnSubmissions
     private
 
     def save
+      raise Discourse::InvalidAccess unless Policy.own_form?(current_user, params[:user_id])
+
       draft =
         DraftStore.save(
           current_user,

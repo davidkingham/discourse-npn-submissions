@@ -5,6 +5,7 @@ import { ajax } from "discourse/lib/ajax";
 import { popupAjaxError } from "discourse/lib/ajax-error";
 import getURL from "discourse/lib/get-url";
 import Session from "discourse/models/session";
+import User from "discourse/models/user";
 
 const DEBOUNCE_MS = 2500;
 const TICK_MS = 60000;
@@ -90,9 +91,15 @@ export default class NpnDraftAutosaver {
     return this._unsaved || !!this._saving;
   }
 
-  // Tells the server which draft this is, and what this form knows of it.
+  get isStopped() {
+    return this._stopped;
+  }
+
+  // Tells the server which draft this is, what this form knows of it, and whose
+  // form it is: someone else may have signed in in this browser since.
   get draftParams() {
     return {
+      user_id: User.current()?.id,
       draft_id: this._getDraftId(),
       form_key: this._formKey,
       seen_at: this._seenAt,

@@ -49,6 +49,13 @@ module DiscourseNpnSubmissions
       in_allowed_group?(user)
     end
 
+    # A form stays open, and goes on saving, when someone else signs in in the
+    # same browser. Its words must not reach them. `user_id` is whose form it is;
+    # a page from before this change doesn't say.
+    def own_form?(user, user_id)
+      user_id.blank? || user_id.to_i == user.id
+    end
+
     # A signed-in account that could post if it had the right membership: not
     # an admin, not suspended or silenced, just not in an allowed group. Free
     # accounts, lapsed members and Nature Vision-only subscribers all land
