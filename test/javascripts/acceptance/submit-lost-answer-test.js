@@ -5,6 +5,7 @@ import {
   triggerEvent,
   visit,
   waitFor,
+  waitUntil,
 } from "@ember/test-helpers";
 import { test } from "qunit";
 import { acceptance } from "discourse/tests/helpers/qunit-helpers";
@@ -81,7 +82,9 @@ acceptance("NPN Submissions | Submit form | lost answers", function (needs) {
   needs.pretender((server, helper) => {
     const drop = (request) => {
       // What the browser does when the connection drops.
-      setTimeout(() => request.onerror(new Event("error")));
+      Promise.resolve(forum.startingNew).then(() =>
+        setTimeout(() => request.onerror(new Event("error")))
+      );
       return new Promise(() => {});
     };
     const save = (id, request) => {
@@ -172,6 +175,7 @@ acceptance("NPN Submissions | Submit form | lost answers", function (needs) {
   needs.hooks.beforeEach(() => {
     forum.whileSubmitting = null;
     forum.whileAsking = null;
+    forum.startingNew = null;
     forum.lost = null;
     forum.offline = false;
     forum.posts = [];
@@ -386,6 +390,10 @@ acceptance("NPN Submissions | Submit form | lost answers", function (needs) {
         forum[moment] = null;
         forum.offline = true;
         document.querySelector(".npn-image-form__start-new-button").click();
+        // The button acts a moment later, and only then is the answer lost.
+        forum.startingNew = waitUntil(
+          () => !document.querySelector("#npn-title").value
+        );
       };
       await click(SUBMIT);
       assert.dom("#npn-title").hasNoValue();
