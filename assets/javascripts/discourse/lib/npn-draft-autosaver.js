@@ -8,7 +8,12 @@ import { getOwnerWithFallback } from "discourse/lib/get-owner";
 import getURL from "discourse/lib/get-url";
 import Session from "discourse/models/session";
 import User from "discourse/models/user";
-import { DRAFTS_TIMEOUT_MS, DRAFTS_URL, trackSave } from "./npn-draft-requests";
+import {
+  DRAFTS_TIMEOUT_MS,
+  DRAFTS_URL,
+  trackLastWords,
+  trackSave,
+} from "./npn-draft-requests";
 import { isConnectionError } from "./npn-upload-size";
 
 const DEBOUNCE_MS = 2500;
@@ -93,6 +98,8 @@ export default class NpnDraftAutosaver {
     this._debounce = null;
     this._tickTimer = null;
     this._retryTimer = null;
+    // Set while the form is gone and this still tries to save its last words.
+    this._lastWordsDone = null;
     this._stopped = false;
     this._tornDown = false;
     // Between hold() and release(): the form is being submitted.
@@ -420,12 +427,19 @@ export default class NpnDraftAutosaver {
     if (on && !this._stopped && !isDestroying(this._app)) {
       this._retryTimer ??= setInterval(this._retry, RETRY_MS);
       this._listen();
+      if (this._tornDown && !this._lastWordsDone) {
+        trackLastWords(
+          new Promise((resolve) => (this._lastWordsDone = resolve))
+        );
+      }
       return;
     }
     clearInterval(this._retryTimer);
     this._retryTimer = null;
     if (this._tornDown) {
       this._stopListening();
+      this._lastWordsDone?.();
+      this._lastWordsDone = null;
     }
   }
 

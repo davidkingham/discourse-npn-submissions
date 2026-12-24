@@ -31,6 +31,8 @@ import {
 // Every form on the page, and every batch of files on its way.
 const forms = new Set();
 const batches = trackedArray();
+// The batches in the message about files that were lost. See offerAgain().
+let asking = { batches: [] };
 
 // An upload can't outlive the page.
 function askFirst(event) {
@@ -119,19 +121,27 @@ export default class NpnDraftUploads {
     }
   }
 
+  // Uploads for two drafts can be lost at once. A second message takes the place
+  // of the first, so it names the files of both, and "Try again" sends them all.
   offerAgain(batch) {
-    const { lost: files, services } = batch;
-    services.dialog.confirm({
-      // The dialog shows its message as HTML.
-      message: i18n("npn_submissions.form.upload_lost", {
-        count: files.length,
-        names: files
-          .map(({ name }) => `“${escapeExpression(name)}”`)
-          .join(", "),
-      }),
+    const { dialog } = batch.services;
+    const stillAsking = asking.message && dialog.message === asking.message;
+    const lost = [
+      ...(stillAsking ? asking.batches : []),
+      { uploads: this, batch, files: batch.lost },
+    ];
+    const files = lost.flatMap((each) => each.files);
+    // The dialog shows its message as HTML.
+    const message = i18n("npn_submissions.form.upload_lost", {
+      count: files.length,
+      names: files.map(({ name }) => `“${escapeExpression(name)}”`).join(", "),
+    });
+    asking = { message, batches: lost };
+    dialog.confirm({
+      message,
       confirmButtonLabel: "npn_submissions.form.try_again",
       didConfirm: () => {
-        this.send(batch, files);
+        lost.forEach((each) => each.uploads.send(each.batch, each.files));
       },
     });
   }

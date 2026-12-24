@@ -10,6 +10,7 @@ import { test } from "qunit";
 import sinon from "sinon";
 import { getOwnerWithFallback } from "discourse/lib/get-owner";
 import { acceptance } from "discourse/tests/helpers/qunit-helpers";
+import { savesSettled } from "discourse/plugins/discourse-npn-submissions/discourse/lib/npn-draft-requests";
 import DraftServer from "../helpers/draft-server";
 
 const FILE_INPUT = ".npn-upload-zone input[type='file']";
@@ -234,6 +235,30 @@ acceptance("NPN Submissions | Upload into the right draft", function (needs) {
       assert.deepEqual(shown(), []);
     });
 
+    test(`${form} form: photographs for two drafts are lost at once`, async function (assert) {
+      const reeds = draft("Reeds");
+      const fog = draft("Fog");
+      await visit(url);
+      await open("Reeds");
+      choose("heron.png");
+      await uploading("heron.png");
+      await open("Fog");
+      choose("frost.png");
+      await uploading("frost.png");
+      server.drop("heron.png");
+      await waitFor(DIALOG);
+      server.drop("frost.png");
+      await waitUntil(() => find(DIALOG).textContent.includes("frost.png"));
+      assert.dom(DIALOG).includesText("“heron.png”, “frost.png”");
+
+      server.holding = false;
+      press(TRY_AGAIN);
+      await settledIn(reeds.id, 1);
+      await settledIn(fog.id, 1);
+      assert.deepEqual(server.photographs(reeds.id), ["heron.png"]);
+      assert.deepEqual(server.photographs(fog.id), ["frost.png"]);
+    });
+
     test(`${form} form: a silent connection doesn't hold up every photograph`, async function (assert) {
       const giveUp = giveUpNow();
       await visit(url);
@@ -289,6 +314,29 @@ acceptance("NPN Submissions | Upload into the right draft", function (needs) {
         "Too bright?",
         "the draft's words are as they were"
       );
+      assert.strictEqual(server.drafts.length, 1);
+    });
+
+    test(`${form} form: the last words, saved late, leave the photograph there`, async function (assert) {
+      const frost = draft("Frost");
+      await visit(`${url}&draft=${frost.id}`);
+      choose("heron.png");
+      await uploading("heron.png");
+      server.online = false;
+      write("#npn-title", "Frost on the reeds");
+      const router = getOwnerWithFallback().lookup("service:router");
+      router.transitionTo("/faq");
+      await waitUntil(() => !find(ZONE));
+      await savesSettled();
+
+      server.online = true;
+      server.finish("heron.png");
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      window.dispatchEvent(new Event("online"));
+      await settledIn(frost.id, 1);
+      await savesSettled();
+      assert.strictEqual(frost.title, "Frost on the reeds");
+      assert.deepEqual(server.photographs(frost.id), ["heron.png"]);
       assert.strictEqual(server.drafts.length, 1);
     });
 

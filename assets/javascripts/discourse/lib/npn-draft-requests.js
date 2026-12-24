@@ -14,9 +14,16 @@ export const DRAFTS_TIMEOUT_MS = 30000;
 const saving = new Set();
 // Every list of drafts on its way to a form, until the form has used it.
 const reading = new Set();
+// Every form that the member has left while its last words couldn't be saved, for
+// as long as it goes on trying.
+const owing = new Set();
 
 export function trackSave(promise) {
   return hold(saving, promise);
+}
+
+export function trackLastWords(promise) {
+  return hold(owing, promise);
 }
 
 // Wait for this before listing the member's drafts, so that going from one
@@ -60,12 +67,14 @@ export async function listDrafts(use) {
 }
 
 // For an upload that goes in a draft behind the forms' backs: when no form is
-// saving a draft or about to open one. `save` starts in the same turn.
+// saving a draft or about to open one, and none that is gone still has words to
+// save. Those come without the upload, and would write over it. `save` starts in
+// the same turn.
 export async function saveBetween(save) {
   do {
     await savesSettled();
-    await Promise.allSettled([...reading]);
-  } while (saving.size || reading.size);
+    await Promise.allSettled([...reading, ...owing]);
+  } while (saving.size || reading.size || owing.size);
   return trackSave(save());
 }
 
