@@ -26,6 +26,7 @@ import NpnTagChooser from "./npn-tag-chooser";
 import NpnTagMultiSelect from "./npn-tag-multi-select";
 import NpnTagSuggestions from "./npn-tag-suggestions";
 import NpnWeeklyChallengePanel from "./npn-weekly-challenge-panel";
+import NpnWorkingButton from "./npn-working-button";
 
 // Things a member could ask critics, as form.chips.<focus>.<key> entries (the
 // classic form's suggested wording, reused).
@@ -1157,7 +1158,7 @@ export default class NpnPhotoForm extends NpnImageForm {
       {{/if}}
 
       <div class="npn-image-form__actions">
-        <DButton
+        <NpnWorkingButton
           @label={{if
             this.editing
             "npn_submissions.form.edit.save"
@@ -1165,14 +1166,14 @@ export default class NpnPhotoForm extends NpnImageForm {
           }}
           @action={{this.submit}}
           @disabled={{this.submitDisabled}}
-          @isLoading={{this.submitting}}
+          @working={{this.submitting}}
           class="btn-primary"
         />
-        <DButton
+        <NpnWorkingButton
           @label="npn_submissions.form.preview.button"
           @action={{this.openPreview}}
           @disabled={{this.busy}}
-          @isLoading={{this.previewing}}
+          @working={{this.previewing}}
           class="btn-default"
         />
         {{#if this.editing}}
@@ -1183,11 +1184,11 @@ export default class NpnPhotoForm extends NpnImageForm {
             class="btn-default"
           />
         {{else}}
-          <DButton
+          <NpnWorkingButton
             @label="npn_submissions.form.save_draft"
             @action={{this.saveDraft}}
             @disabled={{this.busy}}
-            @isLoading={{this.autosaver.isSaving}}
+            @working={{this.autosaver.savingNow}}
             class="btn-default"
           />
           <NpnAutosaveStatus @autosaver={{this.autosaver}} />

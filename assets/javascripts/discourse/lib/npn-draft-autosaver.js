@@ -56,6 +56,9 @@ export default class NpnDraftAutosaver {
   // A submission of this form that never got an answer, while nobody knows what
   // became of it. See npn-submit.js.
   @tracked unanswered = null;
+  // The save that a press of Save Draft asked for, until it is done, as a promise.
+  // The ones that a form does by itself aren't here.
+  @tracked savingNow = null;
 
   constructor({
     buildPayload,
@@ -171,10 +174,32 @@ export default class NpnDraftAutosaver {
     }
   }
 
-  // Manual Save Draft: save immediately, surfacing errors to the user.
-  async saveNow() {
+  // Wait for a save that is on its way. Another one can start as it ends, hence
+  // the loop.
+  async savesDone() {
+    while (this._saving) {
+      await this._saving;
+    }
+  }
+
+  // For work that takes a while, like a preview. Returns a function that tells
+  // whether the form is still there, with the draft that it shows now: the member
+  // can open another one meanwhile, start a new one, or leave.
+  watch() {
+    const formKey = this._formKey;
+    return () => !this._tornDown && this._formKey === formKey;
+  }
+
+  // Manual Save Draft: save immediately, surfacing errors to the user. Pressed
+  // again meanwhile, it is still the same save.
+  saveNow() {
+    this.savingNow ??= this._saveNow().finally(() => (this.savingNow = null));
+    return this.savingNow;
+  }
+
+  async _saveNow() {
     this._cancelDebounce();
-    await this._savesDone();
+    await this.savesDone();
     await this.save({ manual: true });
   }
 
@@ -185,10 +210,11 @@ export default class NpnDraftAutosaver {
     let saved;
     do {
       this._cancelDebounce();
-      await this._savesDone();
+      await this.savesDone();
       saved = !this._unsaved || (await this.save({ manual: true }));
-      // Again if the member typed on meanwhile. A held save would never end it.
-    } while (saved && this._unsaved && !this._held);
+      // Again if Submit or Save Draft was quicker to start a save, or the member
+      // typed on meanwhile. A held save would never end that.
+    } while (saved && (this._saving || (this._unsaved && !this._held)));
     return saved;
   }
 
@@ -204,8 +230,11 @@ export default class NpnDraftAutosaver {
   // seen the note, and should hear of the other one before this one is posted.
   async hold() {
     this._cancelDebounce();
-    await this._savesDone();
-    await this.save();
+    // Again if another save, like the one of Save Draft, was quicker to start.
+    do {
+      await this.savesDone();
+      await this.save();
+    } while (this._saving);
     this._held = true;
     this._cancelDebounce();
     const other = this._other;
@@ -249,13 +278,6 @@ export default class NpnDraftAutosaver {
       this._saving = null;
     }
     return saved;
-  }
-
-  // Another save can start as one ends, hence the loop.
-  async _savesDone() {
-    while (this._saving) {
-      await this._saving;
-    }
   }
 
   async _send({ manual, leaving }) {
@@ -366,6 +388,7 @@ export default class NpnDraftAutosaver {
     this._clearTimers();
     this._unsaved = false;
     this._saving = null;
+    this.savingNow = null;
     this.status = "idle";
     this.lastSavedAt = null;
     this.tick = 0;

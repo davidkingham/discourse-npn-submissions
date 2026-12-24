@@ -36,8 +36,14 @@ export async function submitForm(form, prepare) {
       }
     }
 
+    const { form_key } = autosaver.draftParams;
     await prepare?.();
     if (!(await holdDraft(form))) {
+      return false;
+    }
+    // The member can open another draft meanwhile, or start a new one. They
+    // didn't press Submit for that.
+    if (autosaver.draftParams.form_key !== form_key) {
       return false;
     }
     return await send(form);

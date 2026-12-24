@@ -34,6 +34,7 @@ import NpnTagChooser from "./npn-tag-chooser";
 import NpnTagMultiSelect from "./npn-tag-multi-select";
 import NpnTagSuggestions from "./npn-tag-suggestions";
 import NpnWeeklyChallengePanel from "./npn-weekly-challenge-panel";
+import NpnWorkingButton from "./npn-working-button";
 
 const STYLES = ["standard", "in_depth", "reaction"];
 const FOCUSES = ["artistic", "technical", "both"];
@@ -796,13 +797,10 @@ export default class NpnImageForm extends Component {
     ];
   }
 
+  // A save on its way isn't among these. The buttons then wait for it, because
+  // one that is turned off loses the keyboard's place.
   get busy() {
-    return (
-      this.uploading ||
-      this.autosaver.isSaving ||
-      this.submitting ||
-      this.previewing
-    );
+    return this.uploading || this.submitting || this.previewing;
   }
 
   // Save Draft and Preview stay enabled when the daily limit is reached; only
@@ -1299,6 +1297,9 @@ export default class NpnImageForm extends Component {
 
   @action
   async openPreview() {
+    if (this.previewing) {
+      return;
+    }
     this.attemptedSubmit = true;
 
     // The backend re-validates, but gate here so an incomplete form gets the
@@ -1309,13 +1310,21 @@ export default class NpnImageForm extends Component {
     }
 
     this.previewing = true;
+    const stillShown = this.autosaver.watch();
     try {
+      await this.autosaver.savesDone();
+      if (!stillShown()) {
+        return;
+      }
       const result = await ajax("/npn-submissions/preview", {
         type: "POST",
         contentType: "application/json",
         data: JSON.stringify(this.buildPayload()),
         ignoreUnsent: false,
       });
+      if (!stillShown()) {
+        return;
+      }
       this.modal.show(NpnPreviewModal, {
         model: {
           // The title becomes the topic title, shown above the post on the topic
@@ -1336,7 +1345,7 @@ export default class NpnImageForm extends Component {
           submitLabel: this.editing ? "npn_submissions.form.edit.save" : null,
           // Submit from the modal runs the normal submit path; the modal closes
           // on the resulting route transition.
-          onSubmit: () => this.submit(),
+          onSubmit: () => (stillShown() ? this.submit() : this.modal.close()),
         },
       });
     } catch (e) {
@@ -1349,7 +1358,7 @@ export default class NpnImageForm extends Component {
   @action
   async submit(event) {
     event?.preventDefault();
-    // Two presses can come before the button is off.
+    // The button stays on while it works, so it can be pressed twice.
     if (this.submitting) {
       return false;
     }
@@ -1877,22 +1886,22 @@ export default class NpnImageForm extends Component {
             class="btn-default"
           />
         {{else}}
-          <DButton
+          <NpnWorkingButton
             @label="npn_submissions.form.save_draft"
             @action={{this.saveDraft}}
             @disabled={{this.busy}}
-            @isLoading={{this.autosaver.isSaving}}
+            @working={{this.autosaver.savingNow}}
             class="btn-default"
           />
         {{/if}}
-        <DButton
+        <NpnWorkingButton
           @label="npn_submissions.form.preview.button"
           @action={{this.openPreview}}
           @disabled={{this.busy}}
-          @isLoading={{this.previewing}}
+          @working={{this.previewing}}
           class="btn-default"
         />
-        <DButton
+        <NpnWorkingButton
           @label={{if
             this.editing
             "npn_submissions.form.edit.save"
@@ -1900,7 +1909,7 @@ export default class NpnImageForm extends Component {
           }}
           @action={{this.submit}}
           @disabled={{this.submitDisabled}}
-          @isLoading={{this.submitting}}
+          @working={{this.submitting}}
           class="btn-primary"
         />
       </div>

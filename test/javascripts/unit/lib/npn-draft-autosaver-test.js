@@ -189,6 +189,73 @@ module("Unit | Lib | npn-draft-autosaver", function (hooks) {
     ]);
   });
 
+  test("Save Draft pressed again is the same save", async function (assert) {
+    this.answers = [];
+    this.type("Reeds");
+    const first = this.autosaver.saveNow();
+    assert.strictEqual(this.autosaver.saveNow(), first);
+    assert.strictEqual(this.autosaver.savingNow, first);
+    await waitUntil(() => this.answers.length === 1);
+    this.answers.pop()();
+    await first;
+    assert.strictEqual(this.autosaver.savingNow, null);
+    assert.strictEqual(this.requests.length, 1);
+
+    this.answers = null;
+    await this.autosaver.saveNow();
+    assert.strictEqual(this.requests.length, 2, "and then a new one");
+  });
+
+  test("a submission waits for Save Draft, too", async function (assert) {
+    this.answers = [];
+    this.type("Reeds");
+    this.autosaver.save();
+    await waitUntil(() => this.answers.length === 1);
+    this.type("Reeds and ice");
+    this.autosaver.saveNow();
+    let held = false;
+    const holding = this.autosaver.hold().then(() => (held = true));
+
+    this.answers.pop()();
+    await waitUntil(() => this.answers.length === 1);
+    assert.false(held, "Save Draft is still on its way");
+    while (!held) {
+      this.answers.pop()?.();
+      await Promise.race([holding, new Promise((next) => setTimeout(next))]);
+    }
+
+    assert.false(this.autosaver.isSaving, "nothing is on its way");
+    assert.deepEqual(this.sent()[0], ["POST", "Reeds"]);
+    assert.deepEqual(this.sent().at(-1), ["PUT", "Reeds and ice"]);
+  });
+
+  test("settles only when the save of a submission is done, too", async function (assert) {
+    this.answers = [];
+    this.type("Reeds");
+    this.autosaver.save();
+    await waitUntil(() => this.answers.length === 1);
+    this.type("Reeds and ice");
+    this.failing = true;
+    let ready;
+    const holding = this.autosaver.hold();
+    const settling = this.autosaver.settle().then((saved) => (ready = saved));
+
+    this.answers.pop()();
+    await waitUntil(() => this.answers.length === 1);
+    this.failing = false;
+    while (ready === undefined) {
+      this.answers.pop()?.();
+      await Promise.race([settling, new Promise((next) => setTimeout(next))]);
+    }
+    assert.true(ready);
+    assert.false(this.autosaver.hasPendingChanges, "nothing can get lost");
+    assert.true(this.sent().length > 2, "saved again after it failed");
+
+    this.answers.pop()?.();
+    this.answers = null;
+    await holding;
+  });
+
   test("gives a submission a draft to use up, and makes no other", async function (assert) {
     this.type("Reeds");
     await this.autosaver.hold();

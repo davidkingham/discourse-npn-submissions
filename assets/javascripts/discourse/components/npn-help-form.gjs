@@ -24,6 +24,7 @@ import NpnEditIntro from "./npn-edit-intro";
 import NpnField from "./npn-field";
 import NpnImageList from "./npn-image-list";
 import NpnPreviewModal from "./npn-preview-modal";
+import NpnWorkingButton from "./npn-working-button";
 
 const MAX_SCREENSHOTS = 3;
 
@@ -376,17 +377,17 @@ export default class NpnHelpForm extends Component {
     return this.autosaver.saveNow();
   }
 
+  // A save on its way isn't among these. The buttons then wait for it, because
+  // one that is turned off loses the keyboard's place.
   get busy() {
-    return (
-      this.uploading ||
-      this.autosaver.isSaving ||
-      this.submitting ||
-      this.previewing
-    );
+    return this.uploading || this.submitting || this.previewing;
   }
 
   @action
   async openPreview() {
+    if (this.previewing) {
+      return;
+    }
     this.attemptedSubmit = true;
     if (!this.canSubmitClientSide) {
       this.focusFirstMissing();
@@ -394,13 +395,21 @@ export default class NpnHelpForm extends Component {
     }
 
     this.previewing = true;
+    const stillShown = this.autosaver.watch();
     try {
+      await this.autosaver.savesDone();
+      if (!stillShown()) {
+        return;
+      }
       const result = await ajax("/npn-submissions/preview", {
         type: "POST",
         contentType: "application/json",
         data: JSON.stringify(this.buildPayload()),
         ignoreUnsent: false,
       });
+      if (!stillShown()) {
+        return;
+      }
       this.modal.show(NpnPreviewModal, {
         model: {
           title: this.title,
@@ -412,7 +421,7 @@ export default class NpnHelpForm extends Component {
           submitLabel: this.editing
             ? "npn_submissions.form.edit.save"
             : "npn_submissions.help.submit",
-          onSubmit: () => this.submit(),
+          onSubmit: () => (stillShown() ? this.submit() : this.modal.close()),
         },
       });
     } catch (e) {
@@ -425,7 +434,7 @@ export default class NpnHelpForm extends Component {
   @action
   async submit(event) {
     event?.preventDefault();
-    // Two presses can come before the button is off.
+    // The button stays on while it works, so it can be pressed twice.
     if (this.submitting) {
       return false;
     }
@@ -655,22 +664,22 @@ export default class NpnHelpForm extends Component {
             class="btn-default"
           />
         {{else}}
-          <DButton
+          <NpnWorkingButton
             @label="npn_submissions.form.save_draft"
             @action={{this.saveDraft}}
             @disabled={{this.busy}}
-            @isLoading={{this.autosaver.isSaving}}
+            @working={{this.autosaver.savingNow}}
             class="btn-default"
           />
         {{/if}}
-        <DButton
+        <NpnWorkingButton
           @label="npn_submissions.form.preview.button"
           @action={{this.openPreview}}
           @disabled={{this.busy}}
-          @isLoading={{this.previewing}}
+          @working={{this.previewing}}
           class="btn-default"
         />
-        <DButton
+        <NpnWorkingButton
           @label={{if
             this.editing
             "npn_submissions.form.edit.save"
@@ -678,7 +687,7 @@ export default class NpnHelpForm extends Component {
           }}
           @action={{this.submit}}
           @disabled={{this.busy}}
-          @isLoading={{this.submitting}}
+          @working={{this.submitting}}
           class="btn-primary"
         />
       </div>

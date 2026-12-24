@@ -3,8 +3,8 @@ import { popupAjaxError } from "discourse/lib/ajax-error";
 import { i18n } from "discourse-i18n";
 
 // What the submission forms share about the member's saved drafts. `form` needs
-// autosaver, dialog, draftId, hydrate() and loadDrafts(). Each resolves to false,
-// with the reason shown, when the form stays as it was.
+// autosaver, dialog, modal, draftId, hydrate() and loadDrafts(). Each resolves to
+// false, with the reason shown, when the form stays as it was.
 
 // For a draft picked from the list. The list can be older than what another tab
 // has saved since, so this asks the server for the draft as it is now.
@@ -36,6 +36,9 @@ export async function openDraft(form, { id }) {
 export async function showDraft(form, draft) {
   if (!(await settleDraft(form))) {
     return false;
+  }
+  if (!form.isDestroying) {
+    form.modal.close(); // The preview of what was in the form until now.
   }
   form.draftId = draft.id;
   form.autosaver.opened(draft);

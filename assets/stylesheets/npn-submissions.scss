@@ -300,6 +300,13 @@ body.npn-submit-page {
   // recognise the photo, still tidy for sequencing. Overridden on mobile.
   --npn-thumb-size: 112px;
 
+  // Discourse takes the outline off every fold-out line. Its pickers, which are
+  // <details> too, have their own.
+  details:not(.select-kit) > summary:focus-visible {
+    outline: 2px solid var(--tertiary);
+    outline-offset: 2px;
+  }
+
   // Top-of-form daily-limit alert — needs to read as a real blocker (the user
   // can't post today), so it's red and bordered, not a quiet hint.
   &__notice {
