@@ -284,7 +284,7 @@ export default class NpnImageForm extends Component {
       await this.autosaver.savesSettled();
       const result = await ajax("/npn-submissions/drafts");
       const drafts = (result.drafts || [])
-        .filter((draft) => draft.submission_type === this.submissionType)
+        .filter((draft) => this.listsDraftType(draft.submission_type))
         .map((draft) => ({ ...draft, label: this.draftLabel(draft) }));
       // First, since the list starts folded only when a draft is open by then.
       await this.resumeRequestedDraft(drafts);
@@ -293,6 +293,15 @@ export default class NpnImageForm extends Component {
       // A failed draft fetch should never block submitting; just show nothing.
       this.drafts = [];
     }
+  }
+
+  // The Weekly Challenge form also lists Image for Critique drafts. A draft
+  // started from it in a week with no challenge was saved as one, and it has to
+  // be found again once the challenge is open.
+  listsDraftType(type) {
+    return (
+      type === this.submissionType || (this.openedAsWeekly && type === "image")
+    );
   }
 
   // Check the daily limit (browser-timezone aware) when the form opens, so we
@@ -413,7 +422,13 @@ export default class NpnImageForm extends Component {
   hydrate(draft) {
     // Reopen in the draft's own mode (e.g. a Weekly Challenge draft restores
     // weekly mode so the weekly tag is applied on submit).
-    this.submissionType = draft.submission_type || this.submissionType;
+    // An Image for Critique draft opened from the Weekly Challenge form becomes
+    // an entry (see listsDraftType), unless there is no challenge this week.
+    const critiqueIntoWeekly =
+      this.openedAsWeekly && draft.submission_type === "image";
+    this.submissionType = critiqueIntoWeekly
+      ? "weekly_challenge"
+      : draft.submission_type || this.submissionType;
     this.leaveWeeklyIfNoChallenge();
     this.title = draft.title || "";
     this.selectedStyle = draft.critique_style || null;
