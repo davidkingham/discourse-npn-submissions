@@ -11,7 +11,7 @@ import DButton from "discourse/ui-kit/d-button";
 import I18n, { i18n } from "discourse-i18n";
 import { completeLink } from "../lib/npn-complete-link";
 import NpnDraftAutosaver from "../lib/npn-draft-autosaver";
-import { readDrafts } from "../lib/npn-draft-requests";
+import { listDrafts } from "../lib/npn-draft-requests";
 import NpnDraftUploads, { placeForOne } from "../lib/npn-draft-uploads";
 import { focusFieldBySelector, goToField } from "../lib/npn-focus-field";
 import { saveEdit, startEditing } from "../lib/npn-form-edit";
@@ -25,6 +25,7 @@ import {
 } from "../lib/npn-wall-layout";
 import NpnAutosaveStatus from "./npn-autosave-status";
 import NpnDraftList from "./npn-draft-list";
+import NpnDraftsFailed from "./npn-drafts-failed";
 import NpnEditIntro from "./npn-edit-intro";
 import NpnExpandableExample from "./npn-expandable-example";
 import NpnField from "./npn-field";
@@ -135,6 +136,8 @@ export default class NpnProjectForm extends Component {
   @tracked fields = {};
   @tracked draftId = null;
   @tracked drafts = [];
+  // The list couldn't be loaded, so it says nothing about what is saved.
+  @tracked draftsFailed = false;
   @tracked submitting = false;
   @tracked previewing = false;
   @tracked limitReached = false;
@@ -242,16 +245,13 @@ export default class NpnProjectForm extends Component {
 
   // --- Init fetches ----------------------------------------------------------
 
+  @action
   async loadDrafts() {
-    try {
-      await readDrafts((drafts) => {
-        this.drafts = (drafts || [])
-          .filter((draft) => draft.submission_type === "project")
-          .map((draft) => ({ ...draft, label: this.draftLabel(draft) }));
-      });
-    } catch {
-      this.drafts = [];
-    }
+    this.draftsFailed = !(await listDrafts((drafts) => {
+      this.drafts = drafts
+        .filter((draft) => draft.submission_type === "project")
+        .map((draft) => ({ ...draft, label: this.draftLabel(draft) }));
+    }));
   }
 
   async loadDailyLimit() {
@@ -1303,6 +1303,11 @@ export default class NpnProjectForm extends Component {
           {{i18n "npn_submissions.form.daily_limit.notice"}}
         </div>
       {{/if}}
+
+      <NpnDraftsFailed
+        @failed={{this.draftsFailed}}
+        @onRetry={{this.loadDrafts}}
+      />
 
       {{#if this.hasDrafts}}
         <NpnDraftList

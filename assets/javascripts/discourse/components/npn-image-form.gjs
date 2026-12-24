@@ -10,7 +10,7 @@ import { eq } from "discourse/truth-helpers";
 import DButton from "discourse/ui-kit/d-button";
 import { i18n } from "discourse-i18n";
 import NpnDraftAutosaver from "../lib/npn-draft-autosaver";
-import { readDrafts } from "../lib/npn-draft-requests";
+import { listDrafts } from "../lib/npn-draft-requests";
 import NpnDraftUploads, { placeForOne } from "../lib/npn-draft-uploads";
 import { extractPhotoMetadata } from "../lib/npn-exif";
 import { focusFieldBySelector, goToField } from "../lib/npn-focus-field";
@@ -21,6 +21,7 @@ import { submitForm } from "../lib/npn-submit";
 import { mainUploadId, pendingSuggestions } from "../lib/npn-tag-suggestions";
 import NpnAutosaveStatus from "./npn-autosave-status";
 import NpnDraftList from "./npn-draft-list";
+import NpnDraftsFailed from "./npn-drafts-failed";
 import NpnExpandableExample from "./npn-expandable-example";
 import NpnField from "./npn-field";
 import NpnImageList from "./npn-image-list";
@@ -128,6 +129,8 @@ export default class NpnImageForm extends Component {
   @tracked openedAsWeekly = false;
   // The user's saved drafts for this submission type, so they can resume one.
   @tracked drafts = [];
+  // The list couldn't be loaded, so it says nothing about what is saved.
+  @tracked draftsFailed = false;
   @tracked submitting = false;
   @tracked previewing = false;
   // True when the user has already used their daily critique submission. Drafts
@@ -296,20 +299,16 @@ export default class NpnImageForm extends Component {
 
   // Fetch the user's saved image drafts so they can resume one. Each draft gets
   // a display label (the image title, or a dated fallback when untitled).
+  @action
   async loadDrafts() {
-    try {
-      await readDrafts(async (saved) => {
-        const drafts = (saved || [])
-          .filter((draft) => this.listsDraftType(draft.submission_type))
-          .map((draft) => ({ ...draft, label: this.draftLabel(draft) }));
-        // First, since the list starts folded only when a draft is open by then.
-        await this.resumeRequestedDraft(drafts);
-        this.drafts = drafts;
-      });
-    } catch {
-      // A failed draft fetch should never block submitting; just show nothing.
-      this.drafts = [];
-    }
+    this.draftsFailed = !(await listDrafts(async (saved) => {
+      const drafts = saved
+        .filter((draft) => this.listsDraftType(draft.submission_type))
+        .map((draft) => ({ ...draft, label: this.draftLabel(draft) }));
+      // First, since the list starts folded only when a draft is open by then.
+      await this.resumeRequestedDraft(drafts);
+      this.drafts = drafts;
+    }));
   }
 
   // The Weekly Challenge form also lists Image for Critique drafts. A draft
@@ -1446,6 +1445,11 @@ export default class NpnImageForm extends Component {
           {{i18n "npn_submissions.form.daily_limit.notice"}}
         </div>
       {{/if}}
+
+      <NpnDraftsFailed
+        @failed={{this.draftsFailed}}
+        @onRetry={{this.loadDrafts}}
+      />
 
       {{#if this.hasDrafts}}
         <NpnDraftList

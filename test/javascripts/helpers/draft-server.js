@@ -15,29 +15,45 @@ export default class DraftServer {
     // Uploads on their way: { name, finish() }. Only while `holding`.
     this.uploads = [];
     this.holding = false;
+    this.online = true;
   }
 
   // `pretender` and `helper` as an acceptance test gets them.
   serve(pretender, helper) {
-    pretender.get("/npn-submissions/drafts", () =>
-      helper.response({ drafts: [...this.drafts].reverse() })
+    // What a browser does when the connection drops: no status at all.
+    const drop = (request) => {
+      setTimeout(() => request.onerror(new Event("error")));
+      return new Promise(() => {});
+    };
+    // Core throws in tests when a request that doesn't care is dropped, so only
+    // the drafts go through this connection.
+    const whileOnline = (answer) => (request) =>
+      this.online ? answer(request) : drop(request);
+    pretender.get(
+      "/npn-submissions/drafts",
+      whileOnline(() => helper.response({ drafts: [...this.drafts].reverse() }))
     );
-    pretender.post("/npn-submissions/drafts", (request) =>
-      helper.response(this.#save("POST", null, JSON.parse(request.requestBody)))
+    pretender.post(
+      "/npn-submissions/drafts",
+      whileOnline(({ requestBody }) =>
+        helper.response(this.#save("POST", null, JSON.parse(requestBody)))
+      )
     );
-    pretender.put("/npn-submissions/drafts/:id", (request) =>
-      helper.response(
-        this.#save(
-          "PUT",
-          Number(request.params.id),
-          JSON.parse(request.requestBody)
+    pretender.put(
+      "/npn-submissions/drafts/:id",
+      whileOnline(({ params, requestBody }) =>
+        helper.response(
+          this.#save("PUT", Number(params.id), JSON.parse(requestBody))
         )
       )
     );
-    pretender.delete("/npn-submissions/drafts/:id", (request) => {
-      this.discard(Number(request.params.id));
-      return helper.response({});
-    });
+    pretender.delete(
+      "/npn-submissions/drafts/:id",
+      whileOnline(({ params }) => {
+        this.discard(Number(params.id));
+        return helper.response({});
+      })
+    );
     pretender.get("/npn-submissions/daily-limit", () =>
       helper.response({ limit_reached: false })
     );

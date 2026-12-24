@@ -10,7 +10,7 @@ import DButton from "discourse/ui-kit/d-button";
 import { i18n } from "discourse-i18n";
 import { collectDiagnostics, formatDiagnostics } from "../lib/npn-diagnostics";
 import NpnDraftAutosaver from "../lib/npn-draft-autosaver";
-import { readDrafts } from "../lib/npn-draft-requests";
+import { listDrafts } from "../lib/npn-draft-requests";
 import NpnDraftUploads from "../lib/npn-draft-uploads";
 import { focusFieldBySelector } from "../lib/npn-focus-field";
 import { saveEdit, startEditing } from "../lib/npn-form-edit";
@@ -18,6 +18,7 @@ import { openDraft } from "../lib/npn-open-draft";
 import { submitForm } from "../lib/npn-submit";
 import NpnAutosaveStatus from "./npn-autosave-status";
 import NpnDraftList from "./npn-draft-list";
+import NpnDraftsFailed from "./npn-drafts-failed";
 import NpnEditIntro from "./npn-edit-intro";
 import NpnField from "./npn-field";
 import NpnImageList from "./npn-image-list";
@@ -72,6 +73,8 @@ export default class NpnHelpForm extends Component {
   @tracked diagnostics = collectDiagnostics();
   @tracked draftId = null;
   @tracked drafts = [];
+  // The list couldn't be loaded, so it says nothing about what is saved.
+  @tracked draftsFailed = false;
   @tracked submitting = false;
   @tracked previewing = false;
   @tracked attemptedSubmit = false;
@@ -150,17 +153,14 @@ export default class NpnHelpForm extends Component {
 
   // --- Drafts ---------------------------------------------------------------
 
+  @action
   async loadDrafts() {
-    try {
-      await readDrafts((drafts) => {
-        // Help drafts only; never mix with other submission-type drafts.
-        this.drafts = (drafts || [])
-          .filter((draft) => draft.submission_type === "help")
-          .map((draft) => ({ ...draft, label: this.draftLabel(draft) }));
-      });
-    } catch {
-      this.drafts = [];
-    }
+    this.draftsFailed = !(await listDrafts((drafts) => {
+      // Help drafts only; never mix with other submission-type drafts.
+      this.drafts = drafts
+        .filter((draft) => draft.submission_type === "help")
+        .map((draft) => ({ ...draft, label: this.draftLabel(draft) }));
+    }));
   }
 
   draftLabel(draft) {
@@ -521,6 +521,11 @@ export default class NpnHelpForm extends Component {
           </p>
         {{/if}}
       </header>
+
+      <NpnDraftsFailed
+        @failed={{this.draftsFailed}}
+        @onRetry={{this.loadDrafts}}
+      />
 
       {{#if this.hasDrafts}}
         <NpnDraftList

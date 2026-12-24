@@ -47,6 +47,18 @@ export async function readDrafts(use) {
   return hold(reading, fetchDrafts().then(use));
 }
 
+// For the list at the top of the form: hands the member's drafts to `use`.
+// Resolves to false, with nothing shown, when they couldn't be loaded.
+export async function listDrafts(use) {
+  try {
+    // None when the member is signed out, and core says so.
+    await readDrafts((drafts) => use(drafts ?? []));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 // For an upload that goes in a draft behind the forms' backs: when no form is
 // saving a draft or about to open one. `save` starts in the same turn.
 export async function saveBetween(save) {

@@ -2994,6 +2994,24 @@ body.npn-wall-walk-open {
   }
 }
 
+// Where "Resume a saved draft" would be, when the drafts couldn't be loaded.
+.npn-drafts-failed {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5em 1em;
+  align-items: center;
+  margin-bottom: 1.5em;
+  padding: 0.6em 0.85em;
+  border: 1px solid var(--primary-low);
+  border-radius: var(--d-border-radius);
+  background: var(--primary-very-low);
+
+  p {
+    flex: 1 1 16em;
+    margin: 0;
+  }
+}
+
 // `/submit` for a visitor who isn't signed in (npn-guest-notice.gjs): a short
 // line on who can post, then Sign in and the 14-day trial. A signed-in account
 // without posting rights (npn-member-notice.gjs) uses the same layout, with one

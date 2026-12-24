@@ -413,6 +413,10 @@ index). Verifies the sibling-plugin contract, not just this plugin's output.
 - [ ] Type with the browser's network set to offline until it says "Autosave
       failed": a reload asks first. Back online, it says "Saved" by itself
       within seconds.
+- [ ] Open `/submit?type=image` with the network set to offline once the page
+      is there (go back and forth between the two photo forms): the form says
+      that the saved drafts couldn't be loaded, and "Try again" lists them
+      once it's back online.
 - [ ] With the network throttled to "Slow 3G", choose two photographs, and
       while the second uploads, type a note under the first and then open
       another draft: that draft gets no photograph. The first draft has both,

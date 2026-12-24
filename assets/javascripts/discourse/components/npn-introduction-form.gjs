@@ -10,7 +10,7 @@ import DButton from "discourse/ui-kit/d-button";
 import dIcon from "discourse/ui-kit/helpers/d-icon";
 import { i18n } from "discourse-i18n";
 import NpnDraftAutosaver from "../lib/npn-draft-autosaver";
-import { readDrafts } from "../lib/npn-draft-requests";
+import { listDrafts } from "../lib/npn-draft-requests";
 import NpnDraftUploads, { placeForOne } from "../lib/npn-draft-uploads";
 import { focusFieldBySelector } from "../lib/npn-focus-field";
 import { saveEdit, startEditing } from "../lib/npn-form-edit";
@@ -18,6 +18,7 @@ import { openDraft } from "../lib/npn-open-draft";
 import { submitForm } from "../lib/npn-submit";
 import NpnAutosaveStatus from "./npn-autosave-status";
 import NpnDraftList from "./npn-draft-list";
+import NpnDraftsFailed from "./npn-drafts-failed";
 import NpnEditIntro from "./npn-edit-intro";
 import NpnField from "./npn-field";
 import NpnPhotoStage from "./npn-photo-stage";
@@ -59,6 +60,8 @@ export default class NpnIntroductionForm extends Component {
   @tracked fields = { about: "", learning: "" };
   @tracked draftId = null;
   @tracked drafts = [];
+  // The list couldn't be loaded, so it says nothing about what is saved.
+  @tracked draftsFailed = false;
   @tracked submitting = false;
   @tracked previewing = false;
   // Set once the user attempts to submit, so inline guidance escalates.
@@ -131,18 +134,15 @@ export default class NpnIntroductionForm extends Component {
 
   // --- Drafts ---------------------------------------------------------------
 
+  @action
   async loadDrafts() {
-    try {
-      await readDrafts((drafts) => {
-        // Only show introduction drafts in this form's resume panel; never mix
-        // critique drafts in here.
-        this.drafts = (drafts || [])
-          .filter((draft) => draft.submission_type === "introduction")
-          .map((draft) => ({ ...draft, label: this.draftLabel(draft) }));
-      });
-    } catch {
-      this.drafts = [];
-    }
+    this.draftsFailed = !(await listDrafts((drafts) => {
+      // Only show introduction drafts in this form's resume panel; never mix
+      // critique drafts in here.
+      this.drafts = drafts
+        .filter((draft) => draft.submission_type === "introduction")
+        .map((draft) => ({ ...draft, label: this.draftLabel(draft) }));
+    }));
   }
 
   draftLabel(draft) {
@@ -479,6 +479,11 @@ export default class NpnIntroductionForm extends Component {
           </p>
         {{/if}}
       </header>
+
+      <NpnDraftsFailed
+        @failed={{this.draftsFailed}}
+        @onRetry={{this.loadDrafts}}
+      />
 
       {{#if this.hasDrafts}}
         <NpnDraftList

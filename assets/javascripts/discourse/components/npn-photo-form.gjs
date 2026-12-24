@@ -17,6 +17,7 @@ import {
 import NpnAskIdeas from "./npn-ask-ideas";
 import NpnAutosaveStatus from "./npn-autosave-status";
 import NpnDraftList from "./npn-draft-list";
+import NpnDraftsFailed from "./npn-drafts-failed";
 import NpnExpandableExample from "./npn-expandable-example";
 import NpnField from "./npn-field";
 import NpnImageForm from "./npn-image-form";
@@ -645,6 +646,11 @@ export default class NpnPhotoForm extends NpnImageForm {
           {{i18n "npn_submissions.form.daily_limit.notice"}}
         </div>
       {{/if}}
+
+      <NpnDraftsFailed
+        @failed={{this.draftsFailed}}
+        @onRetry={{this.loadDrafts}}
+      />
 
       {{#if this.hasDrafts}}
         <NpnDraftList
