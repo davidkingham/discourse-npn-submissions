@@ -106,6 +106,31 @@ acceptance("NPN Submissions | Submit form | coming back", function (needs) {
     });
   });
 
+  test("the Weekly Challenge form finds a draft saved in a break week, and enters it", async function (assert) {
+    saved("image", "Ten from 2026");
+    await visit("/submit?type=weekly_challenge&form=new");
+
+    assert.dom(PICK_DRAFT).exists({ count: 1 }).hasText("Ten from 2026");
+    await click(PICK_DRAFT);
+    assert.dom("#npn-title").hasValue("Ten from 2026");
+
+    await fillIn("#npn-title", "Ten from 2026, picked");
+    await blur("#npn-title");
+    await click(".npn-image-form__actions .btn-default:last-of-type");
+    assert.strictEqual(
+      drafts.find(({ id }) => id === 1).submission_type,
+      "weekly_challenge",
+      "it is saved as an entry from now on"
+    );
+  });
+
+  test("the Image for Critique form doesn't list Weekly Challenge drafts", async function (assert) {
+    saved("weekly_challenge", "Ten from 2026");
+    await visit("/submit?type=image&form=new");
+
+    assert.dom(PICK_DRAFT).doesNotExist();
+  });
+
   test("a draft that is gone by now says so", async function (assert) {
     saved("project", "Frosted reeds");
     saved("project", "Night herons");
