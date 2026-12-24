@@ -9,6 +9,13 @@ import { savesSettled } from "discourse/plugins/discourse-npn-submissions/discou
 
 const DRAFTS = "/npn-submissions/drafts";
 
+// Whether the browser would ask before it leaves or reloads the page.
+function asksFirst() {
+  const event = new Event("beforeunload", { cancelable: true });
+  window.dispatchEvent(event);
+  return event.defaultPrevented;
+}
+
 // A form with one box, and the server's side of its drafts.
 module("Unit | Lib | npn-draft-autosaver", function (hooks) {
   setupTest(hooks);
@@ -318,7 +325,74 @@ module("Unit | Lib | npn-draft-autosaver", function (hooks) {
     assert.strictEqual(this.requests.length, 3, "and then no more");
   });
 
-  test("a failed save isn't tried again once the form is gone", async function (assert) {
+  test("a save that the server refused waits its minute", async function (assert) {
+    this.clock = sinon.useFakeTimers({
+      toFake: ["setInterval", "clearInterval"],
+    });
+    this.failing = true;
+    this.type("Reeds");
+    await this.autosaver.save();
+    this.clock.tick(50000);
+    await savesSettled();
+    assert.strictEqual(this.requests.length, 1);
+
+    this.clock.tick(10000);
+    await savesSettled();
+    assert.strictEqual(this.requests.length, 2);
+  });
+
+  test("saves again soon while the connection is down", async function (assert) {
+    this.clock = sinon.useFakeTimers({
+      toFake: ["setInterval", "clearInterval"],
+    });
+    this.offline = true;
+    this.type("Reeds");
+    await this.autosaver.save();
+
+    this.clock.tick(10000);
+    assert.strictEqual(
+      this.autosaver.status,
+      "failed",
+      "doesn't flicker between Saving and Failed"
+    );
+    await savesSettled();
+
+    this.offline = false;
+    this.clock.tick(10000);
+    await savesSettled();
+    assert.strictEqual(this.autosaver.status, "saved");
+    assert.strictEqual(this.requests.length, 3);
+  });
+
+  test("saves at once when the browser says that the connection is back", async function (assert) {
+    this.offline = true;
+    this.type("Reeds");
+    await this.autosaver.save();
+
+    window.dispatchEvent(new Event("online"));
+    await waitUntil(() => this.requests.length === 2);
+    // It's back while that one is still finding out that it wasn't.
+    this.offline = false;
+    window.dispatchEvent(new Event("online"));
+    await waitUntil(() => this.autosaver.status === "saved");
+    assert.strictEqual(this.requests.length, 3);
+
+    window.dispatchEvent(new Event("online"));
+    await savesSettled();
+    assert.strictEqual(this.requests.length, 3, "nothing left to save");
+  });
+
+  test("saves at once when the member comes back to the page", async function (assert) {
+    this.offline = true;
+    this.type("Reeds");
+    await this.autosaver.save();
+    this.offline = false;
+    document.dispatchEvent(new Event("visibilitychange"));
+    await waitUntil(() => this.autosaver.status === "saved");
+    assert.strictEqual(this.requests.length, 2);
+  });
+
+  test("goes on trying when the form is gone before the connection is back", async function (assert) {
     this.clock = sinon.useFakeTimers({
       toFake: ["setInterval", "clearInterval"],
     });
@@ -327,9 +401,48 @@ module("Unit | Lib | npn-draft-autosaver", function (hooks) {
     await this.autosaver.save();
     this.autosaver.teardown();
     await savesSettled();
+    assert.true(asksFirst(), "the words would be lost with the page");
+    await savesSettled();
+
+    this.offline = false;
+    this.clock.tick(10000);
+    await savesSettled();
+    assert.deepEqual(this.sent(), Array(4).fill(["POST", "Reeds"]));
+    assert.false(asksFirst());
+
+    this.clock.tick(180000);
+    window.dispatchEvent(new Event("online"));
+    await savesSettled();
+    assert.strictEqual(this.requests.length, 4, "and then no more");
+  });
+
+  test("gives up when the form is gone and the server refuses its words", async function (assert) {
+    this.clock = sinon.useFakeTimers({
+      toFake: ["setInterval", "clearInterval"],
+    });
+    this.failing = true;
+    this.type("Reeds");
+    await this.autosaver.save();
+    this.autosaver.teardown();
+    await savesSettled();
     this.clock.tick(180000);
     await savesSettled();
     assert.strictEqual(this.requests.length, 2, "one save, one on leaving");
+    assert.false(asksFirst());
+  });
+
+  test("asks before the page goes while something isn't saved", async function (assert) {
+    assert.false(asksFirst(), "nothing to lose");
+
+    this.offline = true;
+    this.type("Reeds");
+    assert.true(asksFirst(), "saved as it asks, but it may not get through");
+    await savesSettled();
+    assert.true(asksFirst(), "it didn't");
+
+    this.offline = false;
+    await this.autosaver.saveNow();
+    assert.false(asksFirst());
   });
 
   test("goes on with the draft the server kept the words in", async function (assert) {

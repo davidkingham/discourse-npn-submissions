@@ -28,6 +28,11 @@ import {
 const forms = new Set();
 const batches = trackedArray();
 
+// An upload can't outlive the page.
+function askFirst(event) {
+  event.preventDefault();
+}
+
 // `form` needs autosaver, dialog, siteSettings, editing, buildPayload() and
 // loadDrafts(). `places` says where the form keeps its uploads, by name:
 //   entries   - () => [{ upload, note }], as they are now
@@ -87,12 +92,16 @@ export default class NpnDraftUploads {
       services: { dialog: form.dialog, siteSettings: form.siteSettings },
     };
     batches.push(batch);
+    window.addEventListener("beforeunload", askFirst);
     try {
       for (const file of files) {
         await this.addOne(batch, file);
       }
     } finally {
       batches.splice(batches.indexOf(batch), 1);
+      if (!batches.length) {
+        window.removeEventListener("beforeunload", askFirst);
+      }
     }
     return this.isShowing(batch.draft) ? batch : null;
   }

@@ -410,6 +410,9 @@ index). Verifies the sibling-plugin contract, not just this plugin's output.
       the second says that both versions are kept, and the list offers the
       other one. Typing on in either adds no third draft. The first Submit
       there says that nothing is posted yet, the second one posts.
+- [ ] Type with the browser's network set to offline until it says "Autosave
+      failed": a reload asks first. Back online, it says "Saved" by itself
+      within seconds.
 - [ ] With the network throttled to "Slow 3G", choose two photographs, and
       while the second uploads, type a note under the first and then open
       another draft: that draft gets no photograph. The first draft has both,

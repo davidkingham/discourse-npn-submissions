@@ -1,15 +1,20 @@
 import { tracked } from "@glimmer/tracking";
+import { isDestroying } from "@ember/destroyable";
 import { action } from "@ember/object";
 import { cancel, later } from "@ember/runloop";
 import { ajax } from "discourse/lib/ajax";
 import { popupAjaxError } from "discourse/lib/ajax-error";
+import { getOwnerWithFallback } from "discourse/lib/get-owner";
 import getURL from "discourse/lib/get-url";
 import Session from "discourse/models/session";
 import User from "discourse/models/user";
 import { DRAFTS_TIMEOUT_MS, DRAFTS_URL, trackSave } from "./npn-draft-requests";
+import { isConnectionError } from "./npn-upload-size";
 
 const DEBOUNCE_MS = 2500;
 const TICK_MS = 60000;
+// While the connection is down. A browser doesn't always notice that it is back.
+const RETRY_MS = 10000;
 // Browsers refuse to finish a larger request once the page has gone (64 KB for
 // all of a page's requests together).
 const KEEPALIVE_MAX_BYTES = 60000;
@@ -43,6 +48,10 @@ class ShownDraft {
 // It also saves once more as the member leaves: by a link or Back within the
 // forum (teardown), and by a reload, closing the tab, or switching to another
 // tab or app (the page's own events; a phone may never bring that page back).
+// Before a reload or a close the browser asks first while something isn't saved.
+//
+// When the connection drops, it saves again as soon as the connection is back,
+// also when the member has left the form by then.
 //
 // The same draft can be open on another device or in another tab. The server
 // tells by `form_key` and `seen_at` (see DraftStore.save) whether this form knows
@@ -80,8 +89,10 @@ export default class NpnDraftAutosaver {
     this._getDraftId = getDraftId;
     this._setDraftId = setDraftId;
     this._onKeptBoth = onKeptBoth;
+    this._app = getOwnerWithFallback();
     this._debounce = null;
     this._tickTimer = null;
+    this._retryTimer = null;
     this._stopped = false;
     this._tornDown = false;
     // Between hold() and release(): the form is being submitted.
@@ -97,10 +108,7 @@ export default class NpnDraftAutosaver {
     // re-attach the freshly reset form to it.
     this._generation = 0;
     this.opened();
-
-    window.addEventListener("beforeunload", this._pageLeaving);
-    window.addEventListener("pagehide", this._pageLeaving);
-    document.addEventListener("visibilitychange", this._visibilityChanged);
+    this._listen();
   }
 
   get isSaving() {
@@ -294,7 +302,11 @@ export default class NpnDraftAutosaver {
     const generation = this._generation;
     const { draft } = this;
     this._unsaved = false;
-    this.status = "saving";
+    // It stays "failed" until a save gets through. A screen reader would read
+    // every try aloud.
+    if (manual || this.status !== "failed") {
+      this.status = "saving";
+    }
     try {
       const { draft_id: draftId, ...known } = this.draftParams;
       const payload = { ...this._buildPayload(), ...known };
@@ -320,6 +332,7 @@ export default class NpnDraftAutosaver {
         this.lastSavedAt = Date.now();
         this.status = "saved";
         this._startTicking();
+        this._keepRetrying(false);
       }
       return true;
     } catch (e) {
@@ -327,6 +340,8 @@ export default class NpnDraftAutosaver {
         this._unsaved = true;
         this.status = "failed";
         this._startTicking();
+        // When it failed as the page was going, the page is still here after all.
+        this._keepRetrying(leaving || isConnectionError(e));
       }
       // Autosave failures stay quiet (inline status); manual saves surface.
       // Without a request to blame the member is signed out, and core says so.
@@ -367,11 +382,66 @@ export default class NpnDraftAutosaver {
     }
   }
 
+  // A save can still be on its way here, and nothing tells the page whether it
+  // got through, so the browser asks then too.
+  @action
+  _beforeUnload(event) {
+    this._pageLeaving();
+    if (this.hasPendingChanges) {
+      event.preventDefault();
+    }
+  }
+
   @action
   _visibilityChanged() {
     if (document.visibilityState === "hidden") {
       this._flush({ leaving: true });
+    } else {
+      this._maybeConnected();
     }
+  }
+
+  @action
+  async _maybeConnected() {
+    await this.savesDone();
+    this._retry();
+  }
+
+  @action
+  _retry() {
+    if (this.status === "failed" && !this._saving && !this._held) {
+      this.save();
+    }
+  }
+
+  // Once the form is gone, this is all that is left of the autosaver. It ends with
+  // the app too, or one test would go on in the next.
+  _keepRetrying(on) {
+    if (on && !this._stopped && !isDestroying(this._app)) {
+      this._retryTimer ??= setInterval(this._retry, RETRY_MS);
+      this._listen();
+      return;
+    }
+    clearInterval(this._retryTimer);
+    this._retryTimer = null;
+    if (this._tornDown) {
+      this._stopListening();
+    }
+  }
+
+  // Listening twice is the same as once.
+  _listen() {
+    window.addEventListener("beforeunload", this._beforeUnload);
+    window.addEventListener("pagehide", this._pageLeaving);
+    window.addEventListener("online", this._maybeConnected);
+    document.addEventListener("visibilitychange", this._visibilityChanged);
+  }
+
+  _stopListening() {
+    window.removeEventListener("beforeunload", this._beforeUnload);
+    window.removeEventListener("pagehide", this._pageLeaving);
+    window.removeEventListener("online", this._maybeConnected);
+    document.removeEventListener("visibilitychange", this._visibilityChanged);
   }
 
   // Stop autosaving (e.g. after a successful submit) without tearing down so the
@@ -388,9 +458,6 @@ export default class NpnDraftAutosaver {
     this._tornDown = true;
     this.unanswered = null;
     this._clearTimers();
-    window.removeEventListener("beforeunload", this._pageLeaving);
-    window.removeEventListener("pagehide", this._pageLeaving);
-    document.removeEventListener("visibilitychange", this._visibilityChanged);
     this._flush();
   }
 
@@ -423,9 +490,7 @@ export default class NpnDraftAutosaver {
     // a test would hold it up for a minute.
     this._tickTimer = setInterval(() => {
       this.tick++;
-      if (this.status === "failed" && !this._held) {
-        this.save();
-      }
+      this._retry();
     }, TICK_MS);
   }
 
@@ -440,6 +505,7 @@ export default class NpnDraftAutosaver {
     this._cancelDebounce();
     clearInterval(this._tickTimer);
     this._tickTimer = null;
+    this._keepRetrying(false);
   }
 }
 
