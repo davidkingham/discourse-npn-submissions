@@ -103,11 +103,15 @@ en:
             label: "Location"
             help: "Start typing a place and pick a match. This is used to show where members are based."
             placeholder: "Search for a city or place…"
+            not_picked: "This place isn’t saved, but the rest of your profile is. Please pick a match from the list. If yours isn’t there, try a nearby town, or clear the field."
+            not_found: "We couldn’t look up this place, so your location hasn’t changed. The rest of your profile is saved. Press Save Profile to try again. If that doesn’t help, try a nearby town, or clear the field."
           bio:
             label: "Your bio"
             help: "Tell us about yourself and your photography."
         save: "Save Profile"
         saved: "Your profile has been updated."
+        connection_lost: "The connection dropped before the forum answered, so we don’t know whether your profile was saved. Everything you’ve entered is still here. Check your internet connection, then press Save Profile again."
+        next_introduction: "Next: introduce yourself"
       new_member_image:
         intro:
           title: "Share an Image in the New Members Area"
@@ -416,6 +420,12 @@ en:
           notice: "You've already submitted a critique today. You can prepare a draft now, but you won't be able to post it until after midnight in your local time."
           short: "You've already submitted a critique today — save a draft now and post it after midnight your local time."
 
+        submission:
+          unknown: "The server didn’t answer, so we don’t know yet whether this was posted. Please keep this page open. We’ll keep checking, and take you to your post if it’s there."
+          not_posted: "This hasn’t been posted. Something went wrong on the way. What you wrote is still here, so please submit it again."
+          changes_kept: "This was posted, but without what you changed afterwards. That version is kept as a draft. You’ll find it under “Resume a saved draft”."
+          posted_elsewhere: "This draft was already posted from another tab or device. The version you just submitted hasn’t been posted. It’s kept as a draft, and you’ll find it under “Resume a saved draft”."
+
         drafts:
           heading: "Resume a draft"
           summary:
@@ -429,6 +439,7 @@ en:
           gone: "That draft isn’t here any more. It was posted or discarded in another tab or on another device."
           kept_both: "This draft was also changed in another tab or on another device. Both versions are kept. You’ll find the other one under “Resume a saved draft”."
           not_posted_yet: "This draft was also changed in another tab or on another device, so it hasn’t been posted yet. To post this version, submit it again. You’ll find the other one under “Resume a saved draft”."
+          other_gone: "This draft was also changed in another tab or on another device, and that version was already posted or discarded there. This version hasn’t been posted. If you want to post it too, submit it again."
           start_new:
             image: "Start a New Image Critique"
             weekly_challenge: "Start a New Weekly Challenge Submission"
@@ -551,7 +562,7 @@ en:
         images:
           label: "Images"
           help: "Most critique posts work best with one image. You may add additional images only when they help show a variation, comparison, or closely related version of the same work."
-          main_badge: "Main — appears first"
+          main_badge: "Appears first"
           note_placeholder: "Optional note or caption"
           add_button: "Add image"
           remove: "Remove image"

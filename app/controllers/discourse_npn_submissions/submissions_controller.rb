@@ -7,6 +7,7 @@ module DiscourseNpnSubmissions
     before_action :ensure_logged_in,
                   only: %i[
                     create
+                    outcome
                     preview
                     edit
                     update
@@ -33,6 +34,7 @@ module DiscourseNpnSubmissions
           draft_id: params[:draft_id],
           form_key: params[:form_key],
           seen_at: params[:seen_at],
+          attempt: params[:attempt],
           attrs: submission_params,
           tz_name: params[:client_timezone],
         )
@@ -47,9 +49,31 @@ module DiscourseNpnSubmissions
       render_json_error(I18n.t("npn_submissions.errors.daily_limit_reached"), status: 422)
     rescue Submitter::CreationFailed => e
       render_json_error(e.message, status: 422)
+    rescue Submitter::Withdrawn
+      render_json_error(I18n.t("npn_submissions.errors.unexpected"), status: 409)
     rescue => e
       log_unexpected("create", e)
       render_json_error(I18n.t("npn_submissions.errors.unexpected"), status: 500)
+    end
+
+    # POST /npn-submissions/submissions/outcome
+    # What became of a submission whose answer never reached the form: the
+    # submission, or null when it wasn't posted. A POST, since after null that
+    # attempt can't be posted any more (see Submitter.outcome).
+    def outcome
+      raise Discourse::InvalidAccess unless Policy.own_form?(current_user, params[:user_id])
+
+      submission =
+        Submitter.outcome(
+          user: current_user,
+          attempt: params.require(:attempt),
+          draft_id: params[:draft_id],
+          form_key: params[:form_key],
+        )
+      render json: {
+               submission:
+                 submission && serialize_data(submission, SubmissionSerializer, root: false),
+             }
     end
 
     # GET /npn-submissions/submissions/:id/edit

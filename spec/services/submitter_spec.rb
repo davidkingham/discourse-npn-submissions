@@ -228,6 +228,101 @@ describe DiscourseNpnSubmissions::Submitter do
     end
   end
 
+  describe "a submission whose answer was lost" do
+    fab!(:draft) { DiscourseNpnSubmissions::DraftStore.create(user, attrs) }
+
+    def submit(overrides = {})
+      described_class.call(
+        user: user,
+        draft_id: draft.id,
+        attrs: attrs,
+        form_key: "desk",
+        seen_at: draft.reload.updated_at.as_json,
+        attempt: "first",
+        **overrides,
+      )
+    end
+
+    def outcome(overrides = {})
+      described_class.outcome(
+        user: user,
+        attempt: "first",
+        draft_id: draft.id,
+        form_key: "desk",
+        **overrides,
+      )
+    end
+
+    it "is found once it's posted" do
+      submission = submit
+      expect(outcome).to eq(submission)
+      expect(outcome(draft_id: nil)).to eq(submission)
+      expect(outcome.data["saved_by"]).to eq("desk")
+    end
+
+    it "is found when it was posted from a draft of its own" do
+      submission = submit(seen_at: nil, attrs: attrs(title: "Other words for this one"))
+      expect(submission.id).not_to eq(draft.id)
+      expect(outcome).to eq(submission)
+    end
+
+    it "is found when the draft was posted from another device" do
+      submission = submit(form_key: "phone", attempt: "another")
+      expect(outcome).to eq(submission)
+      expect(outcome.data["saved_by"]).to eq("phone")
+    end
+
+    it "isn't posted any more once the form has been told that it wasn't" do
+      expect(outcome).to be_nil
+      expect { submit }.to raise_error(described_class::Withdrawn)
+      expect(draft.reload.status).to eq("draft")
+      expect(user.topics.count).to eq(0)
+
+      expect(submit(attempt: "second").status).to eq("submitted")
+      expect(user.topics.count).to eq(1)
+    end
+
+    it "is turned away too when it had already begun" do
+      outcome
+      expect {
+        described_class.create_topic!(user, draft, nil, form_key: "desk", attempt: "first")
+      }.to raise_error(described_class::Withdrawn)
+      expect(draft.reload).to have_attributes(status: "draft", error_message: nil)
+      expect(user.topics.count).to eq(0)
+    end
+
+    it "is turned away even when it's already waiting its turn" do
+      allow(draft).to receive(:lock!).and_wrap_original do |lock|
+        outcome
+        lock.call
+      end
+      expect {
+        described_class.create_topic!(user, draft, nil, form_key: "desk", attempt: "first")
+      }.to raise_error(described_class::Withdrawn)
+      expect(user.topics.count).to eq(0)
+    end
+
+    it "is remembered by short ids" do
+      long = "x" * 200
+      expect(described_class.withdrawn_key(user, long).length).to be < 100
+      expect(outcome(attempt: long)).to be_nil
+      expect { submit(attempt: long) }.to raise_error(described_class::Withdrawn)
+
+      submission = submit(form_key: long)
+      expect(outcome(draft_id: nil, form_key: long)).to eq(submission)
+      expect(outcome.data["saved_by"].length).to eq(64)
+    end
+
+    it "is only the member's own to ask about or to withdraw" do
+      submission = submit
+      expect(outcome(user: other_user)).to be_nil
+      expect(outcome).to eq(submission)
+
+      outcome(user: other_user, attempt: "second")
+      expect(described_class.withdrawn?(user, "second")).to eq(false)
+    end
+  end
+
   describe "validation boundary" do
     it "rejects a blank title" do
       expect { described_class.call(user: user, attrs: attrs(title: "  ")) }.to raise_error(

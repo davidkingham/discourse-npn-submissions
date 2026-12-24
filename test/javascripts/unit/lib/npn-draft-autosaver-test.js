@@ -325,11 +325,11 @@ module("Unit | Lib | npn-draft-autosaver", function (hooks) {
     this.newId = 9;
     this.keptBoth = true;
     this.type("Reeds");
-    assert.false(await this.autosaver.hold());
+    assert.strictEqual(await this.autosaver.hold(), 5, "the other version");
     this.autosaver.release();
 
     this.keptBoth = false;
-    assert.true(await this.autosaver.hold());
+    assert.strictEqual(await this.autosaver.hold(), null);
   });
 
   test("holds a submission back too when both were kept before it", async function (assert) {
@@ -342,10 +342,10 @@ module("Unit | Lib | npn-draft-autosaver", function (hooks) {
     this.keptBoth = false;
     this.type("Reeds and ice");
     await this.autosaver.saveNow();
-    assert.false(await this.autosaver.hold());
+    assert.strictEqual(await this.autosaver.hold(), 5);
     this.autosaver.release();
     assert.true(this.autosaver.keptBoth, "the note stays");
-    assert.true(await this.autosaver.hold());
+    assert.strictEqual(await this.autosaver.hold(), null);
     this.autosaver.release();
 
     this.keptBoth = true;
@@ -353,7 +353,30 @@ module("Unit | Lib | npn-draft-autosaver", function (hooks) {
     await this.autosaver.saveNow();
     this.keptBoth = false;
     this.autosaver.opened({ updated_at: "2026-12-23T10:00:00.000Z" });
-    assert.true(await this.autosaver.hold(), "not for another draft");
+    assert.strictEqual(
+      await this.autosaver.hold(),
+      null,
+      "not for another draft"
+    );
+  });
+
+  test("the next form asks when this one hands its draft over", async function (assert) {
+    this.form.draftId = 5;
+    this.newId = 9;
+    this.keptBoth = true;
+    this.type("Reeds");
+    await this.autosaver.settle();
+    this.autosaver.handOver();
+
+    this.keptBoth = false;
+    this.autosaver.opened();
+    this.autosaver.opened({ id: 9 });
+    assert.true(this.autosaver.keptBoth);
+    assert.strictEqual(await this.autosaver.hold(), 5);
+    this.autosaver.release();
+
+    this.autosaver.opened({ id: 9 });
+    assert.false(this.autosaver.keptBoth, "only the next one");
   });
 
   test("says only what the last settling found", async function (assert) {

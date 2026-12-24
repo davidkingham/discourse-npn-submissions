@@ -15,12 +15,8 @@ import { extractPhotoMetadata } from "../lib/npn-exif";
 import { focusFieldBySelector, goToField } from "../lib/npn-focus-field";
 import { rememberImageForm } from "../lib/npn-form-choice";
 import { saveEdit, startEditing } from "../lib/npn-form-edit";
-import {
-  holdDraft,
-  openDraft,
-  settleDraft,
-  showDraft,
-} from "../lib/npn-open-draft";
+import { openDraft, settleDraft, showDraft } from "../lib/npn-open-draft";
+import { submitForm } from "../lib/npn-submit";
 import { mainUploadId, pendingSuggestions } from "../lib/npn-tag-suggestions";
 import {
   popupUploadError,
@@ -385,6 +381,7 @@ export default class NpnImageForm extends Component {
     // The member's own choice sticks, so they aren't sent back to the site's
     // default form on their next visit.
     rememberImageForm(this.otherFormName);
+    this.autosaver.handOver();
     this.router.transitionTo(
       this.draftId ? `${url}&draft=${this.draftId}` : url
     );
@@ -1358,36 +1355,7 @@ export default class NpnImageForm extends Component {
       return;
     }
 
-    this.submitting = true;
-    try {
-      if (!(await holdDraft(this))) {
-        return false;
-      }
-      const payload = {
-        ...this.buildPayload(),
-        ...this.autosaver.draftParams,
-      };
-      const result = await ajax("/npn-submissions/submissions", {
-        type: "POST",
-        contentType: "application/json",
-        data: JSON.stringify(payload),
-        ignoreUnsent: false,
-      });
-      const submission = result.submission;
-      if (submission?.topic_url) {
-        // The draft is now submitted; stop autosaving to it.
-        this.autosaver.stop();
-        this.router.transitionTo(submission.topic_url);
-        return true;
-      }
-    } catch (e) {
-      popupAjaxError(e);
-    } finally {
-      this.autosaver.release();
-      // Once it's posted there is nothing left to submit.
-      this.submitting = this.autosaver.isStopped;
-    }
-    return false;
+    return submitForm(this);
   }
 
   // Validate like Submit, then save over the published post (see

@@ -154,6 +154,14 @@ after_initialize do
     DiscourseNpnSubmissions::Policy.needs_membership?(object)
   end
 
+  # Setup reads this after Save. Only on a member's own details, so that nobody
+  # else's profile costs a query.
+  add_to_serializer(
+    :user,
+    :npn_invite_introduction,
+    include_condition: -> { scope.user&.id == object.id },
+  ) { DiscourseNpnSubmissions::Policy.invite_introduction?(object) }
+
   # Expose the photographer's processing-examples preference on topic view so
   # discourse-npn-critique-reply can show/hide its Processing Example controls
   # without re-reading custom fields. Missing — older critique topics, or

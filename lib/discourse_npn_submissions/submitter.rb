@@ -22,13 +22,29 @@ module DiscourseNpnSubmissions
     class InvalidSubmission < StandardError
     end
 
+    class Withdrawn < StandardError
+    end
+
+    # Far longer than a request can be on its way.
+    WITHDRAWN_FOR = 1.hour
+
     module_function
 
     # Returns the submission record (status "submitted") on success. Raises
     # NotAllowed / InvalidType / InvalidSubmission / DailyLimit::Exceeded /
-    # CreationFailed. On the non-creation failures the draft is left untouched.
-    def call(user:, draft_id: nil, attrs: {}, tz_name: nil, form_key: nil, seen_at: nil)
+    # Withdrawn / CreationFailed. On the non-creation failures the draft is left
+    # untouched. `attempt` is an id the form makes up for each Submit, see #outcome.
+    def call(
+      user:,
+      draft_id: nil,
+      attrs: {},
+      tz_name: nil,
+      form_key: nil,
+      seen_at: nil,
+      attempt: nil
+    )
       raise NotAllowed unless Policy.can_submit?(user)
+      raise Withdrawn if withdrawn?(user, attempt)
 
       submission =
         if draft_id.present? && attrs.blank?
@@ -63,8 +79,35 @@ module DiscourseNpnSubmissions
         DailyLimit.check!(user: user, tz_name: tz_name || submission.client_timezone)
       end
 
-      create_topic!(user, submission, tz_name)
+      create_topic!(user, submission, tz_name, form_key: form_key, attempt: attempt)
       submission
+    end
+
+    # For a form that sent an attempt and never had an answer. Returns the
+    # submission when the form's draft was posted, and nil when it wasn't.
+    #
+    # The request itself can still be on its way or waiting its turn. So that nil
+    # stays true, the attempt is withdrawn first: one that hasn't got as far as
+    # the lock in #create_topic! is turned away there, and one that has is waited
+    # for here.
+    def outcome(user:, attempt:, draft_id: nil, form_key: nil)
+      Discourse.redis.setex(withdrawn_key(user, attempt), WITHDRAWN_FOR, "1")
+
+      Submission.transaction do
+        submission =
+          DraftStore.saved_by(user, form_key) ||
+            Submission.for_user(user).lock.find_by(id: draft_id)
+        submission if submission&.status == "submitted" && submission.topic_id.present?
+      end
+    end
+
+    def withdrawn?(user, attempt)
+      attempt.present? && Discourse.redis.exists?(withdrawn_key(user, attempt))
+    end
+
+    # A digest, so that the key is always short.
+    def withdrawn_key(user, attempt)
+      "npn_submissions_withdrawn_#{user.id}_#{Digest::SHA1.hexdigest(attempt.to_s)}"
     end
 
     # Builds the post for an in-memory submission so the client can show a
@@ -442,10 +485,11 @@ module DiscourseNpnSubmissions
 
     # --- Topic creation --------------------------------------------------------
 
-    def create_topic!(user, submission, tz_name)
+    def create_topic!(user, submission, tz_name, form_key: nil, attempt: nil)
       post = nil
       failure = nil
       already_submitted = false
+      withdrawn = false
 
       begin
         # PostCreator, upload persistence and the final status flip all run in one
@@ -465,6 +509,10 @@ module DiscourseNpnSubmissions
           submission.lock!
           if submission.status == "submitted" && submission.topic_id.present?
             already_submitted = true
+            raise ActiveRecord::Rollback
+          end
+          if withdrawn?(user, attempt)
+            withdrawn = true
             raise ActiveRecord::Rollback
           end
 
@@ -490,6 +538,10 @@ module DiscourseNpnSubmissions
 
           # Lets the edit-with-form path spot later hand edits (see Editor).
           Editor.remember_posted_body!(submission, post.raw)
+          # Lets the form tell its own post from one made on another device.
+          if form_key.present?
+            submission.data[DraftStore::SAVED_BY_KEY] = DraftStore.short_key(form_key)
+          end
           submission.update!(
             status: "submitted",
             topic_id: post.topic_id,
@@ -508,6 +560,7 @@ module DiscourseNpnSubmissions
       # reflects the locked "submitted" row read above; return without touching
       # it or running the metadata save (which would deref a nil post).
       return if already_submitted
+      raise Withdrawn if withdrawn
 
       if failure
         # Written as a separate statement so it survives the rolled-back

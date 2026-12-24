@@ -539,6 +539,13 @@ body.npn-submit-page {
   // unsaved content; clears the form to a blank submission of the same type.
   &__start-new {
     margin: 0 0 1.5em;
+
+    // The longest of these labels doesn't fit on one line of a phone, and
+    // Discourse keeps a button's label on one.
+    .btn {
+      max-width: 100%;
+      white-space: normal;
+    }
   }
 
   &__draft-list {
@@ -729,11 +736,15 @@ body.npn-submit-page {
     bottom: 0;
     left: 0;
     right: 0;
-    padding: 1px 0;
-    font-size: 0.6em;
+    padding: 2px 3px;
+
+    // The thumbnail stays the same size when the text is larger, so there's a
+    // limit to how far this can grow.
+    font-size: clamp(12px, 0.7em, 13px);
     font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.03em;
+
+    // The thumbnail around it takes its own line height away.
+    line-height: 1.2;
     text-align: center;
     color: #fff;
     background: rgb(0, 0, 0, 0.6);
@@ -1436,12 +1447,13 @@ body.npn-submit-page {
 
   // Stop iOS from zooming the page when a field is focused — it does that
   // whenever the focused control's font-size is under 16px.
+  // Above that, what people type follows the forum's text size, like the labels.
   .npn-submissions {
     input[type="text"],
     input[type="url"],
     textarea,
     .npn-field__editor .d-editor-input {
-      font-size: 16px;
+      font-size: max(16px, 1em);
     }
   }
 
@@ -1467,6 +1479,10 @@ body.npn-submit-page {
       width: 100%;
       justify-content: center;
     }
+  }
+
+  .npn-setup-form__saved .btn {
+    width: 100%;
   }
 
   // Smaller square thumbnails on phones, via the size variable.
@@ -1813,7 +1829,9 @@ body.npn-submit-page {
   }
 }
 
-// Under it, when the draft was changed on another device too.
+// Under it, when the answer to Submit was lost, and when the draft was changed on
+// another device too.
+.npn-unanswered,
 .npn-kept-both {
   flex-basis: 100%;
   margin: 0.5em 0 0;
@@ -2036,6 +2054,26 @@ body.npn-managed-category-create-hidden .d-combo-button:has(#create-topic) {
 // than a square submission thumbnail. The upload zone keeps its default look.
 .npn-setup-form__avatar-thumb img {
   border-radius: 50%;
+}
+
+// Above the box, because its list of matches opens below.
+.npn-setup-form__location-field .npn-field__error {
+  margin-bottom: 0.75em;
+}
+
+// What Save did, and the next step for someone new. Under the button, and clear
+// of the bar at the bottom of a phone when it's scrolled into view.
+.npn-setup-form__saved {
+  margin-top: 1em;
+  scroll-margin-bottom: 6em;
+
+  p {
+    margin: 0 0 0.75em;
+  }
+
+  .d-icon {
+    color: var(--success);
+  }
 }
 
 // Project strip pinned at the top of the reply composer (image projects only).

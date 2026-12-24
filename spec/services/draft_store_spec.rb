@@ -129,6 +129,11 @@ describe DiscourseNpnSubmissions::DraftStore do
       expect(kept).to contain_exactly("Reeds at dawn")
     end
 
+    it "knows its draft by a short key" do
+      2.times { save("x" * 200, nil, "Reeds") }
+      expect(described_class.list(user).sole.data["saved_by"]).to eq("x" * 64)
+    end
+
     it "keeps to the user's own drafts" do
       described_class.save(
         other_user,

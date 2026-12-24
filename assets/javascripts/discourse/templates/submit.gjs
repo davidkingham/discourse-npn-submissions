@@ -43,12 +43,16 @@ export default <template>
         {{! Outside the keyed form below, so that going from one form straight
           to another doesn't switch the shortcuts back on. }}
         <NpnPauseShortcuts />
-        {{! Seam for sibling plugins to speak before the form — e.g. the
-          critique-engagement plugin's give-and-take reminder. }}
-        <PluginOutlet
-          @name="npn-submit-above-form"
-          @outletArgs={{lazyHash submissionType=@controller.model.resolvedType}}
-        />
+        {{! Seam for sibling plugins to speak before a new submission — e.g.
+          the critique-engagement plugin's give-and-take reminder. }}
+        {{#unless @controller.model.editState}}
+          <PluginOutlet
+            @name="npn-submit-above-form"
+            @outletArgs={{lazyHash
+              submissionType=@controller.model.resolvedType
+            }}
+          />
+        {{/unless}}
         {{! Keyed on the route model so moving between /submit URLs (e.g. from
           editing one post to another, or to a new submission) builds a fresh
           form instead of reusing one that is still in edit mode. }}

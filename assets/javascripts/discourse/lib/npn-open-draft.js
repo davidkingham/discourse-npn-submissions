@@ -56,9 +56,28 @@ export async function settleDraft(form) {
 // Before a submission is sent. When there is another version from another device,
 // the member hears of it first, and the next Submit sends this one.
 export async function holdDraft(form) {
-  const ready = await form.autosaver.hold();
-  if (!ready) {
-    form.dialog.alert(i18n("npn_submissions.form.drafts.not_posted_yet"));
+  const other = await form.autosaver.hold();
+  if (!other) {
+    return true;
   }
-  return ready;
+  if (await isDraft(other)) {
+    form.dialog.alert(i18n("npn_submissions.form.drafts.not_posted_yet"));
+  } else {
+    form.autosaver.keptBoth = false;
+    form.dialog.alert(i18n("npn_submissions.form.drafts.other_gone"));
+    form.loadDrafts();
+  }
+  return false;
+}
+
+// Taken to be one when the server can't be asked: the list still offers it.
+async function isDraft(id) {
+  try {
+    const { drafts } = await ajax("/npn-submissions/drafts", {
+      ignoreUnsent: false,
+    });
+    return drafts.some((draft) => draft.id === id);
+  } catch {
+    return true;
+  }
 }

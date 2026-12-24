@@ -19,6 +19,9 @@ module DiscourseNpnSubmissions
     # The form that wrote a draft last, kept in the draft's `data`.
     SAVED_BY_KEY = "saved_by"
 
+    # The forms send a UUID, which is 36.
+    FORM_KEY_LENGTH = 64
+
     module_function
 
     def list(user)
@@ -84,7 +87,11 @@ module DiscourseNpnSubmissions
 
     def saved_by(user, form_key)
       return if form_key.blank?
-      Submission.for_user(user).lock.find_by("data->>'#{SAVED_BY_KEY}' = ?", form_key.to_s)
+      Submission.for_user(user).lock.find_by("data->>'#{SAVED_BY_KEY}' = ?", short_key(form_key))
+    end
+
+    def short_key(form_key)
+      form_key.to_s.first(FORM_KEY_LENGTH)
     end
 
     def resumable_by?(user, draft)
@@ -94,7 +101,7 @@ module DiscourseNpnSubmissions
     def signed(attrs, form_key)
       return attrs if attrs[:data].nil?
       data = attrs[:data].to_h.stringify_keys.except(SAVED_BY_KEY)
-      data[SAVED_BY_KEY] = form_key if form_key.present?
+      data[SAVED_BY_KEY] = short_key(form_key) if form_key.present?
       attrs.merge(data: data)
     end
   end
