@@ -73,11 +73,46 @@ after_initialize do
   require_relative "lib/extensions/guardian_extension"
   require_relative "lib/extensions/colour_profile_upload_extension"
   require_relative "lib/extensions/halved_photograph_extension"
+  require_relative "lib/discourse_npn_submissions/locked_posts"
+  require_relative "lib/extensions/locked_posts_extension"
+  require_relative "lib/extensions/visitor_photographs_extension"
   require_relative "app/serializers/discourse_npn_submissions/submission_serializer"
   require_relative "app/serializers/discourse_npn_submissions/admin_submission_serializer"
   require_relative "app/controllers/discourse_npn_submissions/submissions_controller"
   require_relative "app/controllers/discourse_npn_submissions/drafts_controller"
   require_relative "app/controllers/discourse_npn_submissions/admin/submissions_controller"
+
+  # Only with discourse-category-lockdown, which loads before this plugin. A class
+  # that Discourse has removed must not stop the forum from starting, so a spec
+  # checks that they are all there.
+  if defined?(::CategoryLockdown)
+    reloadable_patch do |plugin|
+      DiscourseNpnSubmissions::LockedPostsExtension::TARGETS.each do |name, extension|
+        name.safe_constantize&.prepend(extension)
+      end
+      DiscourseNpnSubmissions::VisitorPhotographsExtension::TARGETS.each do |name, extension|
+        name.safe_constantize&.prepend(extension)
+      end
+      Oneboxer.singleton_class.prepend(DiscourseNpnSubmissions::LockedPostsExtension::Oneboxer)
+      "DiscourseEvents::Events::Finder".safe_constantize&.singleton_class&.prepend(
+        DiscourseNpnSubmissions::LockedPostsExtension::EventsFinder,
+      )
+    end
+
+    register_modifier(:user_digest_content) do |content, user, _since|
+      guardian = Guardian.new(user)
+      if DiscourseNpnSubmissions::LockedPosts.category_ids(guardian).any?
+        content[:topics] = content[:topics].to_a.reject do |topic|
+          DiscourseNpnSubmissions::LockedPosts.opted_out?(guardian, topic)
+        end
+        DiscourseNpnSubmissions::LockedPosts.keep_photograph_only(guardian, content[:topics])
+        content[:posts] = content[:posts].to_a.reject do |post|
+          DiscourseNpnSubmissions::LockedPosts.locked?(guardian, post.topic)
+        end
+      end
+      content
+    end
+  end
 
   reloadable_patch { |plugin| Guardian.prepend(DiscourseNpnSubmissions::GuardianExtension) }
   reloadable_patch do |plugin|
