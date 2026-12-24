@@ -91,13 +91,13 @@ export default <template>
         <NpnSubmitChooser />
       {{/if}}
     {{else if @controller.model.needsMembership}}
-      <NpnMemberNotice />
+      <NpnMemberNotice @help={{eq @controller.model.resolvedType "help"}} />
     {{else if @controller.model.signedIn}}
       <div class="alert alert-error">
         {{i18n "npn_submissions.errors.not_allowed"}}
       </div>
     {{else}}
-      <NpnGuestNotice />
+      <NpnGuestNotice @help={{eq @controller.model.resolvedType "help"}} />
     {{/if}}
   </div>
 </template>

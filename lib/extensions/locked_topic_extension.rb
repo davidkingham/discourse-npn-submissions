@@ -6,36 +6,50 @@ module DiscourseNpnSubmissions
   # it, so this adds the topic's number: ?from=forum&topic=123. That page asks this forum about the
   # number as a guest and shows what the public topic lists show.
   #
-  # Only a topic that guests can find in those lists gets a number. For any other one the address
-  # stays as it is.
+  # Only a topic that guests can find in those lists gets a number.
+  #
+  # A reader who is signed in here gets `signed-in=forum` as well, whatever the topic. They already
+  # have an account (a former member, say), so that page can show them other words than a guest. A
+  # page that doesn't know the mark shows what it always did.
   class LockedTopic < ::CategoryLockdown::NoAccessLocked
-    # Two notes in the reader's session, each for an hour: the topic a guest was turned away from
-    # last, and the topic a sign-in is on its way back to.
+    # Two notes in the reader's session, each for an hour: the topic they were turned away from
+    # last, and the topic a sign-in is on its way back to, from a page with no words for an account
+    # that can't read it.
     OPENED_KEY = "npn_locked_topic_opened"
     RETURN_KEY = "npn_locked_topic_return"
 
     attr_reader :topic, :redirect_url
 
-    def initialize(topic, redirect_url)
+    def initialize(topic, redirect_url, listed)
       super()
       @topic = topic
       @redirect_url = redirect_url
+      @listed = listed
+    end
+
+    # Where a sign-in goes back to. The usual address holds the title, so a topic that isn't in the
+    # lists gets the short one, and Discourse adds the title for a reader who can open it.
+    def topic_url
+      @listed ? topic.relative_url : topic.slugless_url
     end
 
     # nil when Category Lockdown's own answer should stand. That includes any error here.
-    def self.for(topic)
+    def self.for(topic, user)
       return if !SiteSetting.npn_submissions_enabled
 
       url =
         topic.category.custom_fields["redirect_url"] || SiteSetting.category_lockdown_redirect_url
       uri = URI.parse(url)
       return if URI.decode_www_form(uri.query.to_s).exclude?(%w[from forum])
-      return if !listed_for_guests?(topic)
 
-      uri.query += "&topic=#{topic.id}"
-      new(topic, uri.to_s)
+      uri.query += "&topic=#{topic.id}" if (listed = listed_for_guests?(topic))
+      uri.query += "&signed-in=forum" if user
+      new(topic, uri.to_s, listed) if listed || user
     rescue StandardError => e
-      Discourse.warn_exception(e, message: "Couldn't add topic #{topic.id} to its redirect address")
+      Discourse.warn_exception(
+        e,
+        message: "Couldn't add to the redirect address of topic #{topic.id}",
+      )
       nil
     end
 
@@ -71,7 +85,7 @@ module DiscourseNpnSubmissions
         raise locked_out
       end
 
-      raise LockedTopic.for(@topic) || locked_out || ::CategoryLockdown::NoAccessLocked.new
+      raise LockedTopic.for(@topic, @user) || locked_out || ::CategoryLockdown::NoAccessLocked.new
     end
 
     private
@@ -86,6 +100,9 @@ module DiscourseNpnSubmissions
   # The Sign in button on the page that names the topic is /session/sso?return_path=%2F, and this
   # takes the reader back to the topic, once. The forum's own Log in button often sends the same
   # address, but by then the reader has moved on, so a press on the forum stays as Discourse has it.
+  #
+  # A page that adds `hub=1` has words for a reader who still can't open the topic, so they are sent
+  # there again. From any other page they end on the forum's first page.
   module LockedTopicSignInExtension
     def sso
       topic_url = server_session[LockedTopic::OPENED_KEY]
@@ -93,7 +110,7 @@ module DiscourseNpnSubmissions
       server_session.delete(LockedTopic::RETURN_KEY)
 
       if topic_url && params[:return_path] == path("/") && !pressed_on_forum?
-        server_session[LockedTopic::RETURN_KEY] = topic_url
+        server_session[LockedTopic::RETURN_KEY] = topic_url if params[:hub] != "1"
         params[:return_path] = topic_url
       end
 

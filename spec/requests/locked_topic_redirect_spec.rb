@@ -19,6 +19,7 @@ describe "Where Category Lockdown sends the readers it turns away" do
 
   let(:plain_url) { "https://www.example.com/member-hub/?from=forum" }
   let(:url_with_topic) { "#{plain_url}&topic=#{topic.id}" }
+  let(:url_when_signed_in) { "#{url_with_topic}&signed-in=forum" }
   let(:connect_url) { "https://signin.example.com/connect" }
 
   before do
@@ -40,14 +41,14 @@ describe "Where Category Lockdown sends the readers it turns away" do
     response.parsed_body["redirect_url"]
   end
 
-  def press_sign_in(return_path: "/", from: plain_url)
-    get "/session/sso", params: { return_path: return_path }.compact, headers: { "Referer" => from }
+  def press_sign_in(return_path: "/", from: plain_url, hub: nil)
+    get "/session/sso", params: { return_path:, hub: }.compact, headers: { "Referer" => from }
     expect(response.location).to start_with(connect_url)
   end
 
   # Where someone ends up after pressing Sign in on the page `from`.
-  def page_after_sign_in(return_path: "/", from: plain_url, as: member)
-    press_sign_in(return_path:, from:)
+  def page_after_sign_in(return_path: "/", from: plain_url, hub: nil, as: member)
+    press_sign_in(return_path:, from:, hub:)
     query = Rack::Utils.parse_query(URI.parse(response.location).query)
     nonce = Rack::Utils.parse_query(Base64.decode64(query["sso"]))["nonce"]
 
@@ -65,11 +66,11 @@ describe "Where Category Lockdown sends the readers it turns away" do
     expect(address_for_app).to eq(url_with_topic)
   end
 
-  it "names the topic for a signed-in reader without a membership" do
+  it "names the topic for a signed-in reader without a membership, and says they're signed in" do
     sign_in(other_user)
 
-    expect(address_for_page).to eq(url_with_topic)
-    expect(address_for_app).to eq(url_with_topic)
+    expect(address_for_page).to eq(url_when_signed_in)
+    expect(address_for_app).to eq(url_when_signed_in)
   end
 
   it "leaves members alone" do
@@ -87,6 +88,8 @@ describe "Where Category Lockdown sends the readers it turns away" do
   end
 
   it "keeps the address of a page that didn't ask for the topic" do
+    sign_in(other_user)
+
     [
       "https://www.example.com/join",
       "https://www.example.com/?from=forums",
@@ -125,6 +128,14 @@ describe "Where Category Lockdown sends the readers it turns away" do
   end
 
   describe "a topic that isn't in the lists guests see" do
+    it "isn't named for a signed-in reader either, but the address says they're signed in" do
+      topic.update!(visible: false)
+      sign_in(other_user)
+
+      expect(address_for_app).to eq("#{plain_url}&signed-in=forum")
+      expect(address_for_page).to eq("#{plain_url}&signed-in=forum")
+    end
+
     it "isn't named when it's unlisted" do
       topic.update!(visible: false)
 
@@ -153,7 +164,7 @@ describe "Where Category Lockdown sends the readers it turns away" do
       members_only.save!
       sign_in(other_user)
 
-      expect(address_for_page).to eq(plain_url)
+      expect(address_for_page).to eq("#{plain_url}&signed-in=forum")
     end
 
     it "isn't found when it's deleted, private or a message" do
@@ -221,7 +232,35 @@ describe "Where Category Lockdown sends the readers it turns away" do
       get topic.relative_url
       expect(response).to redirect_to("/")
 
-      expect(address_for_page).to eq(url_with_topic)
+      expect(address_for_page).to eq(url_when_signed_in)
+    end
+
+    it "goes back to a page that has words for an account that can't read the topic" do
+      address_for_page
+      expect(page_after_sign_in(hub: "1", as: other_user)).to eq(topic.relative_url)
+
+      expect(address_for_page).to eq(url_when_signed_in)
+    end
+
+    it "opens the topic for a signed-in reader whose membership the forum didn't know about" do
+      sign_in(other_user)
+      address_for_page
+      members.add(other_user)
+
+      expect(page_after_sign_in(hub: "1", as: other_user)).to eq(topic.relative_url)
+      get topic.relative_url
+      expect(response.status).to eq(200)
+    end
+
+    it "goes by its number to a topic that isn't in the lists guests see" do
+      topic.update!(visible: false)
+      sign_in(other_user)
+      address_for_page
+      expect(page_after_sign_in(hub: "1", as: other_user)).to eq("/t/#{topic.id}")
+
+      members.add(other_user)
+      get "/t/#{topic.id}"
+      expect(response).to redirect_to(topic.relative_url)
     end
 
     it "forgets a sign-in that was given up" do
@@ -229,7 +268,7 @@ describe "Where Category Lockdown sends the readers it turns away" do
       press_sign_in
       page_after_sign_in(from: "#{Discourse.base_url}/latest", as: other_user)
 
-      expect(address_for_page).to eq(url_with_topic)
+      expect(address_for_page).to eq(url_when_signed_in)
     end
 
     it "leaves the forum's own Log in button alone" do

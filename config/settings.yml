@@ -192,6 +192,10 @@ plugins:
     default: "https://www.naturephotographers.network/auth/sign-in/"
     client: true
 
+  npn_submissions_contact_url:
+    default: "https://www.naturephotographers.network/contact/"
+    client: true
+
   npn_submissions_weekly_challenge_api_url:
     default: ""
     client: false

@@ -48,12 +48,18 @@ en:
         trial: "Start a 14-day trial"
         trial_note: "You enter a card to start. Nothing is charged for 14 days, and we email you before the trial ends."
         line_link: "See what's included"
+        help_title: "Sign in to ask for help"
+        help_body: "Asking for help here is for NPN members. If you're a member, sign in to continue. If you can't sign in, or you aren't a member, write to us and we'll reply by email."
       member:
         title: "Posting is for NPN members"
         body: "Your account doesn't include posting here. Critiques and the Weekly Challenge come with NPN membership."
         hub: "Your Member Hub shows what your account includes and how to add NPN. If your membership has ended, you can renew it there."
         button: "Open your Member Hub"
         note: "You sign in on the main site with the same account you use here."
+        help_title: "Write to us for help"
+        help_body: "Asking for help here is for NPN members. You can write to us instead, about signing in, billing, or anything else. We'll reply by email."
+        help_note: "If your membership has ended, you can renew it in your Member Hub."
+      contact: "Write to us"
       chooser:
         heading: "What would you like to do?"
         this_week: "This week: %{title}"
