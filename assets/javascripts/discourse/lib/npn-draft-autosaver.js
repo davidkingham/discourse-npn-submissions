@@ -23,6 +23,8 @@ const RETRY_MS = 10000;
 // Browsers refuse to finish a larger request once the page has gone (64 KB for
 // all of a page's requests together).
 const KEEPALIVE_MAX_BYTES = 60000;
+// A save that takes longer than this may not get through.
+const SLOW_SAVE_MS = 3000;
 
 // From one photo form to the other, see handOver().
 let handedOver = null;
@@ -53,7 +55,8 @@ class ShownDraft {
 // It also saves once more as the member leaves: by a link or Back within the
 // forum (teardown), and by a reload, closing the tab, or switching to another
 // tab or app (the page's own events; a phone may never bring that page back).
-// Before a reload or a close the browser asks first while something isn't saved.
+// Before a reload or a close the browser asks first when that save may not get
+// through.
 //
 // When the connection drops, it saves again as soon as the connection is back,
 // also when the member has left the form by then.
@@ -109,8 +112,9 @@ export default class NpnDraftAutosaver {
     this._other = null;
     // There are edits that no save has picked up yet.
     this._unsaved = false;
-    // The save on its way, as a promise that never rejects.
+    // The save on its way, as a promise that never rejects, and when it began.
     this._saving = null;
+    this._savingSince = 0;
     // Bumped by reset() so an in-flight save started for an abandoned draft can't
     // re-attach the freshly reset form to it.
     this._generation = 0;
@@ -297,6 +301,9 @@ export default class NpnDraftAutosaver {
 
     this._cancelDebounce();
     const saving = trackSave(this._send({ manual, leaving }));
+    if (!this._saving) {
+      this._savingSince = Date.now();
+    }
     this._saving = saving;
     const saved = await saving;
     if (this._saving === saving) {
@@ -389,14 +396,32 @@ export default class NpnDraftAutosaver {
     }
   }
 
-  // A save can still be on its way here, and nothing tells the page whether it
-  // got through, so the browser asks then too.
+  // On a good connection the last words get out with the page, so there is
+  // nothing to ask.
   @action
   _beforeUnload(event) {
+    const mayBeLost = this.hasPendingChanges && !this._getsOutWithThePage();
     this._pageLeaving();
-    if (this.hasPendingChanges) {
+    if (mayBeLost) {
       event.preventDefault();
     }
+  }
+
+  // Nothing tells the page whether that save got through, so this goes by the
+  // ones before it.
+  _getsOutWithThePage() {
+    if (this.status === "failed" || !navigator.onLine) {
+      return false;
+    }
+    if (
+      this._saving &&
+      (!this._getDraftId() || Date.now() - this._savingSince > SLOW_SAVE_MS)
+    ) {
+      return false;
+    }
+    return canOutliveThePage(
+      JSON.stringify({ ...this._buildPayload(), ...this.draftParams })
+    );
   }
 
   @action

@@ -431,18 +431,59 @@ module("Unit | Lib | npn-draft-autosaver", function (hooks) {
     assert.false(asksFirst());
   });
 
-  test("asks before the page goes while something isn't saved", async function (assert) {
+  test("asks before the page goes when the last save failed", async function (assert) {
     assert.false(asksFirst(), "nothing to lose");
 
     this.offline = true;
     this.type("Reeds");
-    assert.true(asksFirst(), "saved as it asks, but it may not get through");
+    await this.autosaver.save();
+    assert.true(asksFirst());
     await savesSettled();
-    assert.true(asksFirst(), "it didn't");
+    assert.true(asksFirst(), "the save sent meanwhile failed too");
 
     this.offline = false;
     await this.autosaver.saveNow();
     assert.false(asksFirst());
+  });
+
+  test("doesn't ask on a good connection, where the last words get out", async function (assert) {
+    Session.currentProp("csrfToken", "a-token");
+    this.type("Reeds");
+    await this.autosaver.saveNow();
+    this.type("Reeds and ice");
+    assert.false(asksFirst());
+    await savesSettled();
+    assert.deepEqual(this.sent().at(-1), ["PUT", "Reeds and ice"]);
+  });
+
+  test("asks when the last words can't get out with the page", async function (assert) {
+    Session.currentProp("csrfToken", "a-token");
+    this.type("Reeds ".repeat(11000));
+    assert.true(asksFirst(), "too long for such a request");
+    await savesSettled();
+
+    Session.currentProp("csrfToken", null);
+    this.type("Reeds");
+    assert.true(asksFirst(), "no token to send it with");
+  });
+
+  test("asks while a save takes long", async function (assert) {
+    Session.currentProp("csrfToken", "a-token");
+    this.type("Reeds");
+    await this.autosaver.saveNow();
+    this.answers = [];
+    this.type("Reeds and ice");
+    this.autosaver.save();
+    await waitUntil(() => this.answers.length === 1);
+    assert.false(asksFirst(), "it has only just begun");
+
+    const later = Date.now() + 4000;
+    this.clock = sinon.stub(Date, "now").returns(later);
+    assert.true(asksFirst());
+    this.clock.restore();
+    this.answers.forEach((finish) => finish());
+    this.answers = null;
+    await savesSettled();
   });
 
   test("goes on with the draft the server kept the words in", async function (assert) {
