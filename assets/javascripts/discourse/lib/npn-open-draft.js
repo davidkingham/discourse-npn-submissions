@@ -1,6 +1,6 @@
-import { ajax } from "discourse/lib/ajax";
 import { popupAjaxError } from "discourse/lib/ajax-error";
 import { i18n } from "discourse-i18n";
+import { fetchDrafts, readDrafts } from "./npn-draft-requests";
 
 // What the submission forms share about the member's saved drafts. `form` needs
 // autosaver, dialog, modal, draftId, hydrate() and loadDrafts(). Each resolves to
@@ -9,27 +9,23 @@ import { i18n } from "discourse-i18n";
 // For a draft picked from the list. The list can be older than what another tab
 // has saved since, so this asks the server for the draft as it is now.
 export async function openDraft(form, { id }) {
-  let draft;
   try {
-    await form.autosaver.savesSettled();
-    const result = await ajax("/npn-submissions/drafts", {
-      // See isConnectionError() in npn-upload-size.js.
-      ignoreUnsent: false,
+    return await readDrafts((drafts) => {
+      if (!drafts) {
+        return false; // Signed out, and core says so.
+      }
+      const draft = drafts.find((d) => d.id === id);
+      if (draft) {
+        return showDraft(form, draft);
+      }
+      form.dialog.alert(i18n("npn_submissions.form.drafts.gone"));
+      form.loadDrafts();
+      return false;
     });
-    if (!result) {
-      return false; // Signed out, and core says so.
-    }
-    draft = result.drafts.find((d) => d.id === id);
   } catch (e) {
     popupAjaxError(e);
     return false;
   }
-  if (!draft) {
-    form.dialog.alert(i18n("npn_submissions.form.drafts.gone"));
-    form.loadDrafts();
-    return false;
-  }
-  return showDraft(form, draft);
 }
 
 // Whatever is in the form now stays a draft of its own, with its last words.
@@ -76,9 +72,7 @@ export async function holdDraft(form) {
 // Taken to be one when the server can't be asked: the list still offers it.
 async function isDraft(id) {
   try {
-    const { drafts } = await ajax("/npn-submissions/drafts", {
-      ignoreUnsent: false,
-    });
+    const drafts = await fetchDrafts();
     return drafts.some((draft) => draft.id === id);
   } catch {
     return true;

@@ -706,8 +706,8 @@ export default class NpnPhotoForm extends NpnImageForm {
               <NpnImageList
                 @images={{this.images}}
                 @onChange={{this.setImages}}
-                @uploadFile={{this.uploadFile}}
-                @uploading={{this.uploading}}
+                @uploads={{this.uploads}}
+                @place="images"
                 @maxImages={{this.maxImages}}
                 @uploadLabel={{this.photoDropLabel}}
                 @addMoreLabel={{this.photoAddMoreLabel}}
@@ -723,7 +723,6 @@ export default class NpnPhotoForm extends NpnImageForm {
                 }}
                 @singleLarge={{true}}
                 @showLargeImageWarning={{true}}
-                @onFileAdded={{this.captureImageMetadata}}
               />
             {{/if}}
             {{#if this.imagesMissing}}

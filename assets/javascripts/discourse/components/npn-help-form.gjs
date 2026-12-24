@@ -10,14 +10,12 @@ import DButton from "discourse/ui-kit/d-button";
 import { i18n } from "discourse-i18n";
 import { collectDiagnostics, formatDiagnostics } from "../lib/npn-diagnostics";
 import NpnDraftAutosaver from "../lib/npn-draft-autosaver";
+import { readDrafts } from "../lib/npn-draft-requests";
+import NpnDraftUploads from "../lib/npn-draft-uploads";
 import { focusFieldBySelector } from "../lib/npn-focus-field";
 import { saveEdit, startEditing } from "../lib/npn-form-edit";
 import { openDraft } from "../lib/npn-open-draft";
 import { submitForm } from "../lib/npn-submit";
-import {
-  popupUploadError,
-  refuseOversizedUpload,
-} from "../lib/npn-upload-size";
 import NpnAutosaveStatus from "./npn-autosave-status";
 import NpnDraftList from "./npn-draft-list";
 import NpnEditIntro from "./npn-edit-intro";
@@ -74,7 +72,6 @@ export default class NpnHelpForm extends Component {
   @tracked diagnostics = collectDiagnostics();
   @tracked draftId = null;
   @tracked drafts = [];
-  @tracked uploading = false;
   @tracked submitting = false;
   @tracked previewing = false;
   @tracked attemptedSubmit = false;
@@ -88,11 +85,26 @@ export default class NpnHelpForm extends Component {
   // The diagnostic block a published post was submitted with (edit mode).
   originalDiagnosticInfo = "";
 
+  // The files on their way to this form's draft. See npn-draft-uploads.js.
+  // Screenshots can have any colour profile.
+  uploads = new NpnDraftUploads(
+    this,
+    {
+      images: {
+        draftKey: "images",
+        entries: () => this.images,
+        change: (next) => this.setImages(next),
+        max: () => this.maxScreenshots,
+      },
+    },
+    { checkColourProfile: false }
+  );
+
   constructor() {
     super(...arguments);
     this.autosaver = new NpnDraftAutosaver({
       buildPayload: () => this.buildPayload(),
-      hasContent: () => this.hasMeaningfulContent,
+      hasContent: () => this.hasMeaningfulContent || this.uploads.any,
       getDraftId: () => this.draftId,
       setDraftId: (id) => {
         this.draftId = id;
@@ -109,6 +121,7 @@ export default class NpnHelpForm extends Component {
   willDestroy() {
     super.willDestroy(...arguments);
     this.autosaver.teardown();
+    this.uploads.teardown();
   }
 
   // Target category for this submission type — gives DEditor category-scoped
@@ -127,6 +140,10 @@ export default class NpnHelpForm extends Component {
     );
   }
 
+  get uploading() {
+    return this.uploads.any;
+  }
+
   scheduleAutosave() {
     this.autosaver.schedule();
   }
@@ -135,12 +152,12 @@ export default class NpnHelpForm extends Component {
 
   async loadDrafts() {
     try {
-      await this.autosaver.savesSettled();
-      const result = await ajax("/npn-submissions/drafts");
-      // Help drafts only; never mix with other submission-type drafts.
-      this.drafts = (result.drafts || [])
-        .filter((draft) => draft.submission_type === "help")
-        .map((draft) => ({ ...draft, label: this.draftLabel(draft) }));
+      await readDrafts((drafts) => {
+        // Help drafts only; never mix with other submission-type drafts.
+        this.drafts = (drafts || [])
+          .filter((draft) => draft.submission_type === "help")
+          .map((draft) => ({ ...draft, label: this.draftLabel(draft) }));
+      });
     } catch {
       this.drafts = [];
     }
@@ -232,31 +249,6 @@ export default class NpnHelpForm extends Component {
   }
 
   // --- Screenshot uploads ---------------------------------------------------
-
-  @action
-  async uploadFile(file) {
-    if (refuseOversizedUpload(file, this)) {
-      return null;
-    }
-    const formData = new FormData();
-    formData.append("upload_type", "composer");
-    formData.append("file", file);
-    this.uploading = true;
-    try {
-      return await ajax("/uploads.json", {
-        type: "POST",
-        data: formData,
-        processData: false,
-        contentType: false,
-        ignoreUnsent: false,
-      });
-    } catch (e) {
-      popupUploadError(e, file, this);
-      return null;
-    } finally {
-      this.uploading = false;
-    }
-  }
 
   @action
   setImages(next) {
@@ -599,8 +591,8 @@ export default class NpnHelpForm extends Component {
         <NpnImageList
           @images={{this.images}}
           @onChange={{this.setImages}}
-          @uploadFile={{this.uploadFile}}
-          @uploading={{this.uploading}}
+          @uploads={{this.uploads}}
+          @place="images"
           @maxImages={{this.maxScreenshots}}
           @uploadLabel={{i18n
             "npn_submissions.help.fields.screenshots.upload_label"

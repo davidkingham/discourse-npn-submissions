@@ -5,6 +5,7 @@ import sinon from "sinon";
 import Session from "discourse/models/session";
 import pretender, { response } from "discourse/tests/helpers/create-pretender";
 import NpnDraftAutosaver from "discourse/plugins/discourse-npn-submissions/discourse/lib/npn-draft-autosaver";
+import { savesSettled } from "discourse/plugins/discourse-npn-submissions/discourse/lib/npn-draft-requests";
 
 const DRAFTS = "/npn-submissions/drafts";
 
@@ -86,7 +87,7 @@ module("Unit | Lib | npn-draft-autosaver", function (hooks) {
   test("saves the last words when the form is torn down", async function (assert) {
     this.type("Reeds");
     this.autosaver.teardown();
-    await this.autosaver.savesSettled();
+    await savesSettled();
     assert.deepEqual(this.sent(), [["POST", "Reeds"]]);
   });
 
@@ -95,7 +96,7 @@ module("Unit | Lib | npn-draft-autosaver", function (hooks) {
     await this.autosaver.saveNow();
     window.dispatchEvent(new Event("pagehide"));
     this.autosaver.teardown();
-    await this.autosaver.savesSettled();
+    await savesSettled();
     assert.deepEqual(this.sent(), [["POST", "Reeds"]]);
   });
 
@@ -110,7 +111,7 @@ module("Unit | Lib | npn-draft-autosaver", function (hooks) {
     try {
       this.type("Reeds");
       window.dispatchEvent(new Event("pagehide"));
-      await this.autosaver.savesSettled();
+      await savesSettled();
     } finally {
       window.fetch = realFetch;
     }
@@ -129,7 +130,7 @@ module("Unit | Lib | npn-draft-autosaver", function (hooks) {
     this.type("Reeds");
     window.dispatchEvent(new Event("beforeunload"));
     window.dispatchEvent(new Event("pagehide"));
-    await this.autosaver.savesSettled();
+    await savesSettled();
     assert.deepEqual(this.sent(), [["POST", "Reeds"]]);
   });
 
@@ -144,7 +145,7 @@ module("Unit | Lib | npn-draft-autosaver", function (hooks) {
     try {
       this.type("Reeds ".repeat(11000));
       window.dispatchEvent(new Event("pagehide"));
-      await this.autosaver.savesSettled();
+      await savesSettled();
     } finally {
       window.fetch = realFetch;
     }
@@ -163,7 +164,7 @@ module("Unit | Lib | npn-draft-autosaver", function (hooks) {
     const finishFirst = this.answers.pop();
     this.answers = null;
     finishFirst();
-    await this.autosaver.savesSettled();
+    await savesSettled();
 
     assert.deepEqual(this.sent(), [
       ["POST", "Reeds"],
@@ -265,7 +266,7 @@ module("Unit | Lib | npn-draft-autosaver", function (hooks) {
     this.autosaver.stop();
     this.autosaver.release();
     this.autosaver.teardown();
-    await this.autosaver.savesSettled();
+    await savesSettled();
     assert.strictEqual(this.requests.length, 1, "nor once it is accepted");
   });
 
@@ -285,7 +286,7 @@ module("Unit | Lib | npn-draft-autosaver", function (hooks) {
     this.type("Reeds");
     await this.autosaver.save();
     assert.strictEqual(this.autosaver.status, "failed");
-    await this.autosaver.savesSettled();
+    await savesSettled();
 
     this.offline = false;
     assert.true(await this.autosaver.settle());
@@ -303,17 +304,17 @@ module("Unit | Lib | npn-draft-autosaver", function (hooks) {
     this.type("Reeds");
     await this.autosaver.save();
     this.clock.tick(60000);
-    await this.autosaver.savesSettled();
+    await savesSettled();
     assert.strictEqual(this.autosaver.status, "failed", "still no connection");
 
     this.offline = false;
     this.clock.tick(60000);
-    await this.autosaver.savesSettled();
+    await savesSettled();
     assert.strictEqual(this.autosaver.status, "saved");
     assert.strictEqual(this.form.draftId, 7);
 
     this.clock.tick(180000);
-    await this.autosaver.savesSettled();
+    await savesSettled();
     assert.strictEqual(this.requests.length, 3, "and then no more");
   });
 
@@ -325,9 +326,9 @@ module("Unit | Lib | npn-draft-autosaver", function (hooks) {
     this.type("Reeds");
     await this.autosaver.save();
     this.autosaver.teardown();
-    await this.autosaver.savesSettled();
+    await savesSettled();
     this.clock.tick(180000);
-    await this.autosaver.savesSettled();
+    await savesSettled();
     assert.strictEqual(this.requests.length, 2, "one save, one on leaving");
   });
 
@@ -473,7 +474,7 @@ module("Unit | Lib | npn-draft-autosaver", function (hooks) {
     this.type("Reeds");
     await this.autosaver.hold();
     this.clock.tick(60000);
-    await this.autosaver.savesSettled();
+    await savesSettled();
     assert.strictEqual(this.requests.length, 1);
   });
 

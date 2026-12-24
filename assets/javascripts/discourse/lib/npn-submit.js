@@ -4,7 +4,8 @@ import { i18n } from "discourse-i18n";
 import { holdDraft } from "./npn-open-draft";
 
 // Sending a submission, the same way from every form. `form` needs autosaver,
-// dialog, modal, router, draftId, submitting, buildPayload() and loadDrafts().
+// uploads, dialog, modal, router, draftId, submitting, buildPayload() and
+// loadDrafts().
 //
 // On a weak connection the server can make the post and its answer still get
 // lost. The form never guesses then. It asks the server what became of the
@@ -135,10 +136,14 @@ async function ask(form, sent) {
     return false;
   }
 
-  // The form can hold more than was posted: the member wrote on after Submit, or
-  // their draft was posted from another device.
+  // The form can hold more than was posted: the member wrote on after Submit or
+  // chose another file, or their draft was posted from another device.
   const byThisForm = submission.data?.saved_by === sent.known.form_key;
-  if (byThisForm && JSON.stringify(form.buildPayload()) === sent.words) {
+  if (
+    byThisForm &&
+    !form.uploads.any &&
+    JSON.stringify(form.buildPayload()) === sent.words
+  ) {
     goToPost(form, submission);
     return true;
   }
@@ -158,7 +163,7 @@ async function keepAsDraft(form, sent) {
   const { autosaver } = form;
   if (autosaver.draftParams.form_key === sent.known.form_key) {
     form.draftId = null;
-    autosaver.opened();
+    autosaver.startOver();
     autosaver.unanswered = sent;
   }
   // Held for the submission, it wouldn't make a new draft.

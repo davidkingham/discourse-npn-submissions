@@ -9,17 +9,13 @@ import { popupAjaxError } from "discourse/lib/ajax-error";
 import DButton from "discourse/ui-kit/d-button";
 import dIcon from "discourse/ui-kit/helpers/d-icon";
 import { i18n } from "discourse-i18n";
-import { refuseUnsupportedColourProfile } from "../lib/npn-colour-profile";
 import NpnDraftAutosaver from "../lib/npn-draft-autosaver";
+import { readDrafts } from "../lib/npn-draft-requests";
+import NpnDraftUploads, { placeForOne } from "../lib/npn-draft-uploads";
 import { focusFieldBySelector } from "../lib/npn-focus-field";
 import { saveEdit, startEditing } from "../lib/npn-form-edit";
 import { openDraft } from "../lib/npn-open-draft";
 import { submitForm } from "../lib/npn-submit";
-import {
-  popupUploadError,
-  refuseOversizedUpload,
-  withSentSize,
-} from "../lib/npn-upload-size";
 import NpnAskIdeas from "./npn-ask-ideas";
 import NpnAutosaveStatus from "./npn-autosave-status";
 import NpnDraftList from "./npn-draft-list";
@@ -71,7 +67,6 @@ export default class NpnNewMemberImageForm extends Component {
   @tracked fields = { about_this_image: "", feedback: "" };
   @tracked draftId = null;
   @tracked drafts = [];
-  @tracked uploading = false;
   @tracked submitting = false;
   @tracked previewing = false;
   @tracked attemptedSubmit = false;
@@ -84,11 +79,16 @@ export default class NpnNewMemberImageForm extends Component {
   editSubmissionId = null;
   editTopicUrl = null;
 
+  // The files on their way to this form's draft. See npn-draft-uploads.js.
+  uploads = new NpnDraftUploads(this, {
+    image: placeForOne(this, "image", "images"),
+  });
+
   constructor() {
     super(...arguments);
     this.autosaver = new NpnDraftAutosaver({
       buildPayload: () => this.buildPayload(),
-      hasContent: () => this.hasMeaningfulContent,
+      hasContent: () => this.hasMeaningfulContent || this.uploads.any,
       getDraftId: () => this.draftId,
       setDraftId: (id) => {
         this.draftId = id;
@@ -105,6 +105,7 @@ export default class NpnNewMemberImageForm extends Component {
   willDestroy() {
     super.willDestroy(...arguments);
     this.autosaver.teardown();
+    this.uploads.teardown();
   }
 
   // Target category for this submission type — gives DEditor category-scoped
@@ -126,6 +127,10 @@ export default class NpnNewMemberImageForm extends Component {
     );
   }
 
+  get uploading() {
+    return this.uploads.any;
+  }
+
   scheduleAutosave() {
     this.autosaver.schedule();
   }
@@ -134,12 +139,12 @@ export default class NpnNewMemberImageForm extends Component {
 
   async loadDrafts() {
     try {
-      await this.autosaver.savesSettled();
-      const result = await ajax("/npn-submissions/drafts");
-      // Only this form's drafts; never mix with critique/intro drafts.
-      this.drafts = (result.drafts || [])
-        .filter((draft) => draft.submission_type === "new_member_image")
-        .map((draft) => ({ ...draft, label: this.draftLabel(draft) }));
+      await readDrafts((drafts) => {
+        // Only this form's drafts; never mix with critique/intro drafts.
+        this.drafts = (drafts || [])
+          .filter((draft) => draft.submission_type === "new_member_image")
+          .map((draft) => ({ ...draft, label: this.draftLabel(draft) }));
+      });
     } catch {
       this.drafts = [];
     }
@@ -230,50 +235,14 @@ export default class NpnNewMemberImageForm extends Component {
   // --- Image upload ---------------------------------------------------------
 
   @action
-  async addImageFiles(files) {
-    const file = files[0];
-    if (!file) {
-      return;
-    }
-    const upload = await this.uploadFile(file);
-    if (upload) {
-      this.image = upload;
-      this.scheduleAutosave();
-    }
+  addImageFiles(files) {
+    return this.uploads.add("image", files);
   }
 
   @action
   removeImage() {
     this.image = null;
     this.scheduleAutosave();
-  }
-
-  async uploadFile(file) {
-    if (refuseOversizedUpload(file, this)) {
-      return null;
-    }
-    if (await refuseUnsupportedColourProfile(file, this)) {
-      return null;
-    }
-    const formData = new FormData();
-    formData.append("upload_type", "composer");
-    formData.append("file", file);
-    this.uploading = true;
-    try {
-      const upload = await ajax("/uploads.json", {
-        type: "POST",
-        data: formData,
-        processData: false,
-        contentType: false,
-        ignoreUnsent: false,
-      });
-      return withSentSize(upload, file);
-    } catch (e) {
-      popupUploadError(e, file, this);
-      return null;
-    } finally {
-      this.uploading = false;
-    }
   }
 
   // --- Validation (mirror of server-side rules) -----------------------------

@@ -410,6 +410,10 @@ index). Verifies the sibling-plugin contract, not just this plugin's output.
       the second says that both versions are kept, and the list offers the
       other one. Typing on in either adds no third draft. The first Submit
       there says that nothing is posted yet, the second one posts.
+- [ ] With the network throttled to "Slow 3G", choose two photographs, and
+      while the second uploads, type a note under the first and then open
+      another draft: that draft gets no photograph. The first draft has both,
+      and the note.
 - [ ] Submit with the browser's network set to offline: the form says that it
       doesn't know yet, and keeps saying so under the buttons. Back online,
       it says by itself that nothing was posted, and the words are still

@@ -9,19 +9,15 @@ import { popupAjaxError } from "discourse/lib/ajax-error";
 import { eq } from "discourse/truth-helpers";
 import DButton from "discourse/ui-kit/d-button";
 import I18n, { i18n } from "discourse-i18n";
-import { refuseUnsupportedColourProfile } from "../lib/npn-colour-profile";
 import { completeLink } from "../lib/npn-complete-link";
 import NpnDraftAutosaver from "../lib/npn-draft-autosaver";
+import { readDrafts } from "../lib/npn-draft-requests";
+import NpnDraftUploads, { placeForOne } from "../lib/npn-draft-uploads";
 import { focusFieldBySelector, goToField } from "../lib/npn-focus-field";
 import { saveEdit, startEditing } from "../lib/npn-form-edit";
 import { createHangImage } from "../lib/npn-hang-image";
 import { openDraft } from "../lib/npn-open-draft";
 import { submitForm } from "../lib/npn-submit";
-import {
-  popupUploadError,
-  refuseOversizedUpload,
-  withSentSize,
-} from "../lib/npn-upload-size";
 import {
   presentationMode,
   resolveHang,
@@ -139,7 +135,6 @@ export default class NpnProjectForm extends Component {
   @tracked fields = {};
   @tracked draftId = null;
   @tracked drafts = [];
-  @tracked uploading = false;
   @tracked submitting = false;
   @tracked previewing = false;
   @tracked limitReached = false;
@@ -159,11 +154,36 @@ export default class NpnProjectForm extends Component {
   editSubmissionId = null;
   editTopicUrl = null;
 
+  // The files on their way to this form's draft. See npn-draft-uploads.js.
+  // An alternate can't repeat a project image.
+  uploads = new NpnDraftUploads(this, {
+    images: {
+      draftKey: "images",
+      entries: () => this.images,
+      change: (next) => this.setImages(next),
+      max: () => this.maxImages,
+      takenIds: () => this.alternateUploadIds,
+    },
+    alternates: {
+      draftKey: "alternates",
+      entries: () => this.alternates,
+      change: (next) => this.setAlternates(next),
+      max: () => this.maxAlternates,
+      takenIds: () => this.imageUploadIds,
+    },
+    pdfUpload: placeForOne(this, "pdfUpload", "pdf_upload_id"),
+    representativeImage: placeForOne(
+      this,
+      "representativeImage",
+      "representative_image_upload_id"
+    ),
+  });
+
   constructor() {
     super(...arguments);
     this.autosaver = new NpnDraftAutosaver({
       buildPayload: () => this.buildPayload(),
-      hasContent: () => this.hasMeaningfulContent,
+      hasContent: () => this.hasMeaningfulContent || this.uploads.any,
       getDraftId: () => this.draftId,
       // No loadDrafts here: the new draft is the active one and is excluded from
       // the resume list, so refreshing would only risk a layout jump.
@@ -184,6 +204,7 @@ export default class NpnProjectForm extends Component {
   willDestroy() {
     super.willDestroy(...arguments);
     this.autosaver.teardown();
+    this.uploads.teardown();
   }
 
   // Target category for this submission type — gives DEditor category-scoped
@@ -211,6 +232,10 @@ export default class NpnProjectForm extends Component {
     );
   }
 
+  get uploading() {
+    return this.uploads.any;
+  }
+
   scheduleAutosave() {
     this.autosaver.schedule();
   }
@@ -219,11 +244,11 @@ export default class NpnProjectForm extends Component {
 
   async loadDrafts() {
     try {
-      await this.autosaver.savesSettled();
-      const result = await ajax("/npn-submissions/drafts");
-      this.drafts = (result.drafts || [])
-        .filter((draft) => draft.submission_type === "project")
-        .map((draft) => ({ ...draft, label: this.draftLabel(draft) }));
+      await readDrafts((drafts) => {
+        this.drafts = (drafts || [])
+          .filter((draft) => draft.submission_type === "project")
+          .map((draft) => ({ ...draft, label: this.draftLabel(draft) }));
+      });
     } catch {
       this.drafts = [];
     }
@@ -896,47 +921,9 @@ export default class NpnProjectForm extends Component {
 
   // --- Uploads ---------------------------------------------------------------
 
-  // @action so the binding survives when passed to NpnImageList as @uploadFile.
   @action
-  async uploadFile(file) {
-    if (refuseOversizedUpload(file, this)) {
-      return null;
-    }
-    if (await refuseUnsupportedColourProfile(file, this)) {
-      return null;
-    }
-    const formData = new FormData();
-    formData.append("upload_type", "composer");
-    formData.append("file", file);
-    this.uploading = true;
-    try {
-      const upload = await ajax("/uploads.json", {
-        type: "POST",
-        data: formData,
-        processData: false,
-        contentType: false,
-        ignoreUnsent: false,
-      });
-      return withSentSize(upload, file);
-    } catch (e) {
-      popupUploadError(e, file, this);
-      return null;
-    } finally {
-      this.uploading = false;
-    }
-  }
-
-  @action
-  async handlePdf(files) {
-    const file = files[0];
-    if (!file) {
-      return;
-    }
-    const upload = await this.uploadFile(file);
-    if (upload) {
-      this.pdfUpload = upload;
-      this.scheduleAutosave();
-    }
+  handlePdf(files) {
+    return this.uploads.add("pdfUpload", files);
   }
 
   @action
@@ -946,16 +933,8 @@ export default class NpnProjectForm extends Component {
   }
 
   @action
-  async handleRepresentativeImage(files) {
-    const file = files[0];
-    if (!file) {
-      return;
-    }
-    const upload = await this.uploadFile(file);
-    if (upload) {
-      this.representativeImage = upload;
-      this.scheduleAutosave();
-    }
+  handleRepresentativeImage(files) {
+    return this.uploads.add("representativeImage", files);
   }
 
   @action
@@ -1521,10 +1500,9 @@ export default class NpnProjectForm extends Component {
               <NpnImageList
                 @images={{this.images}}
                 @onChange={{this.setImages}}
-                @uploadFile={{this.uploadFile}}
-                @uploading={{this.uploading}}
+                @uploads={{this.uploads}}
+                @place="images"
                 @maxImages={{this.maxImages}}
-                @reservedUploadIds={{this.alternateUploadIds}}
                 @uploadLabel={{i18n "npn_submissions.form.upload.images"}}
                 @addMoreLabel={{i18n
                   "npn_submissions.form.upload.project_add_more"
@@ -1562,10 +1540,9 @@ export default class NpnProjectForm extends Component {
               <NpnImageList
                 @images={{this.alternates}}
                 @onChange={{this.setAlternates}}
-                @uploadFile={{this.uploadFile}}
-                @uploading={{this.uploading}}
+                @uploads={{this.uploads}}
+                @place="alternates"
                 @maxImages={{this.maxAlternates}}
-                @reservedUploadIds={{this.imageUploadIds}}
                 @uploadLabel={{i18n
                   "npn_submissions.form.project.alternates.add"
                 }}

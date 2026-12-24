@@ -1,32 +1,38 @@
 import { tracked } from "@glimmer/tracking";
 import { action } from "@ember/object";
-import { cancel, later, next } from "@ember/runloop";
+import { cancel, later } from "@ember/runloop";
 import { ajax } from "discourse/lib/ajax";
 import { popupAjaxError } from "discourse/lib/ajax-error";
 import getURL from "discourse/lib/get-url";
 import Session from "discourse/models/session";
 import User from "discourse/models/user";
+import { DRAFTS_TIMEOUT_MS, DRAFTS_URL, trackSave } from "./npn-draft-requests";
 
 const DEBOUNCE_MS = 2500;
 const TICK_MS = 60000;
-const DRAFTS_URL = "/npn-submissions/drafts";
 // Browsers refuse to finish a larger request once the page has gone (64 KB for
 // all of a page's requests together).
 const KEEPALIVE_MAX_BYTES = 60000;
-// On a dead connection a browser can wait for minutes, and Submit with it. It's
-// safe to send a save again (see DraftStore.save).
-const SAVE_TIMEOUT_MS = 30000;
-
-// Every save on its way to the server, from any form on the page.
-const outstanding = new Set();
 
 // From one photo form to the other, see handOver().
 let handedOver = null;
 
-function track(promise) {
-  outstanding.add(promise);
-  promise.finally(() => outstanding.delete(promise));
-  return promise;
+// The draft that a form shows, for work that can end when the form shows another
+// one: an upload. A new object each time the form shows something else.
+class ShownDraft {
+  // Unknown until the draft is first saved.
+  @tracked id;
+  key = crypto.randomUUID();
+
+  constructor(id) {
+    this.id = id;
+  }
+
+  // The same words go on as a draft of their own.
+  startOver() {
+    this.key = crypto.randomUUID();
+    this.id = undefined;
+  }
 }
 
 // Shared autosave engine for the submission forms. Debounced, quiet, and uses a
@@ -59,6 +65,8 @@ export default class NpnDraftAutosaver {
   // The save that a press of Save Draft asked for, until it is done, as a promise.
   // The ones that a form does by itself aren't here.
   @tracked savingNow = null;
+  // See ShownDraft.
+  @tracked draft;
 
   constructor({
     buildPayload,
@@ -116,14 +124,25 @@ export default class NpnDraftAutosaver {
     return {
       user_id: User.current()?.id,
       draft_id: this._getDraftId(),
-      form_key: this._formKey,
+      form_key: this.draft.key,
       seen_at: this._seenAt,
     };
   }
 
   // Call when the form shows another draft, or none.
   opened(draft) {
-    this._formKey = crypto.randomUUID();
+    this.draft = new ShownDraft(draft?.id);
+    this._known(draft);
+  }
+
+  // When the form goes on with the words it has, but the draft they were in is
+  // gone.
+  startOver() {
+    this.draft.startOver();
+    this._known();
+  }
+
+  _known(draft) {
     this._seenAt = draft?.updated_at;
     this.keptBoth = false;
     this.unanswered = null;
@@ -153,15 +172,6 @@ export default class NpnDraftAutosaver {
     return Math.floor((Date.now() - this.lastSavedAt) / 60000);
   }
 
-  // Wait for this before listing the member's drafts, so that going from one
-  // form straight to another can't list a draft without its last words. The
-  // form being left saves as it is torn down, which comes after the next one is
-  // built, hence the wait for the next turn of the run loop.
-  async savesSettled() {
-    await new Promise((resolve) => next(resolve));
-    await Promise.allSettled([...outstanding]);
-  }
-
   // Call on any meaningful change. Debounced; won't create an empty draft.
   schedule() {
     if (this._stopped || !this._shouldSave()) {
@@ -186,8 +196,8 @@ export default class NpnDraftAutosaver {
   // whether the form is still there, with the draft that it shows now: the member
   // can open another one meanwhile, start a new one, or leave.
   watch() {
-    const formKey = this._formKey;
-    return () => !this._tornDown && this._formKey === formKey;
+    const formKey = this.draft.key;
+    return () => !this._tornDown && this.draft.key === formKey;
   }
 
   // Manual Save Draft: save immediately, surfacing errors to the user. Pressed
@@ -271,7 +281,7 @@ export default class NpnDraftAutosaver {
     }
 
     this._cancelDebounce();
-    const saving = track(this._send({ manual, leaving }));
+    const saving = trackSave(this._send({ manual, leaving }));
     this._saving = saving;
     const saved = await saving;
     if (this._saving === saving) {
@@ -282,18 +292,22 @@ export default class NpnDraftAutosaver {
 
   async _send({ manual, leaving }) {
     const generation = this._generation;
+    const { draft } = this;
     this._unsaved = false;
     this.status = "saving";
     try {
       const { draft_id: draftId, ...known } = this.draftParams;
       const payload = { ...this._buildPayload(), ...known };
       const result = await sendDraft(draftId, payload, leaving);
+      // A new id when the draft was discarded in another tab. Signed out there
+      // is no submission at all, and this throws: nothing was saved.
+      const { id, updated_at } = result.submission;
+      if (draft.key === known.form_key) {
+        draft.id = id;
+      }
       // If the form was reset (Start New) while this save was in flight, don't
       // re-attach the now-blank form to the abandoned draft.
       if (generation === this._generation) {
-        // A new id when the draft was discarded in another tab. Signed out there
-        // is no submission at all, and this throws: nothing was saved.
-        const { id, updated_at } = result.submission;
         if (this._getDraftId() === draftId) {
           this._setDraftId(id);
           this._seenAt = updated_at;
@@ -327,7 +341,7 @@ export default class NpnDraftAutosaver {
   // draft would be made if that one is creating it).
   _flush(options) {
     if (this._unsaved || this._saving) {
-      track(this._saveRest(options));
+      trackSave(this._saveRest(options));
     }
   }
 
@@ -443,7 +457,7 @@ function sendDraft(draftId, payload, leaving) {
     // Without this a request that never got through (a dropped connection) is
     // neither done nor failed, and everything that waits for it waits for good.
     ignoreUnsent: false,
-    timeout: SAVE_TIMEOUT_MS,
+    timeout: DRAFTS_TIMEOUT_MS,
   });
 }
 

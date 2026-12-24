@@ -9,8 +9,9 @@ import { popupAjaxError } from "discourse/lib/ajax-error";
 import { eq } from "discourse/truth-helpers";
 import DButton from "discourse/ui-kit/d-button";
 import { i18n } from "discourse-i18n";
-import { refuseUnsupportedColourProfile } from "../lib/npn-colour-profile";
 import NpnDraftAutosaver from "../lib/npn-draft-autosaver";
+import { readDrafts } from "../lib/npn-draft-requests";
+import NpnDraftUploads, { placeForOne } from "../lib/npn-draft-uploads";
 import { extractPhotoMetadata } from "../lib/npn-exif";
 import { focusFieldBySelector, goToField } from "../lib/npn-focus-field";
 import { rememberImageForm } from "../lib/npn-form-choice";
@@ -18,11 +19,6 @@ import { saveEdit, startEditing } from "../lib/npn-form-edit";
 import { openDraft, settleDraft, showDraft } from "../lib/npn-open-draft";
 import { submitForm } from "../lib/npn-submit";
 import { mainUploadId, pendingSuggestions } from "../lib/npn-tag-suggestions";
-import {
-  popupUploadError,
-  refuseOversizedUpload,
-  withSentSize,
-} from "../lib/npn-upload-size";
 import NpnAutosaveStatus from "./npn-autosave-status";
 import NpnDraftList from "./npn-draft-list";
 import NpnExpandableExample from "./npn-expandable-example";
@@ -132,7 +128,6 @@ export default class NpnImageForm extends Component {
   @tracked openedAsWeekly = false;
   // The user's saved drafts for this submission type, so they can resume one.
   @tracked drafts = [];
-  @tracked uploading = false;
   @tracked submitting = false;
   @tracked previewing = false;
   // True when the user has already used their daily critique submission. Drafts
@@ -156,13 +151,29 @@ export default class NpnImageForm extends Component {
   editSubmissionId = null;
   editTopicUrl = null;
 
+  // The files on their way to this form's draft. See npn-draft-uploads.js.
+  uploads = new NpnDraftUploads(this, {
+    images: {
+      draftKey: "images",
+      entries: () => this.images,
+      change: (next) => this.setImages(next),
+      max: () => this.maxImages,
+      added: (upload, file) => this.captureImageMetadata(upload, file),
+    },
+    metadataScreenshot: placeForOne(
+      this,
+      "metadataScreenshot",
+      "metadata_screenshot_upload_id"
+    ),
+  });
+
   constructor() {
     super(...arguments);
     this.submissionType = this.args.submissionType ?? "image";
     this.openedAsWeekly = this.submissionType === "weekly_challenge";
     this.autosaver = new NpnDraftAutosaver({
       buildPayload: () => this.buildPayload(),
-      hasContent: () => this.hasMeaningfulContent,
+      hasContent: () => this.hasMeaningfulContent || this.uploads.any,
       getDraftId: () => this.draftId,
       // No loadDrafts here: the new draft is the active one and is excluded from
       // the resume list, so refreshing would only risk a layout jump.
@@ -186,6 +197,7 @@ export default class NpnImageForm extends Component {
   willDestroy() {
     super.willDestroy(...arguments);
     this.autosaver.teardown();
+    this.uploads.teardown();
   }
 
   // Target category for this submission type — gives DEditor category-scoped
@@ -208,6 +220,10 @@ export default class NpnImageForm extends Component {
       !!this.metadataScreenshot ||
       Object.values(this.fields).some((v) => (v || "").trim().length > 0)
     );
+  }
+
+  get uploading() {
+    return this.uploads.any;
   }
 
   scheduleAutosave() {
@@ -282,14 +298,14 @@ export default class NpnImageForm extends Component {
   // a display label (the image title, or a dated fallback when untitled).
   async loadDrafts() {
     try {
-      await this.autosaver.savesSettled();
-      const result = await ajax("/npn-submissions/drafts");
-      const drafts = (result.drafts || [])
-        .filter((draft) => this.listsDraftType(draft.submission_type))
-        .map((draft) => ({ ...draft, label: this.draftLabel(draft) }));
-      // First, since the list starts folded only when a draft is open by then.
-      await this.resumeRequestedDraft(drafts);
-      this.drafts = drafts;
+      await readDrafts(async (saved) => {
+        const drafts = (saved || [])
+          .filter((draft) => this.listsDraftType(draft.submission_type))
+          .map((draft) => ({ ...draft, label: this.draftLabel(draft) }));
+        // First, since the list starts folded only when a draft is open by then.
+        await this.resumeRequestedDraft(drafts);
+        this.drafts = drafts;
+      });
     } catch {
       // A failed draft fetch should never block submitting; just show nothing.
       this.drafts = [];
@@ -1092,36 +1108,6 @@ export default class NpnImageForm extends Component {
     this.scheduleAutosave();
   }
 
-  // @action so the binding survives when passed to NpnImageList as @uploadFile.
-  @action
-  async uploadFile(file) {
-    if (refuseOversizedUpload(file, this)) {
-      return null;
-    }
-    if (await refuseUnsupportedColourProfile(file, this)) {
-      return null;
-    }
-    const formData = new FormData();
-    formData.append("upload_type", "composer");
-    formData.append("file", file);
-    this.uploading = true;
-    try {
-      const upload = await ajax("/uploads.json", {
-        type: "POST",
-        data: formData,
-        processData: false,
-        contentType: false,
-        ignoreUnsent: false,
-      });
-      return withSentSize(upload, file);
-    } catch (e) {
-      popupUploadError(e, file, this);
-      return null;
-    } finally {
-      this.uploading = false;
-    }
-  }
-
   // Images are edited (upload/reorder/notes) by NpnImageList, which hands back
   // the new ordered array here.
   @action
@@ -1139,14 +1125,18 @@ export default class NpnImageForm extends Component {
     this.scheduleAutosave();
   }
 
-  // Called by NpnImageList for each image as it's added. Read safe EXIF from the
-  // original file in the browser and stash the formatted text keyed by upload id
-  // so we can offer an opt-in "Use photo metadata" button covering every image.
+  // Called for each image as it's added. Read safe EXIF from the original file
+  // in the browser and stash the formatted text keyed by upload id so we can
+  // offer an opt-in "Use photo metadata" button covering every image.
   // Fire-and-forget and fully defensive: it never throws and never blocks
   // upload/draft/preview/submit.
   @action
   async captureImageMetadata(upload, file) {
+    const stillShown = this.autosaver.watch();
     const metadata = await extractPhotoMetadata(file);
+    if (!stillShown()) {
+      return;
+    }
     this.photoMetadataChecked = true;
     if (metadata) {
       this.photoMetadataById = {
@@ -1169,16 +1159,8 @@ export default class NpnImageForm extends Component {
   }
 
   @action
-  async addMetadataFile(files) {
-    const file = files[0];
-    if (!file) {
-      return;
-    }
-    const upload = await this.uploadFile(file);
-    if (upload) {
-      this.metadataScreenshot = upload;
-      this.scheduleAutosave();
-    }
+  addMetadataFile(files) {
+    return this.uploads.add("metadataScreenshot", files);
   }
 
   @action
@@ -1508,8 +1490,8 @@ export default class NpnImageForm extends Component {
           <NpnImageList
             @images={{this.images}}
             @onChange={{this.setImages}}
-            @uploadFile={{this.uploadFile}}
-            @uploading={{this.uploading}}
+            @uploads={{this.uploads}}
+            @place="images"
             @maxImages={{this.maxImages}}
             @uploadLabel={{i18n "npn_submissions.form.upload.images"}}
             @addMoreLabel={{this.imagesAddMoreLabel}}
@@ -1523,7 +1505,6 @@ export default class NpnImageForm extends Component {
             @numberLabel={{i18n "npn_submissions.form.image_set.number_label"}}
             @singleLarge={{true}}
             @showLargeImageWarning={{true}}
-            @onFileAdded={{this.captureImageMetadata}}
           />
         {{/if}}
 
