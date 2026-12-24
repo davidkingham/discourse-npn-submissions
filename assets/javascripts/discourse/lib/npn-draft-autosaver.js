@@ -288,6 +288,8 @@ export default class NpnDraftAutosaver {
   async save({ manual = false, leaving = false } = {}) {
     if (this._stopped || !this._shouldSave()) {
       this._unsaved = false;
+      // Nothing to try again for, and an upload may be waiting for that.
+      this._keepRetrying(false);
       return true;
     }
     if (this._held && !this._getDraftId()) {

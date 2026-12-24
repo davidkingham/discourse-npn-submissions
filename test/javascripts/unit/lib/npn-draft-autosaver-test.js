@@ -5,7 +5,10 @@ import sinon from "sinon";
 import Session from "discourse/models/session";
 import pretender, { response } from "discourse/tests/helpers/create-pretender";
 import NpnDraftAutosaver from "discourse/plugins/discourse-npn-submissions/discourse/lib/npn-draft-autosaver";
-import { savesSettled } from "discourse/plugins/discourse-npn-submissions/discourse/lib/npn-draft-requests";
+import {
+  saveBetween,
+  savesSettled,
+} from "discourse/plugins/discourse-npn-submissions/discourse/lib/npn-draft-requests";
 
 const DRAFTS = "/npn-submissions/drafts";
 
@@ -429,6 +432,29 @@ module("Unit | Lib | npn-draft-autosaver", function (hooks) {
     await savesSettled();
     assert.strictEqual(this.requests.length, 2, "one save, one on leaving");
     assert.false(asksFirst());
+  });
+
+  test("lets an upload go ahead when nothing is left to save", async function (assert) {
+    this.clock = sinon.useFakeTimers({
+      toFake: ["setInterval", "clearInterval"],
+    });
+    this.offline = true;
+    this.type("Reeds");
+    await this.autosaver.save();
+    this.autosaver.teardown();
+    await savesSettled();
+    let saved = false;
+    saveBetween(async () => (saved = true));
+    await savesSettled();
+    assert.false(saved, "the words come first");
+
+    // As when the form was empty but for a file that didn't make it.
+    this.form.text = "";
+    this.offline = false;
+    this.clock.tick(10000);
+    await waitUntil(() => saved);
+    assert.true(saved);
+    assert.deepEqual(this.sent(), Array(2).fill(["POST", "Reeds"]));
   });
 
   test("asks before the page goes when the last save failed", async function (assert) {
