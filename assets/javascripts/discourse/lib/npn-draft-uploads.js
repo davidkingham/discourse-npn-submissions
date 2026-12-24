@@ -1,5 +1,7 @@
 import { trackedArray } from "@ember/reactive/collections";
 import { ajax } from "discourse/lib/ajax";
+import { escapeExpression } from "discourse/lib/utilities";
+import { i18n } from "discourse-i18n";
 import { refuseUnsupportedColourProfile } from "./npn-colour-profile";
 import {
   DRAFTS_TIMEOUT_MS,
@@ -7,10 +9,11 @@ import {
   fetchDrafts,
   saveBetween,
 } from "./npn-draft-requests";
+import { sendFile, wentSilent } from "./npn-send-file";
 import {
+  isConnectionError,
   popupUploadError,
   refuseOversizedUpload,
-  withSentSize,
 } from "./npn-upload-size";
 
 // The files that the submission forms upload into their drafts.
@@ -23,6 +26,7 @@ import {
 //   - behind the scenes when no form shows it. When it was never saved, because
 //     the photograph was the first thing in it, it becomes a draft now;
 //   - nowhere when the draft was discarded or posted meanwhile.
+// The same goes for a file that is sent again because the connection dropped.
 
 // Every form on the page, and every batch of files on its way.
 const forms = new Set();
@@ -72,25 +76,29 @@ export default class NpnDraftUploads {
     return shown === draft || (!!draft.id && shown.id === draft.id);
   }
 
-  // Uploads the files one after another. Resolves to how many had no room or
-  // were there already, for the form to say so, or to nothing when it shows
-  // another draft by then.
-  async add(name, files) {
+  // Uploads the files one after another. `leftOut` hears how many had no room or
+  // were there already, for the form to say so, unless it shows another draft by
+  // then. It hears again when the member sends the lost ones again.
+  add(name, files, leftOut) {
     const { form } = this;
     const place = this.places[name];
     const batch = {
       name,
+      leftOut,
       draft: form.autosaver.draft,
       draftKey: place.draftKey,
       room: place.max() - place.entries().length,
-      noRoom: 0,
-      duplicates: 0,
       // Everything it takes to put a file in the draft without the form.
       user: form.autosaver.draftParams.user_id,
       words: form.buildPayload(),
       editsPost: form.editing,
       services: { dialog: form.dialog, siteSettings: form.siteSettings },
     };
+    return this.send(batch, files);
+  }
+
+  async send(batch, files) {
+    Object.assign(batch, { noRoom: 0, duplicates: 0, lost: [], silent: false });
     batches.push(batch);
     window.addEventListener("beforeunload", askFirst);
     try {
@@ -103,10 +111,37 @@ export default class NpnDraftUploads {
         window.removeEventListener("beforeunload", askFirst);
       }
     }
-    return this.isShowing(batch.draft) ? batch : null;
+    if (forms.has(this) && this.shows(batch.draft)) {
+      batch.leftOut?.(batch);
+    }
+    if (batch.lost.length) {
+      this.offerAgain(batch);
+    }
+  }
+
+  offerAgain(batch) {
+    const { lost: files, services } = batch;
+    services.dialog.confirm({
+      // The dialog shows its message as HTML.
+      message: i18n("npn_submissions.form.upload_lost", {
+        count: files.length,
+        names: files
+          .map(({ name }) => `“${escapeExpression(name)}”`)
+          .join(", "),
+      }),
+      confirmButtonLabel: "npn_submissions.form.try_again",
+      didConfirm: () => {
+        this.send(batch, files);
+      },
+    });
   }
 
   async addOne(batch, file) {
+    if (batch.silent) {
+      // Each of them would take as long to give up.
+      batch.lost.push(file);
+      return;
+    }
     const shownBy = formShowing(batch.draft);
     if (!(shownBy ? shownBy.hasRoom(batch) : batch.room > 0)) {
       // Over the cap: count the rest rather than dropping them silently.
@@ -126,12 +161,13 @@ export default class NpnDraftUploads {
         await putInItsDraft(batch, upload, file);
       }
     } catch (e) {
-      popupUploadError(e, file, batch.services);
+      if (isConnectionError(e)) {
+        batch.lost.push(file);
+        batch.silent = wentSilent(e);
+      } else {
+        popupUploadError(e, file, batch.services);
+      }
     }
-  }
-
-  isShowing(draft) {
-    return forms.has(this) && this.shows(draft);
   }
 
   hasRoom({ name }) {
@@ -175,20 +211,6 @@ export function placeForOne(form, property, draftKey) {
 
 function formShowing(draft) {
   return [...forms].find((uploads) => uploads.shows(draft));
-}
-
-async function sendFile(file) {
-  const formData = new FormData();
-  formData.append("upload_type", "composer");
-  formData.append("file", file);
-  const upload = await ajax("/uploads.json", {
-    type: "POST",
-    data: formData,
-    processData: false,
-    contentType: false,
-    ignoreUnsent: false,
-  });
-  return withSentSize(upload, file);
 }
 
 async function putInItsDraft(batch, upload, file) {

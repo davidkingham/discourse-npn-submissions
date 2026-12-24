@@ -421,6 +421,8 @@ index). Verifies the sibling-plugin contract, not just this plugin's output.
       while the second uploads, type a note under the first and then open
       another draft: that draft gets no photograph. The first draft has both,
       and the note.
+- [ ] Choose a photograph, and set the network to offline while it uploads:
+      the message names it, and "Try again" uploads it once it's back online.
 - [ ] Submit with the browser's network set to offline: the form says that it
       doesn't know yet, and keeps saying so under the buttons. Back online,
       it says by itself that nothing was posted, and the words are still

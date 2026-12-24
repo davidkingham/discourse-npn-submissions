@@ -13,6 +13,7 @@ import DButton from "discourse/ui-kit/d-button";
 import dIcon from "discourse/ui-kit/helpers/d-icon";
 import { i18n } from "discourse-i18n";
 import { goToField } from "../lib/npn-focus-field";
+import { sendFile } from "../lib/npn-send-file";
 import { townOf } from "../lib/npn-town";
 import {
   isConnectionError,
@@ -215,19 +216,10 @@ export default class NpnSetupForm extends Component {
     if (refuseOversizedUpload(file, this.#uploadServices)) {
       return;
     }
-    const formData = new FormData();
-    formData.append("upload_type", "avatar");
-    formData.append("file", file);
     this.uploading = true;
     this.#markChanged();
     try {
-      const upload = await ajax("/uploads.json", {
-        type: "POST",
-        data: formData,
-        processData: false,
-        contentType: false,
-        ignoreUnsent: false,
-      });
+      const upload = await sendFile(file, { upload_type: "avatar" });
       if (upload) {
         this.avatarUploadId = upload.id;
         this.newAvatarUrl = upload.url;

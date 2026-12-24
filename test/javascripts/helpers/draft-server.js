@@ -12,10 +12,12 @@ export default class DraftServer {
     this.drafts = [];
     // Every save, as [method, id, body].
     this.saves = [];
-    // Uploads on their way: { name, finish() }. Only while `holding`.
+    // Uploads on their way: { name, finish(), drop() }. Only while `holding`.
     this.uploads = [];
     this.holding = false;
     this.online = true;
+    // The names of all files sent so far.
+    this.sent = [];
   }
 
   // `pretender` and `helper` as an acceptance test gets them.
@@ -26,7 +28,7 @@ export default class DraftServer {
       return new Promise(() => {});
     };
     // Core throws in tests when a request that doesn't care is dropped, so only
-    // the drafts go through this connection.
+    // the drafts and the uploads go through this connection.
     const whileOnline = (answer) => (request) =>
       this.online ? answer(request) : drop(request);
     pretender.get(
@@ -65,12 +67,20 @@ export default class DraftServer {
     );
     pretender.post("/uploads.json", (request) => {
       const { name } = request.requestBody.get("file");
+      this.sent.push(name);
+      if (!this.online) {
+        return drop(request);
+      }
       const answer = helper.response(photograph(name));
       if (!this.holding) {
         return answer;
       }
       return new Promise((resolve) => {
-        this.uploads.push({ name, finish: () => resolve(answer) });
+        this.uploads.push({
+          name,
+          finish: () => resolve(answer),
+          drop: () => drop(request),
+        });
       });
     });
   }
@@ -95,8 +105,11 @@ export default class DraftServer {
   }
 
   finish(name) {
-    const index = this.uploads.findIndex((upload) => upload.name === name);
-    this.uploads.splice(index, 1)[0].finish();
+    this.#take(name).finish();
+  }
+
+  drop(name) {
+    this.#take(name).drop();
   }
 
   // The names of the photographs in a draft, each with its note.
@@ -104,6 +117,11 @@ export default class DraftServer {
     return (this.find(id).data.images ?? []).map(({ upload_id, note }) =>
       [nameOf(upload_id), note].filter(Boolean).join(": ")
     );
+  }
+
+  #take(name) {
+    const index = this.uploads.findIndex((upload) => upload.name === name);
+    return this.uploads.splice(index, 1)[0];
   }
 
   #save(method, id, { form_key, seen_at, ...words }) {

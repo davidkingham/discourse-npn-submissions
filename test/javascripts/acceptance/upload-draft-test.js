@@ -7,6 +7,7 @@ import {
   waitUntil,
 } from "@ember/test-helpers";
 import { test } from "qunit";
+import sinon from "sinon";
 import { getOwnerWithFallback } from "discourse/lib/get-owner";
 import { acceptance } from "discourse/tests/helpers/qunit-helpers";
 import DraftServer from "../helpers/draft-server";
@@ -18,6 +19,8 @@ const NOTE = `${ROW} input[type='text'], ${ROW} textarea`;
 const REMOVE = ".npn-image-form__remove";
 const PICK_DRAFT = ".npn-image-form__draft-load";
 const START_NEW = ".npn-image-form__start-new-button";
+const DIALOG = ".dialog-body";
+const TRY_AGAIN = ".dialog-footer .btn-primary";
 const SUBMIT = ".npn-image-form__actions .btn-primary";
 
 // A real one-pixel PNG, so the browser can draw the thumbnail.
@@ -58,6 +61,18 @@ async function open(title) {
   await waitUntil(() => inList(title));
   inList(title).click();
   await waitUntil(() => find("#npn-title").value === title);
+}
+
+// Lets the two minutes pass after which a file that doesn't move is given up.
+function giveUpNow() {
+  let waiting;
+  const { setTimeout: realTimeout } = window;
+  sinon
+    .stub(window, "setTimeout")
+    .callsFake((callback, ms, ...rest) =>
+      ms === 120000 ? (waiting = callback) : realTimeout(callback, ms, ...rest)
+    );
+  return () => waiting();
 }
 
 // On a weak connection an upload can take minutes, and the member goes on
@@ -200,6 +215,46 @@ acceptance("NPN Submissions | Upload into the right draft", function (needs) {
       assert.deepEqual(fog.data, {}, "Fog is as it was");
       await waitUntil(() => findAll(PICK_DRAFT).length === 1);
       assert.dom(PICK_DRAFT).includesText("Untitled", "and the list offers it");
+    });
+
+    test(`${form} form: sent again, the photograph still goes to its own draft`, async function (assert) {
+      const reeds = draft("Reeds");
+      draft("Fog");
+      await visit(url);
+      await open("Reeds");
+      choose("heron.png");
+      await uploading("heron.png");
+      await open("Fog");
+      server.drop("heron.png");
+      await waitFor(DIALOG);
+      server.holding = false;
+      press(TRY_AGAIN);
+      await settledIn(reeds.id, 1);
+      assert.deepEqual(server.photographs(reeds.id), ["heron.png"]);
+      assert.deepEqual(shown(), []);
+    });
+
+    test(`${form} form: a silent connection doesn't hold up every photograph`, async function (assert) {
+      const giveUp = giveUpNow();
+      await visit(url);
+      choose("heron.png", "reeds.png", "frost.png");
+      await uploading("heron.png");
+      server.finish("heron.png");
+      await uploading("reeds.png");
+      giveUp();
+      await waitFor(DIALOG);
+      assert
+        .dom(DIALOG)
+        .includesText(
+          "these 2 files finished uploading: “reeds.png”, “frost.png”"
+        );
+      assert.deepEqual(server.sent, ["heron.png", "reeds.png"]);
+      assert.dom(ZONE).doesNotHaveClass("is-busy");
+
+      server.holding = false;
+      press(TRY_AGAIN);
+      await waitUntil(() => shown().length === 3);
+      assert.deepEqual(shown(), ["heron.png", "reeds.png", "frost.png"]);
     });
 
     test(`${form} form: Start New leaves the photograph to the draft before it`, async function (assert) {

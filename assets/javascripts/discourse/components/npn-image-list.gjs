@@ -150,25 +150,25 @@ export default class NpnImageList extends Component {
 
   @action
   async addFiles(files) {
-    this.limitNotice = null;
-    this.duplicateNotice = null;
-    const batch = await this.args.uploads.add(this.args.place, files);
-    if (!batch || isDestroying(this) || isDestroyed(this)) {
+    this.sayLeftOut({});
+    await this.args.uploads.add(this.args.place, files, this.sayLeftOut);
+  }
+
+  @action
+  sayLeftOut({ noRoom, duplicates }) {
+    if (isDestroying(this) || isDestroyed(this)) {
       return;
     }
-    if (batch.noRoom > 0) {
-      this.limitNotice = i18n("npn_submissions.form.images.limit_notice", {
-        count: this.maxImages,
-      });
-    }
-    if (batch.duplicates > 0) {
-      this.duplicateNotice = i18n(
-        "npn_submissions.form.images.duplicate_notice",
-        {
-          count: batch.duplicates,
-        }
-      );
-    }
+    this.limitNotice = noRoom
+      ? i18n("npn_submissions.form.images.limit_notice", {
+          count: this.maxImages,
+        })
+      : null;
+    this.duplicateNotice = duplicates
+      ? i18n("npn_submissions.form.images.duplicate_notice", {
+          count: duplicates,
+        })
+      : null;
   }
 
   @action
