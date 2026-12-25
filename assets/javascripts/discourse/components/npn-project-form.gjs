@@ -1164,12 +1164,14 @@ export default class NpnProjectForm extends Component {
     const stillShown = this.autosaver.watch();
     try {
       await this.autosaver.savesDone();
-      const drawnBefore = this.hangImageUploadId;
+      const drawn = () =>
+        String([this.hangImageUploadId, this.hangOrderImageUploadIds]);
+      const drawnBefore = drawn();
       await this.prepareHangImage();
       if (!stillShown()) {
         return;
       }
-      if (this.hangImageUploadId !== drawnBefore) {
+      if (drawn() !== drawnBefore) {
         // The draft has to name its pictures, or Discourse deletes them.
         this.scheduleAutosave();
       }

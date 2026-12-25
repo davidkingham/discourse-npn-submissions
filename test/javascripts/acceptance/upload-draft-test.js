@@ -491,4 +491,47 @@ acceptance("NPN Submissions | Upload into the right draft", function (needs) {
     assert.strictEqual(previews.length, 2);
     assert.deepEqual(server.saves, [], "nothing new to save");
   });
+
+  test("project form: the picture of another order joins its draft too", async function (assert) {
+    server.holding = false;
+    const [photograph] = FORMS.new_member_image.images;
+    const { data } = FORMS.project;
+    const project = (title, more) =>
+      server.add({
+        ...FORMS.project,
+        title,
+        images: [photograph, { ...photograph, id: 8 }],
+        data: {
+          ...data,
+          method: "images",
+          images: [{ upload_id: photograph.id }, { upload_id: 8 }],
+          fields: { ...data.fields, project_intent: "gallery" },
+          ...more,
+        },
+      });
+    const preview = async () => {
+      await visit("/submit?type=project");
+      await click(PICK_DRAFT);
+      await click(previewButton());
+      await waitFor(".npn-preview-modal");
+      return previews.at(-1).data;
+    };
+    const fog = project("Fog");
+    const { hang_image_upload_id } = await preview();
+    await visit("/about");
+    server.discard(fog.id);
+
+    // The picture of the main order is as it was.
+    const reeds = project("Reeds", {
+      hang_image_upload_id,
+      hang: { orders: [{ ids: [8, photograph.id] }] },
+    });
+    const drawn = await preview();
+    assert.strictEqual(drawn.hang_image_upload_id, hang_image_upload_id);
+    assert.strictEqual(drawn.hang_order_image_upload_ids.length, 1);
+    await waitUntil(
+      () => server.find(reeds.id).data.hang_order_image_upload_ids?.length,
+      { timeout: 5000 }
+    );
+  });
 });
