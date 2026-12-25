@@ -502,6 +502,7 @@ blurred, keeps the redirect.
 
 Members can keep their own topics out of it at Preferences → Profile →
 "Keep my topics for members only" (user custom field `npn_hide_from_visitors`).
+The box is there before previews are turned on, so members can choose first.
 Those topics keep the redirect, and readers without a membership no longer find
 them in topic lists, the latest posts feed or search.
 

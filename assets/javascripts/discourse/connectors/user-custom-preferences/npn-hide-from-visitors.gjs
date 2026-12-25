@@ -10,13 +10,11 @@ import { i18n } from "discourse-i18n";
 
 // A member's choice to keep their topics away from readers without a
 // membership. It saves as soon as it changes, so it doesn't depend on the
-// page's own Save button.
+// page's own Save button. It's offered before previews are turned on, so
+// that members can choose first.
 export default class NpnHideFromVisitors extends Component {
   static shouldRender(args, { siteSettings }) {
-    return (
-      siteSettings.npn_submissions_enabled &&
-      siteSettings.npn_submissions_topic_preview_enabled
-    );
+    return siteSettings.npn_submissions_enabled;
   }
 
   @tracked hidden = !!this.args.outletArgs.model.npn_hide_from_visitors;
