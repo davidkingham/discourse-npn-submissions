@@ -9,7 +9,6 @@ describe "NPN submissions | a form without the rich editor's code" do
   fab!(:upload) { Fabricate(:image_upload, user: member) }
   fab!(:tag)
 
-  let(:plain_box) { ".npn-field__editor textarea.d-editor-input" }
   let(:note) { ".npn-field__plain-editor-note" }
   let(:words) { <<~MD.strip }
     Is the frost *too bright*?
@@ -79,12 +78,12 @@ describe "NPN submissions | a form without the rich editor's code" do
     lose_scripts do
       open_form("image&form=new")
       expect(page).to have_css(note, count: 1)
-      box = find("#{plain_box}#npn-field-feedback_requested")
-      expect(box.value).to eq(words)
+      # The draft arrives after the box.
+      box = find(:field, "npn-field-feedback_requested", type: "textarea", with: words)
       box.send_keys(%i[control end], "\n\nAnd the sky?")
-      find(".npn-image-form__actions .btn-primary").click
-      expect(page).to have_css(".topic-post")
     end
+    find(".npn-image-form__actions .btn-primary").click
+    expect(page).to have_css(".topic-post")
 
     expect(Topic.last.title).to eq("Frost on the reeds")
     expect(Topic.last.first_post.raw).to include("#{words}\n\nAnd the sky?")
@@ -96,7 +95,7 @@ describe "NPN submissions | a form without the rich editor's code" do
     lose_scripts do
       open_form("help")
       expect(page).to have_css(note, count: 1)
-      expect(find(plain_box).value).to eq(words)
+      expect(page).to have_field("npn-field-description", type: "textarea", with: words)
     end
 
     visit "/submit?type=help"

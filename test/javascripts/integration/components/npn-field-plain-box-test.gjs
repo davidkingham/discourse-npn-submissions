@@ -31,13 +31,11 @@ module("Integration | Component | npn-field plain box", function (hooks) {
 
     // The code's file, which each test lets come or go missing.
     this.asked = [];
-    sinon
-      .stub(NpnWritingBox.prototype, "loadRichEditor")
-      .callsFake(() => {
-        const file = Promise.withResolvers();
-        this.asked.push(file);
-        return file.promise;
-      });
+    sinon.stub(NpnWritingBox.prototype, "loadRichEditor").callsFake(() => {
+      const file = Promise.withResolvers();
+      this.asked.push(file);
+      return file.promise;
+    });
     this.lose = () => {
       this.asked.at(-1).reject(new TypeError("Importing a module failed."));
       return settled();
