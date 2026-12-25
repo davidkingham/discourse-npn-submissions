@@ -461,6 +461,17 @@ the classic form. It opens by default; the classic form is one link away.
   Members form the title is the photograph's caption and the question box has
   tappable example questions. What they send to the server is unchanged.
 
+## Drafts and their files
+
+A draft stays until its member posts or discards it. Discourse deletes files that
+nothing uses, after two days by default, so the plugin tells it which files the
+drafts name: photographs, screenshots, PDFs, pictures of a hang, and files in the
+text. They are kept for as long as the draft is. After that, Discourse
+deletes those that nothing else uses, as it does with any file.
+
+A new key in a draft's `data` that holds a file has to end in `upload_id` or
+`upload_ids`, or its file is deleted.
+
 ## Members-only topics
 
 With [`discourse-category-lockdown`](https://github.com/paviliondev/discourse-category-lockdown)

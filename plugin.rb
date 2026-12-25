@@ -84,6 +84,12 @@ after_initialize do
   require_relative "app/controllers/discourse_npn_submissions/drafts_controller"
   require_relative "app/controllers/discourse_npn_submissions/admin/submissions_controller"
 
+  # Discourse deletes files that nothing uses, after two days by default. It
+  # doesn't look into the drafts of the forms by itself.
+  register_upload_unused do |uploads|
+    uploads.where.not(id: DiscourseNpnSubmissions::DraftStore.upload_ids_in_use)
+  end
+
   # Only with discourse-category-lockdown, which loads before this plugin. A class
   # that Discourse has removed must not stop the forum from starting, so a spec
   # checks that they are all there.

@@ -1164,9 +1164,14 @@ export default class NpnProjectForm extends Component {
     const stillShown = this.autosaver.watch();
     try {
       await this.autosaver.savesDone();
+      const drawnBefore = this.hangImageUploadId;
       await this.prepareHangImage();
       if (!stillShown()) {
         return;
+      }
+      if (this.hangImageUploadId !== drawnBefore) {
+        // The draft has to name its pictures, or Discourse deletes them.
+        this.scheduleAutosave();
       }
       const result = await ajax("/npn-submissions/preview", {
         type: "POST",

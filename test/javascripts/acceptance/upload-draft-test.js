@@ -1,4 +1,5 @@
 import {
+  click,
   find,
   findAll,
   triggerEvent,
@@ -12,6 +13,7 @@ import { getOwnerWithFallback } from "discourse/lib/get-owner";
 import { acceptance } from "discourse/tests/helpers/qunit-helpers";
 import { savesSettled } from "discourse/plugins/discourse-npn-submissions/discourse/lib/npn-draft-requests";
 import DraftServer from "../helpers/draft-server";
+import { FORMS } from "../helpers/ready-drafts";
 
 const FILE_INPUT = ".npn-upload-zone input[type='file']";
 const ZONE = ".npn-upload-zone";
@@ -52,6 +54,11 @@ function press(selector) {
   find(selector).click();
 }
 
+const previewButton = () =>
+  findAll(".npn-image-form__actions .btn").find((button) =>
+    button.textContent.includes("Preview Post")
+  );
+
 const shown = () =>
   findAll(`${ROW} img`).map((image) => image.getAttribute("alt"));
 
@@ -81,6 +88,7 @@ function giveUpNow() {
 // joins it as it is by the time the upload is done.
 acceptance("NPN Submissions | Upload into the right draft", function (needs) {
   const server = new DraftServer();
+  const previews = [];
 
   needs.user({ can_npn_submit: true });
   needs.settings({
@@ -95,11 +103,16 @@ acceptance("NPN Submissions | Upload into the right draft", function (needs) {
     pretender.get("/npn-submissions/submissions/:id/edit", () =>
       helper.response({ submission: { id: 5, submission_type: "image" } })
     );
+    pretender.post("/npn-submissions/preview", ({ requestBody }) => {
+      previews.push(JSON.parse(requestBody));
+      return helper.response({ cooked: "<p>Reeds</p>", tags: [] });
+    });
   });
 
   needs.hooks.beforeEach(() => {
     server.reset();
     server.holding = true;
+    previews.length = 0;
   });
 
   const uploading = (name) =>
@@ -415,5 +428,37 @@ acceptance("NPN Submissions | Upload into the right draft", function (needs) {
     server.finish("heron.png");
     await waitFor(".npn-image-form__add-notice");
     assert.strictEqual(shown().length, 2, "an alternate can't repeat an image");
+  });
+
+  test("project form: the pictures drawn for a preview join its draft", async function (assert) {
+    server.holding = false;
+    const [photograph] = FORMS.new_member_image.images;
+    const project = server.add({
+      ...FORMS.project,
+      title: "Reeds",
+      images: [photograph],
+      data: {
+        ...FORMS.project.data,
+        method: "images",
+        images: [{ upload_id: photograph.id, note: "" }],
+      },
+    });
+    await visit("/submit?type=project");
+    await click(PICK_DRAFT);
+
+    await click(previewButton());
+    await waitFor(".npn-preview-modal");
+    const drawn = previews[0].data.hang_image_upload_id;
+    assert.true(drawn > 0, "the hang was drawn");
+    await waitUntil(
+      () => server.find(project.id).data.hang_image_upload_id === drawn,
+      { timeout: 5000 }
+    );
+
+    server.saves.length = 0;
+    await click(".npn-preview-modal .modal-close");
+    await click(previewButton());
+    assert.strictEqual(previews.length, 2);
+    assert.deepEqual(server.saves, [], "nothing new to save");
   });
 });
