@@ -3,7 +3,8 @@ import { eq } from "discourse/truth-helpers";
 import { i18n } from "discourse-i18n";
 
 // Subtle autosave status shown near the form actions. Quiet and unobtrusive;
-// hidden until the first autosave happens.
+// hidden until the first autosave happens. It isn't read aloud as it changes: the
+// autosaver says what a member needs to hear, see _say().
 export default class NpnAutosaveStatus extends Component {
   get status() {
     return this.args.autosaver?.status;
@@ -35,7 +36,6 @@ export default class NpnAutosaveStatus extends Component {
     {{#if this.visible}}
       <p
         class="npn-autosave-status {{if (eq this.status 'failed') 'is-failed'}}"
-        aria-live="polite"
       >{{this.label}}</p>
     {{/if}}
     {{#if @autosaver.unanswered}}

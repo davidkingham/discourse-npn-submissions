@@ -4,6 +4,7 @@ import { module, test } from "qunit";
 import sinon from "sinon";
 import Session from "discourse/models/session";
 import pretender, { response } from "discourse/tests/helpers/create-pretender";
+import { i18n } from "discourse-i18n";
 import NpnDraftAutosaver from "discourse/plugins/discourse-npn-submissions/discourse/lib/npn-draft-autosaver";
 import {
   saveBetween,
@@ -92,6 +93,52 @@ module("Unit | Lib | npn-draft-autosaver", function (hooks) {
     this.type("Reeds and ice");
     await this.autosaver.save();
     assert.true(this.autosaver.hasPendingChanges, "a failed save is unsaved");
+  });
+
+  test("reads aloud the saves that a member needs to hear of", async function (assert) {
+    const heard = () => {
+      const texts = this.owner
+        .lookup("service:a11y")
+        .announcementHistory.map(({ text }) => text);
+      return texts.slice(before);
+    };
+    const words = (status) => i18n(`npn_submissions.form.autosave.${status}`);
+    let before = 0;
+    const save = async (text, how = () => this.autosaver.save()) => {
+      before += heard().length;
+      this.type(text);
+      await how();
+      await settled();
+    };
+
+    await save("Reeds");
+    assert.deepEqual(heard(), [words("saved_now")], "the first one");
+    await save("Reeds and ice");
+    assert.deepEqual(heard(), [], "not the ones after it");
+    assert.strictEqual(this.autosaver.status, "saved", "which still show");
+
+    this.failing = true;
+    await save("Reeds and frost");
+    assert.deepEqual(heard(), [words("failed")], "one that fails");
+    await save("Reeds and fog");
+    assert.deepEqual(heard(), [], "but not again while it goes on");
+    this.failing = false;
+    await save("Reeds and snow");
+    assert.deepEqual(heard(), [words("saved_now")], "that it works again");
+
+    await save("Reeds and hail", () => this.autosaver.saveNow());
+    assert.strictEqual(heard().at(-1), words("saved_now"), "a press");
+
+    this.autosaver.opened({ id: 8 });
+    await save("Ferns");
+    assert.deepEqual(heard(), [words("saved_now")], "the first in another draft");
+
+    before += heard().length;
+    this.type("Reeds and rain");
+    this.autosaver.teardown();
+    await savesSettled();
+    await settled();
+    assert.deepEqual(heard(), [], "nothing once the form is gone");
   });
 
   test("saves the last words when the form is torn down", async function (assert) {

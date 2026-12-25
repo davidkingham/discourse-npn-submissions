@@ -1,6 +1,13 @@
 .npn-submissions {
   max-width: 820px;
   margin: 1.5em auto 3em;
+
+  // Where the keyboard waits when a form opens (npn-focus-heading.js). There is
+  // nothing to press.
+  .alert:focus,
+  h2:focus {
+    outline: none;
+  }
 }
 
 // --- Submission workspace (submit routes only) -----------------------------

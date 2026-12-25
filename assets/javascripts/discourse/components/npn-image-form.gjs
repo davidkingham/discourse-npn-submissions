@@ -72,6 +72,7 @@ const FOCUS_CHIP_KEYS = {
 };
 
 export default class NpnImageForm extends Component {
+  @service a11y;
   @service router;
   @service siteSettings;
   @service modal;
@@ -329,7 +330,9 @@ export default class NpnImageForm extends Component {
       const result = await ajax("/npn-submissions/weekly-challenge");
       this.challengeImageLimits = result.challenge?.image_limits || null;
       this.betweenChallenges = !!result.between_challenges;
-      this.leaveWeeklyIfNoChallenge();
+      if (!this.isDestroying) {
+        this.leaveWeeklyIfNoChallenge();
+      }
     } catch {
       this.challengeImageLimits = null;
     }
@@ -344,6 +347,8 @@ export default class NpnImageForm extends Component {
     ) {
       this.submissionType = "image";
       this.openedAsWeekly = true;
+      // For a member who has the page read aloud, and heard the old heading.
+      this.a11y.announce(this.introTitle);
     }
   }
 

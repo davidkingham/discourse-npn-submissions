@@ -8,6 +8,7 @@ import { getOwnerWithFallback } from "discourse/lib/get-owner";
 import getURL from "discourse/lib/get-url";
 import Session from "discourse/models/session";
 import User from "discourse/models/user";
+import { i18n } from "discourse-i18n";
 import {
   DRAFTS_TIMEOUT_MS,
   DRAFTS_URL,
@@ -162,6 +163,8 @@ export default class NpnDraftAutosaver {
   }
 
   _known(draft) {
+    // What was last read aloud of a save that ended.
+    this._said = null;
     this._seenAt = draft?.updated_at;
     this.keptBoth = false;
     this.unanswered = null;
@@ -318,10 +321,14 @@ export default class NpnDraftAutosaver {
     const generation = this._generation;
     const { draft } = this;
     this._unsaved = false;
-    // It stays "failed" until a save gets through. A screen reader would read
-    // every try aloud.
-    if (manual || this.status !== "failed") {
+    // It stays "failed" until a save gets through, or the member would see every
+    // try.
+    const hadFailed = this.status === "failed";
+    if (manual || !hadFailed) {
       this.status = "saving";
+    }
+    if (manual) {
+      this._say("saving");
     }
     try {
       const { draft_id: draftId, ...known } = this.draftParams;
@@ -345,6 +352,7 @@ export default class NpnDraftAutosaver {
             this._onKeptBoth();
           }
         }
+        this._sayEnded("saved_now", manual);
         this.lastSavedAt = Date.now();
         this.status = "saved";
         this._startTicking();
@@ -354,6 +362,7 @@ export default class NpnDraftAutosaver {
     } catch (e) {
       if (generation === this._generation) {
         this._unsaved = true;
+        this._sayEnded("failed", manual);
         this.status = "failed";
         this._startTicking();
         // When it failed as the page was going, the page is still here after all.
@@ -365,6 +374,24 @@ export default class NpnDraftAutosaver {
         popupAjaxError(e);
       }
       return false;
+    }
+  }
+
+  // For a member who has the forum read aloud. They hear of the first save, of
+  // one that they wait for, of the first that fails, and of the one after that.
+  // Every save would break in after each pause in their writing.
+  _sayEnded(status, waitedFor) {
+    if (waitedFor || status !== this._said) {
+      this._say(status);
+      this._said = status;
+    }
+  }
+
+  _say(status) {
+    if (!this._tornDown && !isDestroying(this._app)) {
+      this._app
+        .lookup("service:a11y")
+        .announce(i18n(`npn_submissions.form.autosave.${status}`));
     }
   }
 
