@@ -265,7 +265,7 @@ async function saveInItsDraft(batch, upload) {
         critique_style: words.critique_style,
         title: words.title,
         client_timezone: words.client_timezone,
-        data: withUpload(words.data ?? {}, batch.draftKey, upload),
+        data: withUpload(words, batch.draftKey, upload),
         user_id: user,
         form_key: draft.key,
         seen_at: saved?.updated_at,
@@ -281,9 +281,13 @@ async function saveInItsDraft(batch, upload) {
   }
 }
 
-function withUpload(data, draftKey, upload) {
+function withUpload(words, draftKey, upload) {
+  const data = words.data ?? {};
   if (draftKey.endsWith("_upload_id")) {
-    return { ...data, [draftKey]: data[draftKey] ?? upload.id };
+    // The draft can still name a file that the forum no longer has. The server
+    // sends the file itself, as `pdf` for "pdf_upload_id", only when it's there.
+    const isThere = words[draftKey.replace("_upload_id", "")];
+    return { ...data, [draftKey]: isThere ? data[draftKey] : upload.id };
   }
   const entries = data[draftKey] ?? [];
   return entries.some((entry) => entry.upload_id === upload.id)

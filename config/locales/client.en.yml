@@ -468,6 +468,12 @@ en:
           failed: "We couldn’t load your saved drafts. Check your internet connection, then try again."
           discard_confirm: "Discard “%{name}”? You won’t be able to get it back."
           gone: "That draft isn’t here any more. It was posted or discarded in another tab or on another device."
+          files_gone:
+            one: "A file in this draft, like a photograph, is no longer on the forum. Please add it again before you post."
+            other: "%{count} files in this draft, like photographs, are no longer on the forum. Please add them again before you post."
+          notes_of_gone:
+            one: "This note went with a file that is gone. Copy it if you still want it:"
+            other: "These notes went with files that are gone. Copy them if you still want them:"
           kept_both: "This draft was also changed in another tab or on another device. Both versions are kept. You’ll find the other one under “Resume a saved draft”."
           not_posted_yet: "This draft was also changed in another tab or on another device, so it hasn’t been posted yet. To post this version, submit it again. You’ll find the other one under “Resume a saved draft”."
           other_gone: "This draft was also changed in another tab or on another device, and that version was already posted or discarded there. This version hasn’t been posted. If you want to post it too, submit it again."

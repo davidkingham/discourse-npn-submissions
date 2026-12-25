@@ -115,6 +115,80 @@ describe DiscourseNpnSubmissions::DraftsController do
       get "/npn-submissions/drafts.json"
       expect(response.status).to eq(403)
     end
+
+    describe "files that are gone" do
+      fab!(:upload) { Fabricate(:upload, user: user) }
+
+      def create(type, data)
+        DiscourseNpnSubmissions::DraftStore.create(user, submission_type: type, data: data)
+      end
+
+      # The newest draft first.
+      def all_missing_files
+        sign_in(user)
+        get "/npn-submissions/drafts.json"
+        expect(response.status).to eq(200)
+        response.parsed_body["drafts"].map { |draft| draft["missing_files"] }
+      end
+
+      it "counts them and gives their notes" do
+        lost = Fabricate(:upload, user: user).tap(&:destroy!)
+        create(
+          "project",
+          {
+            "method" => "images",
+            "images" => [
+              { "upload_id" => upload.id, "note" => "Reeds" },
+              { "upload_id" => lost.id, "note" => " Fog " },
+            ],
+            "alternates" => [{ "upload_id" => (lost.id + 1).to_s, "note" => "" }],
+            # Not shown while the project is a set of images.
+            "pdf_upload_id" => lost.id + 2,
+            # The form draws this one again.
+            "hang_image_upload_id" => lost.id + 3,
+            "fields" => {
+              "project_description" => "![a](#{upload.short_url}) ![b](#{lost.short_url})",
+            },
+          },
+        )
+        expect(all_missing_files).to eq(["count" => 3, "notes" => ["Fog"]])
+      end
+
+      it "counts the files that a form shows one of" do
+        project = { "pdf_upload_id" => 9_000_001, "representative_image_upload_id" => 9_000_002 }
+        images = [{ "upload_id" => 9_000_003, "note" => "Not chosen" }]
+        create("project", { **project, "method" => "pdf", "images" => images })
+        create("project", { **project, "method" => "url" })
+        create("image", { "metadata_screenshot_upload_id" => 9_000_004 })
+        expect(all_missing_files).to eq(
+          [{ "count" => 1, "notes" => [] }, { "count" => 1, "notes" => [] }] +
+            [{ "count" => 2, "notes" => [] }],
+        )
+      end
+
+      it "counts the photographs of a draft in the oldest shape" do
+        create(
+          "image",
+          {
+            "main_upload_id" => 9_000_001,
+            "additional_images" => [{ "upload_id" => 9_000_002, "note" => "Fog" }],
+          },
+        )
+        expect(all_missing_files).to eq([{ "count" => 2, "notes" => ["Fog"] }])
+      end
+
+      it "says nothing when they are all there" do
+        data = {
+          "images" => [{ "upload_id" => upload.id, "note" => "" }],
+          "metadata_screenshot_upload_id" => nil,
+          "fields" => {
+            "feedback_requested" => "![a](#{upload.short_url})",
+          },
+        }
+        create("image", data)
+        expect(all_missing_files).to eq([nil])
+      end
+    end
   end
 
   describe "PUT #update" do

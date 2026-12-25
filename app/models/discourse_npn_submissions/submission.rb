@@ -294,6 +294,42 @@ module DiscourseNpnSubmissions
       ].compact
     end
 
+    # What a form can't show when it opens this draft, because the forum no longer
+    # has the files: how many they are, and the notes that belonged to them.
+    # nil when they are all there. The pictures of a hang aren't among them,
+    # since the form draws those again.
+    def missing_files
+      notes_by_id = single_file_keys.to_h { |key| [data[key].to_i, ""] }
+      if !project? || project_method == "images"
+        (Array.wrap(image_data) + Array.wrap(data["alternates"]))
+          .grep(Hash)
+          .each { |entry| notes_by_id[entry["upload_id"].to_i] = entry["note"].to_s.strip }
+      end
+      notes_by_id.select! { |id, _| id.positive? }
+      gone = notes_by_id.except(*Upload.where(id: notes_by_id.keys).pluck(:id))
+
+      in_text = data.to_json.scan(%r{upload://([a-zA-Z0-9]+)}).flatten.uniq
+      in_text = in_text.filter_map { |name| Upload.sha1_from_base62_encoded(name) }
+      in_text -= Upload.where(sha1: in_text).pluck(:sha1)
+
+      count = gone.size + in_text.size
+      { count: count, notes: gone.values.compact_blank } if count.positive?
+    end
+
+    # The files that the form shows one of. A project's draft also holds those of
+    # the ways to submit it that aren't chosen.
+    def single_file_keys
+      return %w[metadata_screenshot_upload_id] unless project?
+      case project_method
+      when "pdf"
+        %w[pdf_upload_id representative_image_upload_id]
+      when "url"
+        %w[representative_image_upload_id]
+      else
+        []
+      end
+    end
+
     def descriptive_tag_names
       Array(data["tags"]).map(&:to_s).map(&:strip).reject(&:blank?).uniq
     end

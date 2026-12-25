@@ -102,6 +102,20 @@ acceptance("NPN Submissions | Submit form | two devices", function (needs) {
     assert.dom(PICK_DRAFT).exists({ count: 2 });
   });
 
+  test("says it together with what the other draft has lost", async function (assert) {
+    drafts.push({
+      ...help(3, "Fog", "2026-12-23T17:00:00.000Z"),
+      missing_files: { count: 1, notes: [] },
+    });
+    await visit("/submit?type=help");
+    await click(PICK_DRAFT);
+    fillIn("#npn-title", "Frost on the reeds at dawn");
+    await click(PICK_DRAFT);
+    await waitFor(".dialog-body");
+    assert.dom(".dialog-body").includesText("Both versions are kept.");
+    assert.dom(".dialog-body").includesText("A file in this draft");
+  });
+
   test("asks for a second press before it posts one of the two", async function (assert) {
     await visit("/submit?type=help");
     await click(PICK_DRAFT);

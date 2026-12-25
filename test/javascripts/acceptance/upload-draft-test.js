@@ -430,6 +430,36 @@ acceptance("NPN Submissions | Upload into the right draft", function (needs) {
     assert.strictEqual(shown().length, 2, "an alternate can't repeat an image");
   });
 
+  test("project form: a cover joins its draft in place of one that is gone", async function (assert) {
+    const cover = "#npn-project-representative-image input[type='file']";
+    const project = (title, more) =>
+      server.add({
+        submission_type: "project",
+        title,
+        data: { method: "url", ...more },
+      });
+    const reeds = project("Reeds", { representative_image_upload_id: 999 });
+    project("Fog");
+    await visit("/submit?type=project");
+    const pick = async (title) => {
+      await waitUntil(() => inList(title));
+      inList(title).click();
+      await waitUntil(() => find("#npn-project-title").value === title);
+    };
+    await pick("Reeds");
+    await waitFor(cover);
+    triggerEvent(cover, "change", { files: [photo("heron.png")] });
+    await uploading("heron.png");
+    await pick("Fog");
+
+    const draftCover = () =>
+      server.find(reeds.id).data.representative_image_upload_id;
+    assert.strictEqual(draftCover(), 999);
+    server.finish("heron.png");
+    await waitUntil(() => draftCover() !== 999, { timeout: 5000 });
+    assert.strictEqual(server.sent.at(-1), "heron.png");
+  });
+
   test("project form: the pictures drawn for a preview join its draft", async function (assert) {
     server.holding = false;
     const [photograph] = FORMS.new_member_image.images;

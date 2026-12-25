@@ -1,4 +1,5 @@
 import { popupAjaxError } from "discourse/lib/ajax-error";
+import { escapeExpression } from "discourse/lib/utilities";
 import { i18n } from "discourse-i18n";
 import { fetchDrafts, readDrafts } from "./npn-draft-requests";
 
@@ -35,12 +36,38 @@ export async function showDraft(form, draft) {
   }
   if (!form.isDestroying) {
     form.modal.close(); // The preview of what was in the form until now.
+    sayWhatIsMissing(form, draft);
   }
   form.draftId = draft.id;
   form.autosaver.opened(draft);
   form.hydrate(draft);
   form.loadDrafts();
   return true;
+}
+
+// Discourse deleted files of waiting drafts until this plugin told it not to.
+// Without a word the member would post without them. There is one dialog, so
+// this also says again what settleDraft() has just said in it.
+function sayWhatIsMissing(form, { missing_files }) {
+  if (!missing_files) {
+    return;
+  }
+  const { count, notes } = missing_files;
+  const lines = [i18n("npn_submissions.form.drafts.files_gone", { count })];
+  if (form.autosaver.keptBoth) {
+    lines.unshift(i18n("npn_submissions.form.drafts.kept_both"));
+  }
+  if (notes.length) {
+    // The form can't show a note without its photograph.
+    lines.push(
+      i18n("npn_submissions.form.drafts.notes_of_gone", {
+        count: notes.length,
+      }),
+      ...notes
+    );
+  }
+  // The dialog shows its message as HTML.
+  form.dialog.alert(lines.map(escapeExpression).join("<br><br>"));
 }
 
 // Before the form shows something else. See NpnDraftAutosaver.settle().
