@@ -107,6 +107,21 @@ module DiscourseNpnSubmissions
       super
     end
 
+    def reload(*)
+      @image_entries = nil
+      @alternate_entries = nil
+      super
+    end
+
+    # Empties every number in `data` that stands for no file (see #find_file).
+    # Called right before a form is checked to be posted or saved: after it, the
+    # check sees every file that `data` names, and no number is left to stand for
+    # a file later.
+    def forget_missing_files
+      there = file_numbers(data).uniq.select { |number| find_file(number) }.to_set
+      self.data = map_file_numbers(data) { |number| number if there.include?(number.to_s.to_i) }
+    end
+
     # --- Accessors over the `data` JSON. Single source of truth for parsing the
     # submission payload, used by the validator, post builder and persistence. ---
 
@@ -193,8 +208,7 @@ module DiscourseNpnSubmissions
     # single upload id alongside the critique images, never counted as a
     # critique image itself.
     def metadata_screenshot_upload
-      id = data["metadata_screenshot_upload_id"].to_i
-      id.zero? ? nil : Upload.find_by(id: id)
+      find_file(data["metadata_screenshot_upload_id"])
     end
 
     # Optional alternate project images: [{ upload:, note: }]. Never count toward
@@ -207,23 +221,20 @@ module DiscourseNpnSubmissions
 
     # The single uploaded PDF for a PDF-method project, if any.
     def pdf_upload
-      id = data["pdf_upload_id"].to_i
-      id.zero? ? nil : Upload.find_by(id: id)
+      find_file(data["pdf_upload_id"])
     end
 
     # The image that represents a PDF/URL project in topic lists (so the post
     # has a thumbnail). Not used for uploaded-image projects.
     def representative_image_upload
-      id = data["representative_image_upload_id"].to_i
-      id.zero? ? nil : Upload.find_by(id: id)
+      find_file(data["representative_image_upload_id"])
     end
 
     # The exhibition-wall image drawn from the photographer's hang (see
     # ProjectHang), placed at the top of the post. Optional: without it the
     # post keeps the Project Overview grid.
     def hang_image_upload
-      id = data["hang_image_upload_id"].to_i
-      id.zero? ? nil : Upload.find_by(id: id)
+      find_file(data["hang_image_upload_id"])
     end
 
     # Pictures of the proposed orders (see ProjectHang), in the orders' order.
@@ -233,9 +244,7 @@ module DiscourseNpnSubmissions
           .map(&:to_i)
           .select(&:positive?)
           .first(ProjectHang::MAX_EXTRA_ORDERS)
-      return [] if ids.empty?
-      uploads = Upload.where(id: ids).index_by(&:id)
-      ids.filter_map { |id| uploads[id] }
+      ids.filter_map { |id| find_file(id) }
     end
 
     # The proposed orders that are valid for this submission's images, each
@@ -291,6 +300,35 @@ module DiscourseNpnSubmissions
 
     private
 
+    # A number stands only for a file that was there when `data` was saved. Files
+    # are numbered in order, so it could otherwise be one that somebody uploaded
+    # later.
+    def find_file(number)
+      number = number.to_s.to_i
+      upload = Upload.find_by(id: number) if number.positive?
+      return if upload.nil?
+      return if updated_at && !data_changed? && upload.created_at > updated_at
+      upload
+    end
+
+    # Every key that holds a file ends in "upload_id" or "upload_ids".
+    def map_file_numbers(value, key = "", &block)
+      case value
+      when Hash
+        value.to_h { |name, inner| [name, map_file_numbers(inner, name.to_s, &block)] }
+      when Array
+        value.map { |inner| map_file_numbers(inner, key, &block) }
+      else
+        key.match?(/upload_ids?\z/) ? block.call(value) : value
+      end
+    end
+
+    def file_numbers(value)
+      numbers = []
+      map_file_numbers(value) { |number| numbers << number.to_s.to_i }
+      numbers.select(&:positive?)
+    end
+
     # Build [{ upload:, note: }] from a raw entries array, dropping non-hashes,
     # missing uploads, any upload id in `exclude_ids`, and repeats of an upload
     # already seen — so a given file is listed at most once.
@@ -298,7 +336,7 @@ module DiscourseNpnSubmissions
       seen = exclude_ids.compact.map(&:to_i)
       Array(raw).filter_map do |entry|
         next unless entry.is_a?(Hash)
-        upload = Upload.find_by(id: entry["upload_id"].to_i)
+        upload = find_file(entry["upload_id"])
         next unless upload
         next if seen.include?(upload.id)
         seen << upload.id

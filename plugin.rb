@@ -398,9 +398,10 @@ after_initialize do
     end,
   ) do
     # A form submission with no usable images (link/PDF method, or images
-    # added to the post afterwards) still falls back to reading the post.
+    # added to the post afterwards) still falls back to reading the post. So
+    # does one that isn't marked as posted, since its member can change it.
     from_submission =
-      if npn_submission_row&.project?
+      if npn_submission_row&.project? && npn_submission_row.status == "submitted"
         DiscourseNpnSubmissions::ProjectImages.build(npn_submission_row, topic: object.topic)
       end
     from_submission || DiscourseNpnSubmissions::ProjectPostImages.build(object.topic)
