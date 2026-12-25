@@ -262,6 +262,13 @@ body.npn-submit-page {
   font-size: var(--font-down-1, 0.9em);
 }
 
+// Above the first plain box of a form, when the rich editor couldn't be loaded.
+.npn-field__plain-editor-note {
+  margin: 0.4em 0 0;
+  color: var(--primary-high);
+  font-size: var(--font-down-1, 0.9em);
+}
+
 .npn-field__error {
   display: flex;
   align-items: baseline;

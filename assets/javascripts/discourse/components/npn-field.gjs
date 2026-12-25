@@ -24,7 +24,8 @@ import NpnUploadZone from "./npn-upload-zone";
 // `@value` and is notified of edits via `@onChange` (DEditor's change event,
 // whose `target.value` is the markdown). The stored value stays markdown in
 // both WYSIWYG and Markdown sub-modes, so drafts, autosave, preview, and post
-// building are unchanged.
+// building are unchanged. When the code of the rich editor doesn't load, the
+// field gets the plain Markdown box (see the npn-writing-box service).
 //
 // @mention/#hashtag/:emoji autocomplete and link insertion are provided
 // natively by DEditor (scoped by `@categoryId`). An image-upload button is
@@ -48,9 +49,13 @@ import NpnUploadZone from "./npn-upload-zone";
 // .npn-image-form__field--compact in the stylesheet).
 export default class NpnField extends Component {
   @service dialog;
+  @service npnWritingBox;
   @service siteSettings;
 
   @tracked toolbarOpen = false;
+
+  // Whether the rich editor has loaded. Shared by all the fields of a form.
+  writingBox = this.npnWritingBox.join(this);
 
   // DEditor's unified TextManipulation for the current sub-mode (re-handed on
   // every WYSIWYG<->Markdown toggle), used to insert uploaded-image markdown.
@@ -58,6 +63,11 @@ export default class NpnField extends Component {
 
   // Hidden <input type="file"> the upload toolbar button opens.
   #fileInput = null;
+
+  willDestroy() {
+    super.willDestroy(...arguments);
+    this.npnWritingBox.leave(this);
+  }
 
   // What the upload-size helpers need to check a file and explain a refusal.
   get #uploadServices() {
@@ -88,6 +98,11 @@ export default class NpnField extends Component {
     document
       .getElementById(this.args.fieldId)
       ?.setAttribute("aria-labelledby", this.labelId);
+  }
+
+  get speaksForForm() {
+    const { first, ready, richEditorLost } = this.writingBox;
+    return first === this && (!ready || richEditorLost);
   }
 
   get labelId() {
@@ -341,6 +356,18 @@ export default class NpnField extends Component {
         </div>
       {{/if}}
 
+      {{! One line for the whole form. The region is there before the line, since a
+      screen reader only reads what is added to one that it already knows. }}
+      {{#if this.speaksForForm}}
+        <div role="status">
+          {{#if this.writingBox.richEditorLost}}
+            <p class="npn-field__plain-editor-note">
+              {{i18n "npn_submissions.form.plain_editor"}}
+            </p>
+          {{/if}}
+        </div>
+      {{/if}}
+
       {{! Formatting toolbar is hidden by default to keep the writing surface
       calm; the "Aa" toggle reveals DEditor's button bar (which also carries the
       built-in Markdown/WYSIWYG switch). Link insertion and @mention/#hashtag
@@ -365,17 +392,20 @@ export default class NpnField extends Component {
       <div
         class="npn-field__editor-wrap {{if this.toolbarOpen '--toolbar-open'}}"
       >
-        <DEditor
-          @value={{@value}}
-          @change={{@onChange}}
-          @onSetup={{this.setupEditor}}
-          @extraButtons={{this.addUploadButton}}
-          @categoryId={{@categoryId}}
-          @disabled={{@disabled}}
-          @showLink={{true}}
-          @textAreaId={{@fieldId}}
-          class="npn-field__editor"
-        />
+        {{#if this.writingBox.ready}}
+          <DEditor
+            @value={{@value}}
+            @change={{@onChange}}
+            @onSetup={{this.setupEditor}}
+            @forceEditorMode={{this.writingBox.forcedMode}}
+            @extraButtons={{this.addUploadButton}}
+            @categoryId={{@categoryId}}
+            @disabled={{@disabled}}
+            @showLink={{true}}
+            @textAreaId={{@fieldId}}
+            class="npn-field__editor"
+          />
+        {{/if}}
         {{! Hidden picker the toolbar upload button opens. }}
         <input
           type="file"

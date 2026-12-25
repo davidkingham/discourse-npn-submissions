@@ -38,6 +38,11 @@ selector (enter text / upload a metadata screenshot / both) and quick templates,
 a once-per-local-day submission limit, managed-category composer blocking, and an
 admin troubleshooting dashboard.
 
+There is always a box to write in. Discourse loads its rich editor as a separate
+file, and on a bad connection that file can get lost. The form then shows the
+plain Markdown box instead, with one line that says so. The member's own choice
+of editor stays as it is.
+
 ## Installation
 
 Standard Discourse plugin install:

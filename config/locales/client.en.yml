@@ -217,6 +217,8 @@ en:
         save_draft: "Save draft"
         submit: "Submit for Critique"
         markdown_supported: "Markdown, links, and @mentions are supported."
+        # Above the first plain box, when the rich editor couldn't be loaded.
+        plain_editor: "The usual writing box didn't load. This plain one does the same job."
 
         toolbar:
           label: "Field formatting tools"
