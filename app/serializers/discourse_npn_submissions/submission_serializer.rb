@@ -34,6 +34,10 @@ module DiscourseNpnSubmissions
       DraftStore::RESUMABLE_STATUSES.include?(object.status)
     end
 
+    def missing_files
+      object.missing_files(scope.user)
+    end
+
     # Hydrated uploads so a draft can be reloaded into the form with its
     # thumbnails intact — the raw `data.images` only stores upload ids/notes.
     def images

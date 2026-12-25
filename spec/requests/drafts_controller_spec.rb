@@ -177,6 +177,21 @@ describe DiscourseNpnSubmissions::DraftsController do
         expect(all_missing_files).to eq([{ "count" => 2, "notes" => ["Fog"] }])
       end
 
+      it "counts a file that isn't there for this member" do
+        photograph = Fabricate(:upload, user: other_user)
+        create("image", { "images" => [{ "upload_id" => photograph.id, "note" => "Fog" }] })
+        expect(all_missing_files).to eq([{ "count" => 1, "notes" => ["Fog"] }])
+
+        UserUpload.create!(upload: photograph, user: user)
+        expect(all_missing_files).to eq([nil])
+      end
+
+      it "counts nothing where a number should be and isn't" do
+        data = { "metadata_screenshot_upload_id" => [upload.id] }
+        create("image", { **data, "images" => [{ "upload_id" => { "id" => 1 }, "note" => "" }] })
+        expect(all_missing_files).to eq([nil])
+      end
+
       it "says nothing when they are all there" do
         data = {
           "images" => [{ "upload_id" => upload.id, "note" => "" }],

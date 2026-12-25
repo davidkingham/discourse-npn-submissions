@@ -295,18 +295,19 @@ module DiscourseNpnSubmissions
     end
 
     # What a form can't show when it opens this draft, because the forum no longer
-    # has the files: how many they are, and the notes that belonged to them.
-    # nil when they are all there. The pictures of a hang aren't among them,
-    # since the form draws those again.
-    def missing_files
-      notes_by_id = single_file_keys.to_h { |key| [data[key].to_i, ""] }
+    # has the files or `user` can't use them: how many they are, and the notes that
+    # belonged to them. nil when they are all there. The pictures of a hang aren't
+    # among them, since the form draws those again.
+    def missing_files(user)
+      notes_by_id = single_file_keys.to_h { |key| [data[key].to_s.to_i, ""] }
       if !project? || project_method == "images"
         (Array.wrap(image_data) + Array.wrap(data["alternates"]))
           .grep(Hash)
-          .each { |entry| notes_by_id[entry["upload_id"].to_i] = entry["note"].to_s.strip }
+          .each { |entry| notes_by_id[entry["upload_id"].to_s.to_i] = entry["note"].to_s.strip }
       end
       notes_by_id.select! { |id, _| id.positive? }
-      gone = notes_by_id.except(*Upload.where(id: notes_by_id.keys).pluck(:id))
+      there = Submitter.accessible_uploads(user, Upload.where(id: notes_by_id.keys))
+      gone = notes_by_id.except(*there.map(&:id))
 
       in_text = data.to_json.scan(%r{upload://([a-zA-Z0-9]+)}).flatten.uniq
       in_text = in_text.filter_map { |name| Upload.sha1_from_base62_encoded(name) }
