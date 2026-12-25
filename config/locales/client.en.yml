@@ -22,6 +22,24 @@ en:
           reaction:
             title: "Reaction"
             description: "Quick first impressions and gut reactions."
+      topic_preview:
+        heading:
+          one: "%{count} critique from an NPN member"
+          other: "%{count} critiques from NPN members"
+        heading_none: "Critiques are for members"
+        first_reply_within_hour: "The first one came within an hour of this being posted."
+        first_reply_hours:
+          one: "The first one came about an hour after this was posted."
+          other: "The first one came %{count} hours after this was posted."
+        body: "Critiques are for members."
+        trial: "Start a 14-day trial"
+        sign_in: "Sign in"
+        member_hub: "Open your Member Hub"
+        more: "See how critique works"
+      hide_from_visitors:
+        title: "Visitors and search engines"
+        label: "Keep my topics for members only"
+        instructions: "When you post for critique, people who aren't members can see your photograph and what you wrote about it, and search engines can list that page. They never see the critiques. Tick this to keep your topics away from them. Search engines can take a few weeks to drop a page they already have."
       guest:
         title: "Sign in to post"
         body: "Posting on NPN is for members. If you're a member, sign in to continue. If you're new here, you can start a 14-day trial."

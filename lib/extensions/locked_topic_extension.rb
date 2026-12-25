@@ -47,16 +47,39 @@ module DiscourseNpnSubmissions
       TopicQuery.new(nil, topic_ids: [topic.id], no_definitions:).latest_results.exists? &&
         Nokogiri::HTML5.fragment(topic.first_post&.cooked).at_css(".spoiler img").nil?
     end
-    private_class_method :listed_for_guests?
   end
 
   module LockedTopicExtension
+    def npn_preview?
+      !!@npn_preview
+    end
+
     def check_and_raise_exceptions(skip_staff_action)
-      super
-    rescue ::CategoryLockdown::NoAccessLocked
-      # Category Lockdown sets this mark when it shows a topic.
-      raise if ::RequestStore.store[:is_crawler]
-      raise LockedTopic.for(@topic) || $!
+      begin
+        super
+        # Category Lockdown lets a locked topic through for anything it takes for a search engine,
+        # and that mark can be left over from an earlier request. With previews on, this decides.
+        return if !TopicPreview.locked?(@guardian, @topic)
+      rescue ::CategoryLockdown::NoAccessLocked => e
+        locked_out = e
+      end
+
+      if TopicPreview.enabled?
+        return @npn_preview = true if TopicPreview.shown?(@topic)
+      elsif ::RequestStore.store[:is_crawler]
+        # Category Lockdown sets this mark when it shows a topic.
+        raise locked_out
+      end
+
+      raise LockedTopic.for(@topic) || locked_out || ::CategoryLockdown::NoAccessLocked.new
+    end
+
+    private
+
+    # A preview is the first post alone. Every way a topic loads its posts goes through here, so
+    # the page, its print and feed forms and a request for posts by id all leave the replies out.
+    def apply_default_scope(scope)
+      npn_preview? ? super.where("posts.post_number = 1") : super
     end
   end
 

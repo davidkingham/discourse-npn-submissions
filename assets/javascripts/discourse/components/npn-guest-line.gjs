@@ -12,6 +12,8 @@ export default class NpnGuestLine extends Component {
       !currentUser &&
       post?.post_number === 1 &&
       post.topic?.archetype === "regular" &&
+      // The preview panel says the same thing there.
+      !post.topic.npn_preview &&
       !!siteSettings.npn_submissions_guest_line?.trim()
     );
   }

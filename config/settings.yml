@@ -167,6 +167,17 @@ plugins:
     default: "https://www.naturephotographers.network/pricing/?from=forum-topic"
     client: true
 
+  npn_submissions_topic_preview_enabled:
+    default: false
+    client: true
+
+  npn_submissions_topic_preview_search_engines:
+    default: true
+
+  npn_submissions_topic_preview_more_url:
+    default: "https://www.naturephotographers.network/how-critique-works/?from=forum-topic"
+    client: true
+
   npn_submissions_member_hub_url:
     default: "https://www.naturephotographers.network/auth/sign-in/"
     client: true

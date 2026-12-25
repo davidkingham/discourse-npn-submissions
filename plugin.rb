@@ -96,9 +96,68 @@ after_initialize do
   if defined?(::CategoryLockdown::NoAccessLocked)
     require_relative "lib/extensions/locked_topic_extension"
 
+    require_relative "lib/discourse_npn_submissions/topic_preview"
+    require_relative "lib/extensions/topic_preview_extension"
+
     reloadable_patch do |plugin|
       TopicView.prepend(DiscourseNpnSubmissions::LockedTopicExtension)
       SessionController.prepend(DiscourseNpnSubmissions::LockedTopicSignInExtension)
+      LatestPostsQuery.prepend(DiscourseNpnSubmissions::TopicPreviewExtension::LatestPosts)
+      Search.prepend(DiscourseNpnSubmissions::TopicPreviewExtension::SearchPosts)
+      TopicQuery.prepend(DiscourseNpnSubmissions::TopicPreviewExtension::TopicLists)
+    end
+
+    preview = DiscourseNpnSubmissions::TopicPreview
+
+    register_user_custom_field_type(preview::OPT_OUT_FIELD, :boolean)
+    register_editable_user_custom_field(preview::OPT_OUT_FIELD)
+
+    # Only on a member's own details, and for staff.
+    add_to_serializer(
+      :user,
+      :npn_hide_from_visitors,
+      include_condition: -> { scope.user&.id == object.id || scope.is_staff? },
+    ) { !!object.custom_fields[preview::OPT_OUT_FIELD] }
+
+    add_to_serializer(:topic_view, :npn_preview, include_condition: -> { object.npn_preview? }) do
+      preview.summary(object.topic)
+    end
+
+    # The same words for readers whose page is plain HTML, search engines among them.
+    register_html_builder("server:topic-show-after-posts-crawler") do |controller|
+      topic_view = controller.instance_variable_get(:@topic_view)
+      next if !topic_view&.npn_preview?
+
+      count = preview.summary(topic_view.topic)[:reply_count]
+      if count > 0
+        heading = I18n.t("npn_submissions.topic_preview.heading", count:)
+        body = I18n.t("npn_submissions.topic_preview.body")
+      else
+        heading = I18n.t("npn_submissions.topic_preview.heading_none")
+      end
+      line = SiteSetting.npn_submissions_guest_line.to_s.strip
+      url = SiteSetting.npn_submissions_trial_url.to_s.strip
+      link =
+        if url.present?
+          label = ERB::Util.html_escape(I18n.t("npn_submissions.topic_preview.trial"))
+          %(<p><a href="#{ERB::Util.html_escape(url)}">#{label}</a></p>)
+        end
+
+      <<~HTML.html_safe
+        <div class="npn-preview-panel">
+          <h2>#{ERB::Util.html_escape(heading)}</h2>
+          <p>#{ERB::Util.html_escape([body, line].reject(&:blank?).join(" "))}</p>
+          #{link}
+        </div>
+      HTML
+    end
+
+    register_html_builder("server:before-head-close-crawler") do |controller|
+      next if SiteSetting.npn_submissions_topic_preview_search_engines
+      next if !controller.instance_of?(::TopicsController)
+      next if !controller.instance_variable_get(:@topic_view)&.npn_preview?
+
+      '<meta name="robots" content="noindex">'
     end
 
     rescue_from(DiscourseNpnSubmissions::LockedTopic) do |locked|

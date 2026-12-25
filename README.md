@@ -479,6 +479,34 @@ The forum's own Log in button works as it does without this plugin.
 Other addresses, members and search engines are left alone. Without the lockdown
 plugin this does nothing. See `lib/extensions/locked_topic_extension.rb`.
 
+### Preview instead of the redirect
+
+With `npn_submissions_topic_preview_enabled` on, a reader without a membership
+stays on the forum and gets the first post of the topic, with a panel under it
+that says how many critiques there are and how to join. The replies are left out
+on the server. They aren't in the page, its print form, its feed, the embed, the
+latest posts feed or search results.
+
+| Setting | What it does |
+| --- | --- |
+| `npn_submissions_topic_preview_enabled` | Turns previews on. Off by default, and off means everything above works as before. |
+| `npn_submissions_topic_preview_search_engines` | On: search engines may index the preview pages. Off: the pages carry `noindex`. |
+| `npn_submissions_topic_preview_more_url` | The "See how critique works" link in the panel. |
+
+Search engines get the same preview as people. Turn
+`category_lockdown_allow_crawlers` off when you turn previews on, so that
+Category Lockdown stops marking the page as paywalled content.
+
+A topic that guests can't find in the topic lists, or whose photograph is
+blurred, keeps the redirect.
+
+Members can keep their own topics out of it at Preferences → Profile →
+"Keep my topics for members only" (user custom field `npn_hide_from_visitors`).
+Those topics keep the redirect, and readers without a membership no longer find
+them in topic lists, the latest posts feed or search.
+
+See `lib/discourse_npn_submissions/topic_preview.rb`.
+
 ## Admin dashboard
 
 **Admin → Plugins → NPN Submissions** (admin-only; moderators have no access).
