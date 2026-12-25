@@ -127,7 +127,9 @@ acceptance("NPN Submissions | Submit | no form opens", function (needs) {
     await visit("/submit?type=image");
     assert.dom(".npn-guest-notice__title").isFocused();
     assert.false(
-      document.title.includes(i18n(`npn_submissions.${TITLES["image&form=new"]}`))
+      document.title.includes(
+        i18n(`npn_submissions.${TITLES["image&form=new"]}`)
+      )
     );
   });
 });

@@ -131,7 +131,11 @@ module("Unit | Lib | npn-draft-autosaver", function (hooks) {
 
     this.autosaver.opened({ id: 8 });
     await save("Ferns");
-    assert.deepEqual(heard(), [words("saved_now")], "the first in another draft");
+    assert.deepEqual(
+      heard(),
+      [words("saved_now")],
+      "the first in another draft"
+    );
 
     before += heard().length;
     this.type("Reeds and rain");
