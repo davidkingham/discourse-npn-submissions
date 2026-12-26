@@ -338,6 +338,17 @@ describe "What a reader without a membership gets from a locked topic" do
       expect(found("quokkaword", member)).to eq([critique.id])
     end
 
+    it "finds every message of a reader without a membership" do
+      opt_out!
+      message = Fabricate(:private_message_topic, user: member, recipient: other_user)
+      { "echidnaword" => member, "bandicootword" => other_user }.each do |word, writer|
+        post = Fabricate(:post, topic: message, user: writer, raw: "A letter about the #{word}")
+        SearchIndexer.index(post, force: true)
+
+        expect(found("#{word} in:messages", other_user)).to eq([post.id])
+      end
+    end
+
     it "doesn't find the first post when its author opted out" do
       opt_out!
 

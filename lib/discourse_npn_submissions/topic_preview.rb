@@ -77,13 +77,14 @@ module DiscourseNpnSubmissions
     end
 
     # For a query of posts joined to `topics`: drops the replies in locked categories, and every
-    # post of a topic whose author opted out.
+    # post of a topic whose author opted out. A message has no category, and in SQL that is neither
+    # in the list nor outside it, so messages are named.
     def self.without_hidden_posts(posts, guardian)
       ids = locked_category_ids(guardian)
       return posts if ids.empty?
 
       posts.where.not(<<~SQL, ids)
-        topics.category_id IN (?)
+        topics.category_id IS NOT NULL AND topics.category_id IN (?)
         AND (posts.post_number > 1 OR topics.user_id IN (#{OPTED_OUT_USER_IDS_SQL}))
       SQL
     end
@@ -94,7 +95,8 @@ module DiscourseNpnSubmissions
       return topics if ids.empty?
 
       topics.where.not(<<~SQL, ids)
-        topics.category_id IN (?) AND topics.user_id IN (#{OPTED_OUT_USER_IDS_SQL})
+        topics.category_id IS NOT NULL AND topics.category_id IN (?)
+        AND topics.user_id IN (#{OPTED_OUT_USER_IDS_SQL})
       SQL
     end
 
