@@ -3069,3 +3069,87 @@ body.npn-wall-walk-open {
   --d-post-control-text-color: var(--primary-high);
   --d-button-flat-icon-color: var(--primary-high);
 }
+
+// The panel under the first post of a topic that a reader without a
+// membership gets as a preview (npn-preview-panel.gjs).
+.npn-preview-panel {
+  box-sizing: border-box;
+  max-width: calc(
+    var(--topic-avatar-width) + var(--topic-body-width) +
+      (var(--topic-body-width-padding) * 2)
+  );
+  margin: 1.5em 0 3em;
+  padding: 1.75em 2em 2em;
+  border: 1px solid var(--content-border-color);
+  border-top: 3px solid var(--tertiary);
+  border-radius: var(--d-border-radius);
+  background: var(--secondary);
+  overflow-wrap: anywhere;
+
+  &__heading {
+    margin: 0 0 0.15em;
+    font-size: var(--font-up-3);
+    line-height: 1.25;
+  }
+
+  &__first-reply {
+    margin: 0 0 1.1em;
+    color: var(--primary-medium);
+  }
+
+  &__body {
+    max-width: 34em;
+    margin: 0 0 1.4em;
+    font-size: var(--font-up-1);
+    line-height: 1.5;
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75em;
+    align-items: center;
+
+    .btn {
+      padding: 0.6em 1.1em;
+      font-size: var(--font-up-1);
+    }
+  }
+
+  &__more {
+    display: inline-block;
+    margin-top: 1.25em;
+    color: var(--primary-high);
+    text-decoration: underline;
+  }
+
+  @media (width <= 600px) {
+    margin-bottom: 2em;
+    padding: 1.25em 1.1em 1.5em;
+
+    &__actions .btn {
+      flex: 1 1 100%;
+      justify-content: center;
+    }
+  }
+
+  @media print {
+    display: none;
+  }
+}
+
+// A preview has one post, so the parts of the page that count and walk
+// through replies have nothing to show.
+body:has(.npn-preview-panel) {
+  .topic-map,
+  .topic-navigation,
+  .topic-footer-main-buttons,
+  .topic-post nav.post-controls {
+    display: none;
+  }
+}
+
+.npn-hide-from-visitors__saved {
+  margin-top: 0.5em;
+  color: var(--success);
+}

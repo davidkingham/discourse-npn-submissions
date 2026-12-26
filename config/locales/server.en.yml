@@ -11,6 +11,13 @@ en:
       edit_not_allowed: "You can't edit this post any more."
       unsupported_colour_profile: "This image uses the %{profile} colour profile, which does not display reliably on the web. Export it in sRGB and upload it again."
       images_locked: "Images can't be changed after someone else has replied, since their critiques refer to them. Text and tags can still be edited."
+    topic_preview:
+      heading:
+        one: "%{count} critique from an NPN member"
+        other: "%{count} critiques from NPN members"
+      heading_none: "Critiques are for members"
+      body: "Critiques are for members."
+      trial: "Start a 14-day trial"
   site_settings:
     npn_submissions_enabled: "Enable the NPN submissions plugin."
     npn_submissions_allowed_groups: "Groups whose members may use the submission flows. Admins can always submit."
@@ -45,6 +52,9 @@ en:
     npn_submissions_trial_url: 'Where the "Start a 14-day trial" button sends visitors who open /submit without signing in. Leave blank to show only the Sign in button.'
     npn_submissions_guest_line: "The line under the first post of every topic, shown only to people who aren't signed in. Keep the price, the trial length and the card wording the same as on the Pricing page. Clear it to remove the line."
     npn_submissions_guest_line_url: 'Where "See what''s included" at the end of that line goes. The ?from=forum-topic part lets Google Analytics count the visits that start there. Leave blank to show the line without a link.'
+    npn_submissions_topic_preview_enabled: "Show readers without a membership the first post of a topic in a category that Category Lockdown locks, with a panel about joining, instead of sending them to the category's redirect address. The replies are never sent to them. Turn category_lockdown_allow_crawlers off when you turn this on. Off: locked topics work as they did before."
+    npn_submissions_topic_preview_search_engines: "Let search engines index the preview pages. Off: the preview pages ask search engines not to index them. Visitors still see them."
+    npn_submissions_topic_preview_more_url: 'Where "See how critique works" in the preview panel goes. Leave blank to leave the link out.'
     npn_submissions_member_hub_url: 'Where the "Open your Member Hub" button sends signed-in accounts that open /submit without posting rights (free accounts, lapsed members, Nature Vision-only subscribers). The default signs them in on the main site and lands on the Member Hub, which shows each account its own next step. Leave blank to show only "You don''t have permission to submit critiques."'
     npn_submissions_weekly_challenge_api_url: "Fallback only. When the discourse-npn-weekly-challenge plugin is enabled, the current challenge is read from its list and this can stay empty. Otherwise: a WordPress-shaped REST URL returning the current Weekly Challenge (id, link, acf.wc_title, acf.wc_dates, acf.wc_description), fetched server-side and cached."
     npn_submissions_weekly_challenge_cache_minutes: "How long (minutes) to cache the Weekly Challenge data fetched from the fallback URL."
