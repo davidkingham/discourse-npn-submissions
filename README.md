@@ -520,14 +520,16 @@ latest posts feed or search results. That reader can't reply either.
 | `npn_submissions_topic_preview_search_engines` | On: search engines may index the preview pages. Off: the pages carry `noindex`. |
 | `npn_submissions_topic_preview_more_url` | The "See how critique works" link in the panel. |
 
-Search engines get the same preview as people. Turn
-`category_lockdown_allow_crawlers` off when you turn previews on, so that
-Category Lockdown stops marking the page as paywalled content.
+Search engines get the same preview as people. Turn previews on first and
+`category_lockdown_allow_crawlers` off after it, so that Category Lockdown stops
+marking the page as paywalled content. To go back, turn that setting on first and
+previews off after it. While both are off, search engines are sent away from the
+critiques.
 
 Only the topics in the categories set in `npn_submissions_critique_category_id`
 and `npn_submissions_project_category_id` have a preview. The topics in every
-other locked category keep the redirect, for search engines too. So does a topic
-that guests can't find in the topic lists, or whose photograph is blurred.
+other locked category lead to the redirect, for search engines too. So does a
+topic that guests can't find in the topic lists, or whose photograph is blurred.
 
 Members can keep their own topics out of it at Preferences → Profile →
 "Keep my topics for members only" (user custom field `npn_hide_from_visitors`).
@@ -536,8 +538,8 @@ Those topics keep the redirect, and readers without a membership no longer find
 them in topic lists, the latest posts feed or search. They also leave
 `/categories`, the "similar topics" of the composer, the sitemaps, and the page
 for an address that doesn't exist. Discourse keeps that page's list for ten
-minutes. The title still shows where someone linked to the topic, and on its
-author's profile.
+minutes. The title still shows where someone linked to the topic, and on the
+profiles of its author and of those who wrote in it.
 
 See `lib/discourse_npn_submissions/topic_preview.rb`.
 
