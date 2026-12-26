@@ -3178,8 +3178,9 @@ body.npn-wall-walk-open {
 }
 
 // A preview has one post, so the parts of the page that count and walk
-// through replies have nothing to show.
-body:has(.npn-preview-panel) {
+// through replies have nothing to show. The id is there because Discourse's own
+// rules for them are more specific than a class.
+body:has(.npn-preview-panel) :is(#main-outlet, .mobile-tab-bar__views) {
   .topic-map,
   .topic-navigation,
   .topic-footer-main-buttons,

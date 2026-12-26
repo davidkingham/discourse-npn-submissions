@@ -512,7 +512,7 @@ stays on the forum and gets the first post of a photograph or project topic, wit
 a panel under it
 that says how many critiques there are and how to join. The replies are left out
 on the server. They aren't in the page, its print form, its feed, the embed, the
-latest posts feed or search results.
+latest posts feed or search results. That reader can't reply either.
 
 | Setting | What it does |
 | --- | --- |

@@ -73,6 +73,33 @@ describe "What a reader without a membership gets from a locked topic" do
       expect_no_critiques
     end
 
+    it "takes no reply from a reader without a membership" do
+      sign_in(other_user)
+      expect(topic_json["details"]).not_to have_key("can_create_post")
+
+      post "/posts.json", params: { raw: "A reply from outside the group", topic_id: topic.id }
+      expect(response.status).to eq(403).or eq(422)
+      expect(topic.posts.count).to eq(3)
+
+      post "/posts.json", params: { raw: "A reply to an open topic", topic_id: open_topic.id }
+      expect(response.status).to eq(200)
+    end
+
+    it "leaves a moderator who isn't a member the edits they could make" do
+      guardian = Guardian.new(Fabricate(:moderator))
+
+      expect(guardian.can_edit_post?(photograph)).to eq(true)
+      expect(guardian.can_edit_topic?(topic)).to eq(true)
+    end
+
+    it "takes replies from a member" do
+      sign_in(critic)
+      expect(topic_json["details"]["can_create_post"]).to eq(true)
+
+      post "/posts.json", params: { raw: "One more thought on the sky", topic_id: topic.id }
+      expect(response.status).to eq(200)
+    end
+
     it "is whole for a member" do
       sign_in(critic)
       json = topic_json
