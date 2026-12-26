@@ -505,7 +505,8 @@ plugin this does nothing. See `lib/extensions/locked_topic_extension.rb`.
 ### Preview instead of the redirect
 
 With `npn_submissions_topic_preview_enabled` on, a reader without a membership
-stays on the forum and gets the first post of the topic, with a panel under it
+stays on the forum and gets the first post of a photograph or project topic, with
+a panel under it
 that says how many critiques there are and how to join. The replies are left out
 on the server. They aren't in the page, its print form, its feed, the embed, the
 latest posts feed or search results.
@@ -520,8 +521,10 @@ Search engines get the same preview as people. Turn
 `category_lockdown_allow_crawlers` off when you turn previews on, so that
 Category Lockdown stops marking the page as paywalled content.
 
-A topic that guests can't find in the topic lists, or whose photograph is
-blurred, keeps the redirect.
+Only the topics in the categories set in `npn_submissions_critique_category_id`
+and `npn_submissions_project_category_id` have a preview. The topics in every
+other locked category keep the redirect, for search engines too. So does a topic
+that guests can't find in the topic lists, or whose photograph is blurred.
 
 Members can keep their own topics out of it at Preferences → Profile →
 "Keep my topics for members only" (user custom field `npn_hide_from_visitors`).

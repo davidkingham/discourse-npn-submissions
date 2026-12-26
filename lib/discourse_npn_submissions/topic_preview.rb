@@ -27,10 +27,20 @@ module DiscourseNpnSubmissions
       enabled? && topic.present? && ::CategoryLockdown.is_locked(guardian, topic)
     end
 
-    # A topic that guests can't find in the topic lists, or whose photograph is blurred, keeps
-    # the answer it had before: the reader is sent away.
+    # The categories the forms post photographs and projects to. Every other locked category keeps
+    # the answer it had before previews: its first posts are for members too.
+    def self.category_ids
+      [
+        SiteSetting.npn_submissions_critique_category_id,
+        SiteSetting.npn_submissions_project_category_id,
+      ].map(&:to_i).select(&:positive?).uniq
+    end
+
+    # A topic in another category, one that guests can't find in the topic lists, and one whose
+    # photograph is blurred keep the answer they had before: the reader is sent away.
     def self.shown?(topic)
-      !opted_out?(topic.user_id) && LockedTopic.listed_for_guests?(topic)
+      category_ids.include?(topic.category_id) && !opted_out?(topic.user_id) &&
+        LockedTopic.listed_for_guests?(topic)
     rescue StandardError => e
       Discourse.warn_exception(e, message: "Couldn't decide on a preview for topic #{topic.id}")
       false

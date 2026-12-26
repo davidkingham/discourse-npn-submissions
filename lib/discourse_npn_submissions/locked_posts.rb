@@ -85,9 +85,10 @@ module DiscourseNpnSubmissions
       previews? && locked?(guardian, topic) && TopicPreview.opted_out?(topic.user_id)
     end
 
-    # The same as `preview?` for a query: the first posts of the topics that guests
-    # find in the topic lists, which leave out the authors who opted out. A post
-    # with anything blurred in it isn't one of them here.
+    # The same as `preview?` for a query: the first posts of the topics in the
+    # categories with previews that guests find in the topic lists, which leave out
+    # the authors who opted out. A post with anything blurred in it isn't one of
+    # them here.
     def preview_sql
       listed =
         TopicQuery
@@ -97,6 +98,7 @@ module DiscourseNpnSubmissions
             no_definitions: !SiteSetting.show_category_definitions_in_topic_lists,
           )
           .latest_results
+          .where(category_id: TopicPreview.category_ids)
           .reorder(nil)
       <<~SQL
         (

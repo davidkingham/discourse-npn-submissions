@@ -36,6 +36,7 @@ describe "What a reader without a membership gets from a locked topic" do
     SiteSetting.category_lockdown_enabled = true
     SiteSetting.npn_submissions_enabled = true
     SiteSetting.npn_submissions_topic_preview_enabled = true
+    SiteSetting.npn_submissions_critique_category_id = members_only.id
   end
 
   def topic_json
@@ -134,11 +135,13 @@ describe "What a reader without a membership gets from a locked topic" do
   end
 
   describe "a topic that keeps the answer it had" do
-    def expect_sent_away
+    let(:url_with_topic) { "#{plain_url}&topic=#{topic.id}" }
+
+    def expect_sent_away(url = plain_url)
       get "#{topic.relative_url}.json"
 
       expect(response.status).to eq(402)
-      expect(response.parsed_body["redirect_url"]).to eq(plain_url)
+      expect(response.parsed_body["redirect_url"]).to eq(url)
     end
 
     it "is one that guests can't find in the lists" do
@@ -168,6 +171,31 @@ describe "What a reader without a membership gets from a locked topic" do
       get topic.relative_url, headers: crawler
 
       expect(response).to redirect_to(plain_url)
+    end
+
+    it "is one in a locked category that isn't for critiques or projects" do
+      SiteSetting.npn_submissions_critique_category_id = open_topic.category_id
+
+      expect_sent_away(url_with_topic)
+
+      [true, false].each do |allowed|
+        SiteSetting.category_lockdown_allow_crawlers = allowed
+        get topic.relative_url, headers: crawler
+        expect(response).to redirect_to(url_with_topic)
+      end
+    end
+
+    it "isn't one in the category for projects" do
+      SiteSetting.npn_submissions_critique_category_id = ""
+      SiteSetting.npn_submissions_project_category_id = members_only.id
+
+      expect(topic_json["post_stream"]["stream"]).to eq([photograph.id])
+    end
+
+    it "is every locked topic while no category is set" do
+      SiteSetting.npn_submissions_critique_category_id = ""
+
+      expect_sent_away(url_with_topic)
     end
 
     it "is every locked topic while previews are off" do

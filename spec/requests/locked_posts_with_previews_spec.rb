@@ -50,6 +50,7 @@ describe "Previews of topics in a category that Category Lockdown locks" do
   before do
     SiteSetting.npn_submissions_enabled = true
     SiteSetting.npn_submissions_topic_preview_enabled = true
+    SiteSetting.npn_submissions_critique_category_id = category.id
     SiteSetting.category_lockdown_enabled = true
     SiteSetting.category_lockdown_allow_crawlers = true
     category.custom_fields["lockdown_enabled"] = "true"
@@ -206,6 +207,13 @@ describe "Previews of topics in a category that Category Lockdown locks" do
     expect(answer_to(guest, "/search.json?q=lighthouse")).to include("Lighthouse")
 
     first_post.update_columns(cooked: saved)
+    expect(answer_to(guest, "/posts.json")).to include("quokka")
+
+    SiteSetting.npn_submissions_critique_category_id = Fabricate(:category).id
+    no_preview.call
+    expect(answer_to(guest, "/search.json?q=lighthouse")).to include("Lighthouse")
+
+    SiteSetting.npn_submissions_critique_category_id = category.id
     expect(answer_to(guest, "/posts.json")).to include("quokka")
     opt_out!
     no_preview.call
