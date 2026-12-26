@@ -98,10 +98,15 @@ module DiscourseNpnSubmissions
       SQL
     end
 
-    # What the panel under the first post says about the replies the reader can't see.
+    # What the panel under the first post says about the replies the reader can't see. It calls them
+    # critiques, so the photographer's own answers don't count.
     def self.summary(topic)
       replies =
-        topic.posts.where(post_type: Post.types[:regular], hidden: false).where("post_number > 1")
+        topic
+          .posts
+          .where(post_type: Post.types[:regular], hidden: false)
+          .where("post_number > 1")
+          .where.not(user_id: topic.user_id)
       first_reply_at = replies.minimum(:created_at)
 
       {

@@ -66,6 +66,18 @@ describe "What a reader without a membership gets from a locked topic" do
       expect_no_critiques
     end
 
+    it "doesn't count the photographer's own answers as critiques" do
+      freeze_time(topic.created_at + 10.minutes)
+      Fabricate(:post, topic: topic, user: member, raw: "Thank you both, I'll try that")
+      critique.update_columns(created_at: topic.created_at + 3.hours)
+      second_critique.update_columns(created_at: topic.created_at + 5.hours)
+
+      expect(topic_json["npn_preview"]).to eq(
+        "reply_count" => 2,
+        "first_reply_after" => 3.hours.to_i,
+      )
+    end
+
     it "is the first post alone for a signed-in reader without a membership" do
       sign_in(other_user)
 
@@ -138,6 +150,18 @@ describe "What a reader without a membership gets from a locked topic" do
 
         expect_no_critiques
       end
+    end
+
+    it "offers the trial on the print page to guests alone" do
+      SiteSetting.npn_submissions_trial_url = "https://members.example.com/checkout"
+
+      get "#{topic.relative_url}/print"
+      expect(response.body).to include('<a href="https://members.example.com/checkout">')
+
+      sign_in(other_user)
+      get "#{topic.relative_url}/print"
+      expect(response.body).to include("2 critiques from NPN members")
+      expect(response.body).not_to include('<a href="https://members.example.com/checkout">')
     end
 
     it "doesn't hand out a critique asked for by its id or number" do

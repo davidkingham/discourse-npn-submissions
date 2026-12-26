@@ -181,8 +181,11 @@ after_initialize do
       else
         heading = I18n.t("npn_submissions.topic_preview.heading_none")
       end
-      line = SiteSetting.npn_submissions_guest_line.to_s.strip
-      url = SiteSetting.npn_submissions_trial_url.to_s.strip
+      # The print page is one of these, and someone signed in may have had their trial.
+      if !topic_view.guardian.authenticated?
+        line = SiteSetting.npn_submissions_guest_line.to_s.strip
+        url = SiteSetting.npn_submissions_trial_url.to_s.strip
+      end
       link =
         if url.present?
           label = ERB::Util.html_escape(I18n.t("npn_submissions.topic_preview.trial"))
