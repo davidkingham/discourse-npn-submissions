@@ -21,10 +21,12 @@ module DiscourseNpnSubmissions
     # in assets/javascripts/discourse/lib/npn-colour-profile.js, which gives
     # the member the same answer before the file is sent.
     #   sRGB:       "sRGB IEC61966-2.1", "sRGB built-in", "TINYsRGB", "Nikon
-    #               sRGB 4.0.0.3001", and the compact "c2" some exporters embed
-    #   Adobe RGB:  "Adobe RGB (1998)", "Nikon Adobe RGB 4.0.0.3001"
-    #   Display P3: "Display P3", "Apple Wide Color Sharing Profile"
-    ACCEPTED = /srgb|\Ac2\z|adobe\s*rgb|display\s*p3|apple wide color/i
+    #               sRGB 4.0.0.3001", and the compact "c2", "uRGB" and "nRGB"
+    #               some exporters embed
+    #   Adobe RGB:  "Adobe RGB (1998)", "Nikon Adobe RGB 4.0.0.3001", compact "A98C"
+    #   Display P3: "Display P3", "Apple Wide Color Sharing Profile", and the
+    #               compact "uP3C", "sP3C", "uP3" and "sP3"
+    ACCEPTED = /srgb|\A(?:c2|[un]rgb|a98c|[us]p3c?)\z|adobe\s*rgb|display\s*p3|apple wide color/i
 
     # True for no profile, a grayscale profile, or one of the ACCEPTED names.
     # `profile` is what `read` returns.

@@ -167,6 +167,11 @@ module("Unit | Lib | npn-colour-profile", function () {
       "sRGB IEC61966-2.1",
       "sRGB built-in",
       "c2",
+      "uRGB",
+      "nRGB",
+      "A98C",
+      "uP3C",
+      "sP3C",
       "Adobe RGB (1998)",
       "Nikon Adobe RGB 4.0.0.3001",
       "Display P3",
@@ -175,9 +180,11 @@ module("Unit | Lib | npn-colour-profile", function () {
       assert.true(profileIsAccepted({ name, space: "RGB" }), name);
     });
 
-    ["ProPhoto RGB", "Generic RGB Profile", "Color LCD"].forEach((name) => {
-      assert.false(profileIsAccepted({ name, space: "RGB" }), name);
-    });
+    ["ProPhoto RGB", "Generic RGB Profile", "Color LCD", "Pro uRGB"].forEach(
+      (name) => {
+        assert.false(profileIsAccepted({ name, space: "RGB" }), name);
+      }
+    );
 
     assert.false(
       profileIsAccepted({ name: "U.S. Web Coated (SWOP) v2", space: "CMYK" }),
