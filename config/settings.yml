@@ -92,6 +92,10 @@ plugins:
     default: true
     client: true
 
+  npn_submissions_tidy_photograph_details:
+    default: true
+    client: false
+
   npn_submissions_enforce_daily_limit:
     default: true
     client: true
