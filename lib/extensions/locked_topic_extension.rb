@@ -88,6 +88,11 @@ module DiscourseNpnSubmissions
       raise LockedTopic.for(@topic, @user) || locked_out || ::CategoryLockdown::NoAccessLocked.new
     end
 
+    # Who wrote in the topic, and how often. Discourse counts them past the scope below.
+    def post_counts_by_user
+      npn_preview? ? {} : super
+    end
+
     private
 
     # A preview is the first post alone. Every way a topic loads its posts goes through here, so

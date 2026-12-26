@@ -112,6 +112,16 @@ describe "What a reader without a membership gets from a locked topic" do
       expect(response.status).to eq(200)
     end
 
+    it "doesn't say who wrote in it, and how often" do
+      participants = -> do
+        topic_json["details"].fetch("participants", []).map { |user| user["id"] }
+      end
+      expect(participants.call).to eq([])
+
+      sign_in(member)
+      expect(participants.call).to contain_exactly(member.id, critic.id)
+    end
+
     it "is whole for a member" do
       sign_in(critic)
       json = topic_json
