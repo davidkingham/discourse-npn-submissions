@@ -372,6 +372,68 @@ describe "What a reader without a membership gets from a locked topic" do
     end
   end
 
+  describe "other places that name topics" do
+    let(:title) { "Otterword at the bend of the river" }
+
+    before do
+      topic.update!(title:)
+      members_only.update!(num_featured_topics: 3)
+      CategoryFeaturedTopic.feature_topics
+      SiteSetting.enable_sitemap = true
+      SiteSetting.minimum_topics_similar = 0
+      SearchIndexer.enable
+      SearchIndexer.index(topic, force: true)
+      Discourse.cache.clear
+    end
+
+    def answers(from = nil)
+      sign_in(from) if from
+      {
+        "/no-such-page" => 404,
+        "/categories.json" => 200,
+        "/sitemap_recent.xml" => 200,
+        "/news.xml" => 200,
+        "/topics/similar_to.json?title=#{CGI.escape(title)}&raw=otterword" => 200,
+      }.to_h do |address, status|
+        get address
+        expect(response.status).to eq(status)
+        [address, response.body.match?(/otterword/i)]
+      end
+    end
+
+    it "have the topic for a guest" do
+      expect(answers.values).to all(eq(true))
+    end
+
+    it "leave it out when its author opted out" do
+      opt_out!
+
+      expect(answers.values).to all(eq(false))
+    end
+
+    it "leave it out for a signed-in reader without a membership too" do
+      opt_out!
+
+      expect(answers(other_user).values).to all(eq(false))
+    end
+
+    it "keep it for members, but not where all readers get the same list" do
+      opt_out!
+
+      expect(answers(critic).select { |_, named| named }.keys).to contain_exactly(
+        "/categories.json",
+        a_string_starting_with("/topics/similar_to.json"),
+      )
+    end
+
+    it "are as they were while previews are off" do
+      SiteSetting.npn_submissions_topic_preview_enabled = false
+      opt_out!
+
+      expect(answers.values).to all(eq(true))
+    end
+  end
+
   describe "the member's choice" do
     it "is theirs to save" do
       sign_in(member)

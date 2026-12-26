@@ -151,9 +151,15 @@ after_initialize do
       LatestPostsQuery.prepend(DiscourseNpnSubmissions::TopicPreviewExtension::LatestPosts)
       Search.prepend(DiscourseNpnSubmissions::TopicPreviewExtension::SearchPosts)
       TopicQuery.prepend(DiscourseNpnSubmissions::TopicPreviewExtension::TopicLists)
+      CategoryList.prepend(DiscourseNpnSubmissions::TopicPreviewExtension::CategoryTopics)
+      Topic.singleton_class.prepend(DiscourseNpnSubmissions::TopicPreviewExtension::Topics)
     end
 
     preview = DiscourseNpnSubmissions::TopicPreview
+
+    register_modifier(:sitemap_topics_query) do |topics|
+      preview.without_hidden_topics(topics, Guardian.new)
+    end
 
     register_user_custom_field_type(preview::OPT_OUT_FIELD, :boolean)
     register_editable_user_custom_field(preview::OPT_OUT_FIELD)

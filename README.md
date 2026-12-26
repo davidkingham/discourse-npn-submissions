@@ -533,7 +533,11 @@ Members can keep their own topics out of it at Preferences → Profile →
 "Keep my topics for members only" (user custom field `npn_hide_from_visitors`).
 The box is there before previews are turned on, so members can choose first.
 Those topics keep the redirect, and readers without a membership no longer find
-them in topic lists, the latest posts feed or search.
+them in topic lists, the latest posts feed or search. They also leave
+`/categories`, the "similar topics" of the composer, the sitemaps, and the page
+for an address that doesn't exist. Discourse keeps that page's list for ten
+minutes. The title still shows where someone linked to the topic, and on its
+author's profile.
 
 See `lib/discourse_npn_submissions/topic_preview.rb`.
 
