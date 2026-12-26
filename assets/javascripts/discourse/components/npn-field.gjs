@@ -158,7 +158,7 @@ export default class NpnField extends Component {
     if (!file || !this.#textManipulation) {
       return;
     }
-    if (refuseUnshownKind(file, this.#uploadServices)) {
+    if (await refuseUnshownKind(file, this.#uploadServices)) {
       return;
     }
     if (refuseOversizedUpload(file, this.#uploadServices)) {

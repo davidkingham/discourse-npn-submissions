@@ -163,7 +163,7 @@ export default class NpnDraftUploads {
     }
     if (
       (!this.places[batch.name].anyKind &&
-        refuseUnshownKind(file, batch.services)) ||
+        (await refuseUnshownKind(file, batch.services))) ||
       refuseOversizedUpload(file, batch.services) ||
       (this.checkColourProfile &&
         (await refuseUnsupportedColourProfile(file, batch.services)))

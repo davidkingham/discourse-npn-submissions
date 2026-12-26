@@ -7,17 +7,31 @@ import { i18n } from "discourse-i18n";
 
 const SHOWN = ["jpg", "jpeg", "png", "gif", "webp"];
 
+// A browser or a phone can leave another name on a JPG, like "photo.jfif" or
+// "IMG_1.HEIC". Discourse goes by the file itself and puts the name right.
+async function isShownInside(file) {
+  try {
+    const bytes = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+    const start = String.fromCharCode(...bytes);
+    return /^(?:\xff\xd8\xff|\x89PNG|GIF8|RIFF[^]{4}WEBP)/.test(start);
+  } catch {
+    return false;
+  }
+}
+
 // Call before uploading a photograph. When NPN can't show this kind of file,
 // tells the member what to do and returns true: the caller must not upload it.
-export function refuseUnshownKind(file, { dialog }) {
-  const extension = file?.name?.match(/\.(\w+)$/)?.[1];
-  if (!extension || SHOWN.includes(extension.toLowerCase())) {
+export async function refuseUnshownKind(file, { dialog }) {
+  const extension = file?.name?.match(/\.(\w+)$/)?.[1].toLowerCase();
+  if (!extension || SHOWN.includes(extension) || (await isShownInside(file))) {
     return false;
   }
   dialog.alert(
-    i18n("npn_submissions.form.images.kind_not_shown", {
-      kind: extension.toUpperCase(),
-    })
+    ["heic", "heif"].includes(extension)
+      ? i18n("npn_submissions.form.images.heic_not_shown")
+      : i18n("npn_submissions.form.images.kind_not_shown", {
+          kind: extension.toUpperCase(),
+        })
   );
   return true;
 }

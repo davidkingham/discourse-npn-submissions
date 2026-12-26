@@ -163,7 +163,7 @@ module("Integration | Component | npn-image-list upload", function (hooks) {
     const alert = sinon.stub(form.dialog, "alert");
 
     const added = form.uploads.add("images", [
-      photo("reeds.HEIC"),
+      new File(["\0\0\0\x18ftypheic"], "reeds.HEIC"),
       photo("heron.png"),
     ]);
     await waitUntil(() => form.finish);
@@ -180,6 +180,22 @@ module("Integration | Component | npn-image-list upload", function (hooks) {
       form.images.map(({ upload }) => upload.original_filename),
       ["heron.png"]
     );
+  });
+
+  test("a JPG that is called HEIC is sent", async function (assert) {
+    const { form } = this;
+    form.dialog = getOwner(this).lookup("service:dialog");
+    const alert = sinon.stub(form.dialog, "alert");
+
+    const added = form.uploads.add("images", [
+      new File([Uint8Array.of(0xff, 0xd8, 0xff, 0xe0)], "IMG_1.HEIC"),
+    ]);
+    await waitUntil(() => form.finish || alert.called);
+    form.finish?.();
+    await added;
+
+    assert.true(alert.notCalled, "nothing is said");
+    assert.strictEqual(form.images.length, 1);
   });
 
   test("a place for other files takes any kind", async function (assert) {
