@@ -9,6 +9,7 @@ import DButton from "discourse/ui-kit/d-button";
 import DEditor from "discourse/ui-kit/d-editor";
 import { i18n } from "discourse-i18n";
 import { revealField } from "../lib/npn-focus-field";
+import { refuseUnshownKind } from "../lib/npn-photo-kind";
 import { sendFile } from "../lib/npn-send-file";
 import {
   popupUploadError,
@@ -155,6 +156,9 @@ export default class NpnField extends Component {
     // Reset so picking the same file again still fires `change`.
     event.target.value = "";
     if (!file || !this.#textManipulation) {
+      return;
+    }
+    if (refuseUnshownKind(file, this.#uploadServices)) {
       return;
     }
     if (refuseOversizedUpload(file, this.#uploadServices)) {

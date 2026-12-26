@@ -10,6 +10,7 @@ en:
       unexpected: "Sorry — something went wrong. Please try again."
       edit_not_allowed: "You can't edit this post any more."
       unsupported_colour_profile: "This image uses the %{profile} colour profile, which does not display reliably on the web. Export it in sRGB and upload it again."
+      heic_not_shown: "NPN can't show HEIC files. Export the photograph as a JPG in sRGB, 2000px on the longest edge, and upload it again."
       images_locked: "Images can't be changed after someone else has replied, since their critiques refer to them. Text and tags can still be edited."
     topic_preview:
       heading:

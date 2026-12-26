@@ -74,6 +74,7 @@ after_initialize do
   require_relative "lib/extensions/photograph_details_extension"
   require_relative "lib/extensions/guardian_extension"
   require_relative "lib/extensions/colour_profile_upload_extension"
+  require_relative "lib/extensions/heic_upload_extension"
   require_relative "lib/extensions/halved_photograph_extension"
   require_relative "lib/discourse_npn_submissions/locked_posts"
   require_relative "lib/extensions/locked_posts_extension"
@@ -125,6 +126,7 @@ after_initialize do
   reloadable_patch { |plugin| Guardian.prepend(DiscourseNpnSubmissions::GuardianExtension) }
   reloadable_patch do |plugin|
     UploadCreator.prepend(DiscourseNpnSubmissions::ColourProfileUploadExtension)
+    UploadCreator.prepend(DiscourseNpnSubmissions::HeicUploadExtension)
     UploadCreator.prepend(DiscourseNpnSubmissions::PhotographDetailsExtension)
   end
   # A prepend to a constant that Discourse has removed would stop the forum

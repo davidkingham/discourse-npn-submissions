@@ -174,7 +174,10 @@ export default class NpnProjectForm extends Component {
       max: () => this.maxAlternates,
       takenIds: () => this.imageUploadIds,
     },
-    pdfUpload: placeForOne(this, "pdfUpload", "pdf_upload_id"),
+    pdfUpload: {
+      ...placeForOne(this, "pdfUpload", "pdf_upload_id"),
+      anyKind: true,
+    },
     representativeImage: placeForOne(
       this,
       "representativeImage",

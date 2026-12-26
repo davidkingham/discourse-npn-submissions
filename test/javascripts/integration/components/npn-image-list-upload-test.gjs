@@ -1,4 +1,5 @@
 import { tracked } from "@glimmer/tracking";
+import { getOwner } from "@ember/owner";
 import {
   render,
   settled,
@@ -7,6 +8,7 @@ import {
   waitUntil,
 } from "@ember/test-helpers";
 import { module, test } from "qunit";
+import sinon from "sinon";
 import { setupRenderingTest } from "discourse/tests/helpers/component-test";
 import pretender, { response } from "discourse/tests/helpers/create-pretender";
 import NpnImageList from "discourse/plugins/discourse-npn-submissions/discourse/components/npn-image-list";
@@ -31,6 +33,7 @@ function photo(name = "heron.png") {
 class Form {
   @tracked images = [];
   @tracked screenshot = null;
+  @tracked document = null;
   autosaver = { draft: { key: "a-key" }, draftParams: {} };
   siteSettings = {};
   uploads = new NpnDraftUploads(this, {
@@ -41,6 +44,10 @@ class Form {
       max: () => 1,
     },
     screenshot: placeForOne(this, "screenshot", "screenshot_upload_id"),
+    document: {
+      ...placeForOne(this, "document", "document_upload_id"),
+      anyKind: true,
+    },
   });
   finish = null;
 
@@ -148,5 +155,41 @@ module("Integration | Component | npn-image-list upload", function (hooks) {
     await settled();
     assert.strictEqual(form.screenshot.original_filename, "settings.png");
     assert.dom(".npn-upload-zone").exists();
+  });
+
+  test("a kind of file NPN can't show is never sent, and the rest of the batch is", async function (assert) {
+    const { form } = this;
+    form.dialog = getOwner(this).lookup("service:dialog");
+    const alert = sinon.stub(form.dialog, "alert");
+
+    const added = form.uploads.add("images", [
+      photo("reeds.HEIC"),
+      photo("heron.png"),
+    ]);
+    await waitUntil(() => form.finish);
+
+    assert.true(alert.calledOnce, "the member is told once");
+    assert.true(
+      alert.firstCall.args[0].includes("NPN can't show HEIC files"),
+      "the message names the kind"
+    );
+
+    form.finish();
+    await added;
+    assert.deepEqual(
+      form.images.map(({ upload }) => upload.original_filename),
+      ["heron.png"]
+    );
+  });
+
+  test("a place for other files takes any kind", async function (assert) {
+    const { form } = this;
+
+    const added = form.uploads.add("document", [photo("series.pdf")]);
+    await waitUntil(() => form.finish);
+    form.finish();
+    await added;
+
+    assert.strictEqual(form.document.original_filename, "series.pdf");
   });
 });

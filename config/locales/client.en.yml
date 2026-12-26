@@ -617,6 +617,7 @@ en:
           large_warning: "You can still post it, but the forum shrinks files that big. It's better to size it yourself first: export a JPG at 2000px on the longest edge, quality around 70 (about 1 MB), then remove this one and add the new one."
           large_warning_link: "Learn how to export images for NPN"
           colour_profile_blocked: "This image uses the %{profile} colour profile, which does not display reliably on the web. Export it in sRGB and upload it again."
+          kind_not_shown: "NPN can't show %{kind} files. Export the photograph as a JPG in sRGB, 2000px on the longest edge, and upload it again."
 
         specs:
           summary: "Image specifications"
