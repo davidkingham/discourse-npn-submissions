@@ -497,7 +497,10 @@ The forum also remembers the topic for an hour. A Sign in button on that page,
 can't read the topic goes to the forum's first page, or, if the button's address
 ends in `&hub=1`, back to that page with `&signed-in=forum`. Add `hub=1` only on a
 page that knows that mark, or the reader sees the guest's page after signing in.
-The forum's own Log in button works as it does without this plugin.
+The forum's own Log in button, pressed on a topic's page, comes back to that
+topic. Discourse means to do that itself, but the browser doesn't send its note
+of where the reader was. On other pages the button works as it does without this
+plugin.
 
 Other addresses, members and search engines are left alone. Without the lockdown
 plugin this does nothing. See `lib/extensions/locked_topic_extension.rb`.
