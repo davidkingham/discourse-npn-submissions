@@ -17,6 +17,7 @@ import { focusFieldBySelector, goToField } from "../lib/npn-focus-field";
 import { saveEdit, startEditing } from "../lib/npn-form-edit";
 import { createHangImage } from "../lib/npn-hang-image";
 import { openDraft } from "../lib/npn-open-draft";
+import { photoAccept } from "../lib/npn-photo-kind";
 import { submitForm } from "../lib/npn-submit";
 import {
   presentationMode,
@@ -1675,7 +1676,7 @@ export default class NpnProjectForm extends Component {
               {{else}}
                 <NpnUploadZone
                   id="npn-project-representative-image"
-                  @accept="image/*"
+                  @accept={{(photoAccept)}}
                   @disabled={{this.uploading}}
                   @label={{i18n "npn_submissions.form.project.media.rep_add"}}
                   @warnLarge={{true}}

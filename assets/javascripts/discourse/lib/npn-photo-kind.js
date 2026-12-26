@@ -3,9 +3,20 @@
 // Photoshop and camera raw files, AVIF) is there to be downloaded. As a
 // photograph in a form it would post as an empty frame, or without a picture
 // in the topic lists.
+import { capabilities } from "discourse/services/capabilities";
 import { i18n } from "discourse-i18n";
 
 const SHOWN = ["jpg", "jpeg", "png", "gif", "webp"];
+
+// For the `accept` of a photograph's file box. Asked for any image, an iPhone
+// can hand over the HEIC file as it is. Asked for these, it makes a JPG of it.
+// Elsewhere such a list only hides other files in the file window, and the
+// member never learns why. There the message below says it.
+export function photoAccept() {
+  return capabilities.isIOS
+    ? "image/jpeg,image/png,image/gif,image/webp"
+    : "image/*";
+}
 
 // A browser or a phone can leave another name on a JPG, like "photo.jfif" or
 // "IMG_1.HEIC". Discourse goes by the file itself and puts the name right.

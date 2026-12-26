@@ -13,6 +13,7 @@ import DButton from "discourse/ui-kit/d-button";
 import dIcon from "discourse/ui-kit/helpers/d-icon";
 import { i18n } from "discourse-i18n";
 import { goToField } from "../lib/npn-focus-field";
+import { photoAccept } from "../lib/npn-photo-kind";
 import { sendFile } from "../lib/npn-send-file";
 import { townOf } from "../lib/npn-town";
 import {
@@ -411,7 +412,7 @@ export default class NpnSetupForm extends Component {
           {{/if}}
 
           <NpnUploadZone
-            @accept="image/*"
+            @accept={{(photoAccept)}}
             @disabled={{this.busy}}
             @label={{i18n "npn_submissions.setup.fields.avatar.upload_label"}}
             @onFiles={{this.addAvatarFiles}}

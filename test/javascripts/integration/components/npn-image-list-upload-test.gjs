@@ -9,6 +9,7 @@ import {
 } from "@ember/test-helpers";
 import { module, test } from "qunit";
 import sinon from "sinon";
+import { capabilities } from "discourse/services/capabilities";
 import { setupRenderingTest } from "discourse/tests/helpers/component-test";
 import pretender, { response } from "discourse/tests/helpers/create-pretender";
 import NpnImageList from "discourse/plugins/discourse-npn-submissions/discourse/components/npn-image-list";
@@ -196,6 +197,32 @@ module("Integration | Component | npn-image-list upload", function (hooks) {
 
     assert.true(alert.notCalled, "nothing is said");
     assert.strictEqual(form.images.length, 1);
+  });
+
+  test("only an iPhone is asked for the kinds NPN shows, so that it makes a JPG", async function (assert) {
+    const { form } = this;
+    const renderList = () =>
+      render(
+        <template>
+          <NpnImageList
+            @images={{form.images}}
+            @uploads={{form.uploads}}
+            @place="images"
+            @maxImages={{1}}
+          />
+        </template>
+      );
+    const isIOS = sinon.stub(capabilities, "isIOS");
+
+    isIOS.value(false);
+    await renderList();
+    assert.dom("input[type=file]").hasAttribute("accept", "image/*");
+
+    isIOS.value(true);
+    await renderList();
+    assert
+      .dom("input[type=file]")
+      .hasAttribute("accept", "image/jpeg,image/png,image/gif,image/webp");
   });
 
   test("a place for other files takes any kind", async function (assert) {

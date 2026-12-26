@@ -9,7 +9,7 @@ import DButton from "discourse/ui-kit/d-button";
 import DEditor from "discourse/ui-kit/d-editor";
 import { i18n } from "discourse-i18n";
 import { revealField } from "../lib/npn-focus-field";
-import { refuseUnshownKind } from "../lib/npn-photo-kind";
+import { photoAccept, refuseUnshownKind } from "../lib/npn-photo-kind";
 import { sendFile } from "../lib/npn-send-file";
 import {
   popupUploadError,
@@ -413,7 +413,7 @@ export default class NpnField extends Component {
         {{! Hidden picker the toolbar upload button opens. }}
         <input
           type="file"
-          accept="image/*"
+          accept={{(photoAccept)}}
           class="npn-field__upload-input"
           {{didInsert this.captureFileInput}}
           {{on "change" this.onUploadFiles}}
@@ -474,7 +474,7 @@ export default class NpnField extends Component {
                 }}
               </p>
               <NpnUploadZone
-                @accept="image/*"
+                @accept={{(photoAccept)}}
                 @disabled={{@metadataUploading}}
                 @label={{i18n "npn_submissions.form.upload.metadata"}}
                 @onFiles={{@onMetadataFiles}}

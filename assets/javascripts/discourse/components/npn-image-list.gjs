@@ -9,6 +9,7 @@ import { eq } from "discourse/truth-helpers";
 import DButton from "discourse/ui-kit/d-button";
 import dIcon from "discourse/ui-kit/helpers/d-icon";
 import { i18n } from "discourse-i18n";
+import { photoAccept } from "../lib/npn-photo-kind";
 import NpnLargeImageWarning from "./npn-large-image-warning";
 import NpnUploadZone from "./npn-upload-zone";
 
@@ -37,7 +38,7 @@ function tagNpnLightboxRoot(tries = 0) {
 //                    which the zone shows with the file's name and thumbnail
 //   @place         - which of its places this list is, like "images" (required)
 //   @maxImages     - number
-//   @accept        - file accept (default "image/*")
+//   @accept        - file accept (default: photographs)
 //   @multiple      - allow selecting several files at once (default true)
 //   @uploadLabel   - drop-zone prompt
 //   @enableNotes   - show the per-image note input
@@ -395,7 +396,7 @@ export default class NpnImageList extends Component {
 
     {{#if this.canAdd}}
       <NpnUploadZone
-        @accept={{if @accept @accept "image/*"}}
+        @accept={{if @accept @accept (photoAccept)}}
         @multiple={{this.multiple}}
         @disabled={{this.uploading}}
         @busy={{this.adding}}
