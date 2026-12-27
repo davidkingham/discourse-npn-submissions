@@ -54,6 +54,11 @@ export default apiInitializer((api) => {
           target.before(mount);
         }
         target.classList.add("npn-replaced-by-exhibition");
+        // The full-size viewer goes through every ".lightbox" in a post, hidden or
+        // not. It would show each photograph of a project twice.
+        target
+          .querySelectorAll(".lightbox")
+          .forEach((link) => link.classList.remove("lightbox"));
       } else {
         element.prepend(mount);
       }
