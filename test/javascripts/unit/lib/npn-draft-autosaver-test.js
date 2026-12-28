@@ -268,6 +268,30 @@ module("Unit | Lib | npn-draft-autosaver", function (hooks) {
     assert.strictEqual(this.requests.length, 2, "and then a new one");
   });
 
+  test("Save Draft says when there is nothing to save yet", async function (assert) {
+    await this.autosaver.saveNow();
+    await settled();
+    assert.strictEqual(this.autosaver.status, "empty");
+    assert.deepEqual(this.sent(), [], "no empty draft is made");
+    assert.strictEqual(
+      this.owner.lookup("service:a11y").announcementHistory.at(-1).text,
+      i18n("npn_submissions.form.autosave.empty"),
+      "also to a member who has the forum read aloud"
+    );
+
+    this.type("R");
+    assert.strictEqual(this.autosaver.status, "idle", "now there is something");
+    await this.autosaver.saveNow();
+    assert.strictEqual(this.autosaver.status, "saved");
+
+    this.autosaver.reset();
+    this.form.text = "";
+    this.form.draftId = null;
+    await this.autosaver.saveNow();
+    this.autosaver.opened({ id: 9 });
+    assert.strictEqual(this.autosaver.status, "idle", "nor for another draft");
+  });
+
   test("a submission waits for Save Draft, too", async function (assert) {
     this.answers = [];
     this.type("Reeds");

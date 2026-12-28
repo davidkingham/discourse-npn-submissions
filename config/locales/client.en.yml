@@ -277,6 +277,7 @@ en:
             one: "Draft saved %{count} minute ago"
             other: "Draft saved %{count} minutes ago"
           failed: "Autosave failed. Please use Save Draft."
+          empty: "Nothing to save yet"
 
         project:
           intro:

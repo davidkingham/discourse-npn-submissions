@@ -67,7 +67,8 @@ class ShownDraft {
 // the draft's last words. When it doesn't, it keeps both: the form goes on with a
 // second draft, and onKeptBoth is called.
 //
-// status: "idle" | "saving" | "saved" | "failed"
+// status: "idle" | "saving" | "saved" | "failed" | "empty"
+// It is "empty" from a press of Save Draft with nothing to save until there is.
 export default class NpnDraftAutosaver {
   @tracked status = "idle";
   @tracked lastSavedAt = null;
@@ -152,6 +153,7 @@ export default class NpnDraftAutosaver {
   // Call when the form shows another draft, or none.
   opened(draft) {
     this.draft = new ShownDraft(draft?.id);
+    this._forgetEmpty();
     this._known(draft);
   }
 
@@ -200,6 +202,7 @@ export default class NpnDraftAutosaver {
       return;
     }
     this._unsaved = true;
+    this._forgetEmpty();
     this._cancelDebounce();
     if (!this._held) {
       this._debounce = later(() => this.save(), DEBOUNCE_MS);
@@ -232,7 +235,18 @@ export default class NpnDraftAutosaver {
   async _saveNow() {
     this._cancelDebounce();
     await this.savesDone();
+    const empty = !this._shouldSave();
     await this.save({ manual: true });
+    if (empty) {
+      this.status = "empty";
+      this._say("empty");
+    }
+  }
+
+  _forgetEmpty() {
+    if (this.status === "empty") {
+      this.status = "idle";
+    }
   }
 
   // Before the form shows another draft: save what is in it now. Resolves to

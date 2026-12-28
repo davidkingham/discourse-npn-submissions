@@ -21,6 +21,8 @@ export default class NpnAutosaveStatus extends Component {
         return i18n("npn_submissions.form.autosave.saving");
       case "failed":
         return i18n("npn_submissions.form.autosave.failed");
+      case "empty":
+        return i18n("npn_submissions.form.autosave.empty");
       case "saved": {
         const minutes = autosaver.minutesSinceSave;
         return minutes < 1
