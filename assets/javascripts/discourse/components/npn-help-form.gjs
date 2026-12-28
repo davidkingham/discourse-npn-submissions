@@ -12,7 +12,7 @@ import { collectDiagnostics, formatDiagnostics } from "../lib/npn-diagnostics";
 import NpnDraftAutosaver from "../lib/npn-draft-autosaver";
 import { listDrafts } from "../lib/npn-draft-requests";
 import NpnDraftUploads from "../lib/npn-draft-uploads";
-import { focusFieldBySelector } from "../lib/npn-focus-field";
+import { goToField } from "../lib/npn-focus-field";
 import { saveEdit, startEditing } from "../lib/npn-form-edit";
 import { openDraft } from "../lib/npn-open-draft";
 import { submitForm } from "../lib/npn-submit";
@@ -462,6 +462,8 @@ export default class NpnHelpForm extends Component {
     this.router.transitionTo(this.editTopicUrl);
   }
 
+  // Nothing beside the buttons says what's missing, and on a phone the item
+  // itself is off the screen by then.
   focusFirstMissing() {
     let selector;
     if (this.title.trim().length === 0) {
@@ -470,7 +472,7 @@ export default class NpnHelpForm extends Component {
       selector = "#npn-field-description";
     }
     if (selector) {
-      focusFieldBySelector(selector);
+      goToField(selector);
     }
   }
 

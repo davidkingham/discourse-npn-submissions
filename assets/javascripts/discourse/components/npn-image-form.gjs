@@ -13,7 +13,11 @@ import NpnDraftAutosaver from "../lib/npn-draft-autosaver";
 import { listDrafts } from "../lib/npn-draft-requests";
 import NpnDraftUploads, { placeForOne } from "../lib/npn-draft-uploads";
 import { extractPhotoMetadata } from "../lib/npn-exif";
-import { focusFieldBySelector, goToField } from "../lib/npn-focus-field";
+import {
+  DOUBLE_CLICK_MS,
+  focusFieldBySelector,
+  goToField,
+} from "../lib/npn-focus-field";
 import { rememberImageForm } from "../lib/npn-form-choice";
 import { saveEdit, startEditing } from "../lib/npn-form-edit";
 import { openDraft, settleDraft, showDraft } from "../lib/npn-open-draft";
@@ -140,6 +144,8 @@ export default class NpnImageForm extends Component {
   // Set once the user attempts to submit, so guidance prompts escalate from
   // "neither selected, stay quiet" to "you need to choose these".
   @tracked attemptedSubmit = false;
+  // When a press on Submit or Preview last brought up the list of what is missing.
+  listedAt = 0;
   // The upload the current suggestions are for, so each photograph is only
   // looked at once and a late answer for a replaced photograph is dropped.
   tagSuggestionsUploadId = null;
@@ -1258,10 +1264,26 @@ export default class NpnImageForm extends Component {
     this.loadDrafts();
   }
 
+  // The second half of a double click lands on the button, or on the list that
+  // took its place, before anybody has read the list. So it goes nowhere.
+  get justListed() {
+    return performance.now() - this.listedAt < DOUBLE_CLICK_MS;
+  }
+
+  @action
+  goToMissing(selector) {
+    if (!this.justListed) {
+      goToField(selector);
+    }
+  }
+
   // `again` when the list of what's missing was there already as the member
   // pressed the button. The list then says nothing new, so go to its first item.
   focusFirstMissing(again) {
-    if (again) {
+    if (!again) {
+      this.listedAt = performance.now();
+    }
+    if (again && !this.justListed) {
       goToField(this.missingRequirements[0].selector);
       return;
     }
@@ -1860,7 +1882,7 @@ export default class NpnImageForm extends Component {
                 <button
                   type="button"
                   class="npn-image-form__validation-link"
-                  {{on "click" (fn goToField field.selector)}}
+                  {{on "click" (fn this.goToMissing field.selector)}}
                 >{{field.label}}</button>
               </li>
             {{/each}}

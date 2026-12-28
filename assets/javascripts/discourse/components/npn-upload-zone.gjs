@@ -114,8 +114,9 @@ export default class NpnUploadZone extends Component {
 
   get labelText() {
     if (this.disabled && this.tooSoon) {
-      const wait = i18n("npn_submissions.upload_zone.too_soon");
-      return this.busy ? `${this.statusText} ${wait}` : wait;
+      return this.busy
+        ? `${this.statusText} ${i18n("npn_submissions.upload_zone.too_soon")}`
+        : i18n("npn_submissions.upload_zone.too_soon_other");
     }
     return this.statusText;
   }

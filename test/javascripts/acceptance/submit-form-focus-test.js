@@ -1,4 +1,12 @@
-import { click, find, findAll, visit, waitUntil } from "@ember/test-helpers";
+import {
+  click,
+  fillIn,
+  find,
+  findAll,
+  visit,
+  waitFor,
+  waitUntil,
+} from "@ember/test-helpers";
 import { test } from "qunit";
 import { USER_OPTION_COMPOSITION_MODES } from "discourse/lib/constants";
 import {
@@ -8,6 +16,9 @@ import {
 
 // A box that hasn't moved for this long has stopped scrolling.
 const SETTLED_MS = 300;
+
+// Longer than a double click takes.
+const READING_MS = 600;
 
 // The classic form asks the same once a style and a focus are chosen.
 const QUESTION_TARGETS = [
@@ -63,6 +74,26 @@ const FORMS = [
       "#npn-project-intent .npn-card",
       "#npn-project-tags .select-kit-header",
     ],
+  },
+];
+
+// The forms that list nothing beside their buttons, and where an early press
+// goes: with nothing filled in, and once there is a title.
+const FORMS_WITHOUT_A_LIST = [
+  {
+    name: "New Members Area",
+    url: "/submit?type=new_member_image",
+    targets: ["#npn-new-member-image-field input[type='file']"],
+  },
+  {
+    name: "help request",
+    url: "/submit?type=help",
+    targets: ["#npn-title", "#npn-field-description"],
+  },
+  {
+    name: "introduction",
+    url: "/submit?type=introduction",
+    targets: ["#npn-title", "#npn-field-about"],
   },
 ];
 
@@ -129,14 +160,19 @@ function submissionRoutes(
   );
 }
 
+const page = () => document.querySelector("#ember-testing-container");
+
+// A phone's 390 by 660 pixels. The test page is drawn at half its size.
+function onAPhone() {
+  Object.assign(page().style, { width: "195px", height: "330px" });
+}
+
 // Whether all of a box is within the part of the page that shows. The test page
 // scrolls in its own container, which can be taller than the browser window.
 function showsFully(box) {
-  const page = document
-    .querySelector("#ember-testing-container")
-    .getBoundingClientRect();
+  const view = page().getBoundingClientRect();
   const { top, bottom } = box.getBoundingClientRect();
-  return top >= page.top && bottom <= page.bottom;
+  return top >= view.top && bottom <= view.bottom;
 }
 
 // The editor and the page both go on scrolling after a click.
@@ -153,6 +189,21 @@ async function stopsMoving(box) {
     },
     { timeout: 5000 }
   );
+}
+
+// A member reads the list of what is missing before the next press.
+function readsTheList() {
+  const since = performance.now();
+  return waitUntil(() => performance.now() - since > READING_MS);
+}
+
+// A button under the form, scrolled to where a member presses it.
+function buttonBelow(label) {
+  const button = findAll(".npn-image-form__actions .btn").find(
+    ({ textContent }) => textContent.trim().startsWith(label)
+  );
+  button.scrollIntoView({ block: "end", behavior: "instant" });
+  return button;
 }
 
 // What an early Submit or a click on a question does on the critique forms,
@@ -180,6 +231,8 @@ async function stopsMoving(box) {
         });
       });
 
+      needs.hooks.afterEach(() => page().removeAttribute("style"));
+
       FORMS.forEach(({ name, url, choose = [], targets }) => {
         test(`${name}: each missing item puts the cursor in its field`, async function (assert) {
           await visit(url);
@@ -195,6 +248,7 @@ async function stopsMoving(box) {
             "every row is covered"
           );
 
+          await readsTheList();
           for (const [i, row] of rows.entries()) {
             await click(row);
             assert.dom(targets[i]).isFocused(row.textContent.trim());
@@ -211,6 +265,7 @@ async function stopsMoving(box) {
         box.closest(".d-editor").style.scrollMargin = "0";
 
         const row = findAll(".npn-image-form__validation-link").at(-1);
+        await readsTheList();
         row.scrollIntoView({ block: "end" });
         assert.false(showsFully(box), "the box starts out of view");
         await click(row);
@@ -229,10 +284,8 @@ async function stopsMoving(box) {
         ["Submit", "Preview Post"].forEach((label) => {
           test(`${name}: ${label} pressed again goes to the first missing item`, async function (assert) {
             await visit(url);
-            const button = findAll(".npn-image-form__actions .btn").find(
-              ({ textContent }) => textContent.trim().startsWith(label)
-            );
-            await click(button);
+            await click(buttonBelow(label));
+            await readsTheList();
             const row = find(".npn-image-form__validation-link");
             await click(row);
             const first = document.activeElement;
@@ -240,13 +293,55 @@ async function stopsMoving(box) {
             box.style.scrollMargin = "0";
 
             await stopsMoving(box);
-            button.scrollIntoView({ block: "end", behavior: "instant" });
+            const button = buttonBelow(label);
             assert.false(showsFully(box), "the item starts out of view");
             await click(button);
             await stopsMoving(box);
 
             assert.dom(first).isFocused();
             assert.true(showsFully(box), "the page went to it");
+          });
+
+          // The list can take the button's place, and gets the second click then.
+          test(`${name}: a double click on ${label} stays at the list`, async function (assert) {
+            await visit(url);
+            const button = buttonBelow(label);
+            const first = click(button);
+            const row = await waitFor(".npn-image-form__validation-link");
+            const missing = document.activeElement;
+            await Promise.all([first, click(button), click(row)]);
+            await stopsMoving(button);
+
+            assert.false(
+              showsFully(missing),
+              "the first missing item stays out of view"
+            );
+          });
+        });
+      });
+
+      FORMS_WITHOUT_A_LIST.forEach(({ name, url, targets }) => {
+        ["Post", "Preview"].forEach((label) => {
+          test(`${name}: ${label} goes to the first missing item on a phone`, async function (assert) {
+            onAPhone();
+            await visit(url);
+
+            for (const target of targets) {
+              const field = find(target);
+              const box = field.closest(".npn-upload-zone, .d-editor") ?? field;
+              box.style.scrollMargin = "0";
+
+              for (const press of ["first", "second"]) {
+                const button = buttonBelow(label);
+                assert.false(showsFully(box), `${target} starts out of view`);
+                await click(button);
+                await stopsMoving(box);
+
+                assert.dom(target).isFocused(`${press} press`);
+                assert.true(showsFully(box), `${press} press goes to it`);
+              }
+              await fillIn("#npn-title", "Reeds");
+            }
           });
         });
       });
@@ -294,6 +389,7 @@ PART_FILLED.forEach(({ name, url, draft, challenge, target }) => {
       await visit(url);
       await click(".npn-image-form__draft-load");
       await click(".npn-image-form__actions .btn-primary");
+      await readsTheList();
       await click(".npn-image-form__validation li:first-child button");
 
       assert.dom(target).exists({ count: 1 }).isFocused();

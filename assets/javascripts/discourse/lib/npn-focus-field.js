@@ -19,6 +19,9 @@ export function focusFieldBySelector(selector) {
   return target;
 }
 
+// Two presses on a button within this time are one double click.
+export const DOUBLE_CLICK_MS = 500;
+
 const CONTROLS = "input, textarea, button, select, [tabindex]";
 
 // How long after taking focus ProseMirror may still scroll to its caret.

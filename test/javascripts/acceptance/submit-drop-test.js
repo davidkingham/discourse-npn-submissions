@@ -193,4 +193,23 @@ acceptance("NPN Submissions | Drop beside the box", function (needs) {
       "the rest of the forum is left alone"
     );
   });
+
+  test("while a project's PDF uploads, its other box asks to wait", async function (assert) {
+    await visit("/submit?type=project");
+    await click("#npn-project-method .npn-card:nth-child(2)");
+    server.holding = true;
+    // Neither drop is over until the upload is.
+    const drops = [drag("drop", "#npn-project-pdf", { file: "reeds.pdf" })];
+    await waitUntil(() => server.uploads.length === 1);
+    drops.push(drag("drop", ACTIONS, { file: "heron.png" }));
+
+    const label = "#npn-project-representative-image .npn-upload-zone__label";
+    const wait = "Please let the other upload finish first.";
+    await waitUntil(() => find(label).textContent.trim() === wait);
+
+    server.finish("reeds.pdf");
+    assert.deepEqual(await Promise.all(drops), [true, true]);
+    assert.dom(label).doesNotIncludeText(wait);
+    assert.deepEqual(server.sent, ["reeds.pdf"]);
+  });
 });

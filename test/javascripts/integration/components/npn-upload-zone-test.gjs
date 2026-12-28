@@ -323,7 +323,7 @@ module("Integration | Component | npn-upload-zone", function (hooks) {
       .querySelector(".npn-upload-zone")
       .dispatchEvent(fileDrag("dragover"));
     await settled();
-    assert.dom(label).hasText("Please let this finish first.");
+    assert.dom(label).hasText("Please let the other upload finish first.");
 
     state.busy = false;
     await settled();

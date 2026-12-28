@@ -210,6 +210,7 @@ en:
           one: "Uploading %{count} photograph…"
           other: "Uploading %{count} photographs…"
         too_soon: "Please let this finish first."
+        too_soon_other: "Please let the other upload finish first."
       form:
         required: "(required)"
         optional: "(optional)"

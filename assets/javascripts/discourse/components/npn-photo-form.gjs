@@ -1149,7 +1149,7 @@ export default class NpnPhotoForm extends NpnImageForm {
                 <button
                   type="button"
                   class="npn-image-form__validation-link"
-                  {{on "click" (fn goToField item.selector)}}
+                  {{on "click" (fn this.goToMissing item.selector)}}
                 >{{item.label}}</button>
               </li>
             {{/each}}
