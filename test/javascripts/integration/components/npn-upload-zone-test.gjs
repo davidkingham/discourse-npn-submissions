@@ -268,6 +268,72 @@ module("Integration | Component | npn-upload-zone", function (hooks) {
     assert.strictEqual(calls, 1, "the form isn't handed a second photograph");
   });
 
+  // Chrome drops nothing on a zone that refuses, so the drag has to be enough.
+  ["dragover", "drop"].forEach((type) => {
+    test(`a second file says that it is too soon, at ${type}`, async function (assert) {
+      const state = new State();
+      const onFiles = () => (state.busy = true);
+      const label = ".npn-upload-zone__label";
+
+      await render(
+        <template>
+          <NpnUploadZone
+            @label={{LABEL}}
+            @busy={{state.busy}}
+            @onFiles={{onFiles}}
+          />
+        </template>
+      );
+      await triggerEvent(fileInput(), "change", { files: [photo()] });
+      assert.dom(label).hasText("Uploading frosted-reeds.png…");
+
+      const zone = document.querySelector(".npn-upload-zone");
+      zone.dispatchEvent(fileDrag(type, [photo("second.png")]));
+      await settled();
+      assert
+        .dom(label)
+        .hasText("Uploading frosted-reeds.png… Please let this finish first.");
+
+      state.busy = false;
+      await settled();
+      assert.dom(label).hasText(LABEL, "the first one is done");
+
+      await triggerEvent(fileInput(), "change", { files: [photo("fog.png")] });
+      assert
+        .dom(label)
+        .hasText("Uploading fog.png…", "nothing is too soon now");
+    });
+  });
+
+  test("a zone that waits for another upload says so, too", async function (assert) {
+    const state = new State();
+    state.busy = true;
+    const label = ".npn-upload-zone__label";
+
+    await render(
+      <template>
+        <NpnUploadZone
+          @label={{LABEL}}
+          @disabled={{state.busy}}
+          @onFiles={{noop}}
+        />
+      </template>
+    );
+    document
+      .querySelector(".npn-upload-zone")
+      .dispatchEvent(fileDrag("dragover"));
+    await settled();
+    assert.dom(label).hasText("Please let this finish first.");
+
+    state.busy = false;
+    await settled();
+    state.busy = true;
+    await settled();
+    assert
+      .dom(label)
+      .hasText(LABEL, "the next upload starts without the words");
+  });
+
   test("a dropped photograph gets the same feedback", async function (assert) {
     const state = new State();
     const onFiles = (files) => {

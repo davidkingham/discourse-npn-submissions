@@ -209,6 +209,7 @@ en:
         uploading_several:
           one: "Uploading %{count} photograph…"
           other: "Uploading %{count} photographs…"
+        too_soon: "Please let this finish first."
       form:
         required: "(required)"
         optional: "(optional)"

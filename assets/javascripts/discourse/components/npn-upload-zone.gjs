@@ -3,6 +3,7 @@ import { tracked } from "@glimmer/tracking";
 import { on } from "@ember/modifier";
 import { action } from "@ember/object";
 import { service } from "@ember/service";
+import { modifier } from "ember-modifier";
 import dIcon from "discourse/ui-kit/helpers/d-icon";
 import { i18n } from "discourse-i18n";
 import { isLargePhoto, largePhotoMb } from "../lib/npn-upload-size";
@@ -47,10 +48,22 @@ export default class NpnUploadZone extends Component {
   @tracked choosing = false;
   // { name, size, count, previewUrl } for what was last chosen or dropped.
   @tracked chosen = null;
+  // Another file was held over the zone, or dropped, while it can't take one.
+  @tracked tooSoon = false;
   // The browser can't draw this file (HEIC in Chrome, say): name only.
   @tracked previewFailed = false;
 
   pickerTimer = null;
+
+  // The words go once the zone can take a file again, so that its next wait
+  // starts without them.
+  forgetTooSoon = modifier((_zone, [disabled]) => {
+    return () => {
+      if (disabled) {
+        this.tooSoon = false;
+      }
+    };
+  });
 
   willDestroy() {
     super.willDestroy(...arguments);
@@ -80,6 +93,14 @@ export default class NpnUploadZone extends Component {
     return this.args.warnLarge && this.busy && this.chosen?.count === 1
       ? this.chosen.size
       : null;
+  }
+
+  get labelText() {
+    if (this.disabled && this.tooSoon) {
+      const wait = i18n("npn_submissions.upload_zone.too_soon");
+      return this.busy ? `${this.statusText} ${wait}` : wait;
+    }
+    return this.statusText;
   }
 
   get statusText() {
@@ -216,6 +237,7 @@ export default class NpnUploadZone extends Component {
 
   // A file dragged over a zone that can't take it (mid-upload, say) is still
   // held here, refused, so the browser doesn't open it in place of the form.
+  // A refused file never gets to drop(), so the zone says why right away.
   @action
   dragOver(event) {
     if (!this.hasFiles(event)) {
@@ -224,6 +246,7 @@ export default class NpnUploadZone extends Component {
     event.preventDefault();
     if (this.disabled) {
       event.dataTransfer.dropEffect = "none";
+      this.tooSoon = true;
       return;
     }
     event.dataTransfer.dropEffect = "copy";
@@ -246,6 +269,7 @@ export default class NpnUploadZone extends Component {
     }
     event.preventDefault();
     if (this.disabled) {
+      this.tooSoon = true;
       return;
     }
     this.dragging = false;
@@ -260,6 +284,7 @@ export default class NpnUploadZone extends Component {
         {{if this.busy 'is-busy'}}
         {{if this.disabled 'is-disabled'}}"
       ...attributes
+      {{this.forgetTooSoon this.disabled}}
       {{on "dragenter" this.dragOver}}
       {{on "dragover" this.dragOver}}
       {{on "dragleave" this.dragLeave}}
@@ -281,7 +306,7 @@ export default class NpnUploadZone extends Component {
       <span
         class="npn-upload-zone__label"
         aria-live="polite"
-      >{{this.statusText}}</span>
+      >{{this.labelText}}</span>
       <input
         type="file"
         accept={{@accept}}
