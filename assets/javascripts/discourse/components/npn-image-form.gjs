@@ -1258,7 +1258,13 @@ export default class NpnImageForm extends Component {
     this.loadDrafts();
   }
 
-  focusFirstMissing() {
+  // `again` when the list of what's missing was there already as the member
+  // pressed the button. The list then says nothing new, so go to its first item.
+  focusFirstMissing(again) {
+    if (again) {
+      goToField(this.missingRequirements[0].selector);
+      return;
+    }
     let selector;
     if (this.images.length === 0) {
       selector = ".npn-upload-zone input";
@@ -1286,12 +1292,13 @@ export default class NpnImageForm extends Component {
     if (this.previewing) {
       return;
     }
+    const again = this.showValidationSummary;
     this.attemptedSubmit = true;
 
     // The backend re-validates, but gate here so an incomplete form gets the
     // same inline guidance as Submit rather than a preview error dialog.
     if (!this.canSubmitClientSide) {
-      this.focusFirstMissing();
+      this.focusFirstMissing(again);
       return;
     }
 
@@ -1356,12 +1363,13 @@ export default class NpnImageForm extends Component {
     if (this.limitReached) {
       return false;
     }
+    const again = this.showValidationSummary;
     this.attemptedSubmit = true;
 
     // Surface the inline prompts (now visible) and stop before the round-trip.
     // The backend still validates everything on the real submit below.
     if (!this.canSubmitClientSide) {
-      this.focusFirstMissing();
+      this.focusFirstMissing(again);
       return;
     }
 
@@ -1371,9 +1379,10 @@ export default class NpnImageForm extends Component {
   // Validate like Submit, then save over the published post (see
   // ../lib/npn-form-edit.js for the 409 "edited outside the form" prompt).
   async submitEdit(force = false) {
+    const again = this.showValidationSummary;
     this.attemptedSubmit = true;
     if (!this.canSubmitClientSide) {
-      this.focusFirstMissing();
+      this.focusFirstMissing(again);
       return false;
     }
     this.submitting = true;

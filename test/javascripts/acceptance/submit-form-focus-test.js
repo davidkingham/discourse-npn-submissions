@@ -139,6 +139,22 @@ function showsFully(box) {
   return top >= page.top && bottom <= page.bottom;
 }
 
+// The editor and the page both go on scrolling after a click.
+async function stopsMoving(box) {
+  let top, movedAt;
+  await waitUntil(
+    () => {
+      const now = box.getBoundingClientRect().top;
+      if (now !== top) {
+        top = now;
+        movedAt = performance.now();
+      }
+      return performance.now() - movedAt > SETTLED_MS;
+    },
+    { timeout: 5000 }
+  );
+}
+
 // What an early Submit or a click on a question does on the critique forms,
 // with members writing in either editor. The rich editor is an editable <div>
 // carrying the field's id. The Markdown editor is a <textarea>.
@@ -199,21 +215,40 @@ function showsFully(box) {
         assert.false(showsFully(box), "the box starts out of view");
         await click(row);
 
-        // The editor and the page both go on scrolling after the click.
-        let top, movedAt;
-        await waitUntil(
-          () => {
-            const now = box.getBoundingClientRect().top;
-            if (now !== top) {
-              top = now;
-              movedAt = performance.now();
-            }
-            return performance.now() - movedAt > SETTLED_MS;
-          },
-          { timeout: 5000 }
-        );
-
+        await stopsMoving(box);
         assert.true(showsFully(box));
+      });
+
+      // The box says what's missing at the first press, and would say nothing
+      // new at the next one.
+      [
+        ["photo-first form", "/submit?type=image&form=new"],
+        ["classic form", "/submit?type=image&form=classic"],
+        ["project form", "/submit?type=project"],
+      ].forEach(([name, url]) => {
+        ["Submit", "Preview Post"].forEach((label) => {
+          test(`${name}: ${label} pressed again goes to the first missing item`, async function (assert) {
+            await visit(url);
+            const button = findAll(".npn-image-form__actions .btn").find(
+              ({ textContent }) => textContent.trim().startsWith(label)
+            );
+            await click(button);
+            const row = find(".npn-image-form__validation-link");
+            await click(row);
+            const first = document.activeElement;
+            const box = first.closest(".npn-upload-zone") ?? first;
+            box.style.scrollMargin = "0";
+
+            await stopsMoving(box);
+            button.scrollIntoView({ block: "end", behavior: "instant" });
+            assert.false(showsFully(box), "the item starts out of view");
+            await click(button);
+            await stopsMoving(box);
+
+            assert.dom(first).isFocused();
+            assert.true(showsFully(box), "the page went to it");
+          });
+        });
       });
 
       test("the whole row of a missing item is clickable", async function (assert) {

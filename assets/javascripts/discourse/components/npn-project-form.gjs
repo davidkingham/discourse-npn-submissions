@@ -1146,9 +1146,13 @@ export default class NpnProjectForm extends Component {
     this.loadDrafts();
   }
 
-  focusFirstMissing() {
+  // `again` when the list of what's missing was there already as the member
+  // pressed the button. The list then says nothing new, so go to its first item.
+  focusFirstMissing(again) {
     const first = this.missingRequirements[0];
-    if (first) {
+    if (again) {
+      goToField(first.selector);
+    } else if (first) {
       focusFieldBySelector(first.selector);
     }
   }
@@ -1158,9 +1162,10 @@ export default class NpnProjectForm extends Component {
     if (this.previewing) {
       return;
     }
+    const again = this.showValidationSummary;
     this.attemptedSubmit = true;
     if (!this.canSubmitClientSide) {
-      this.focusFirstMissing();
+      this.focusFirstMissing(again);
       return;
     }
 
@@ -1223,10 +1228,11 @@ export default class NpnProjectForm extends Component {
     if (this.limitReached) {
       return false;
     }
+    const again = this.showValidationSummary;
     this.attemptedSubmit = true;
 
     if (!this.canSubmitClientSide) {
-      this.focusFirstMissing();
+      this.focusFirstMissing(again);
       return false;
     }
 
@@ -1236,9 +1242,10 @@ export default class NpnProjectForm extends Component {
   // Validate like Submit, then save over the published post (see
   // ../lib/npn-form-edit.js for the 409 "edited outside the form" prompt).
   async submitEdit(force = false) {
+    const again = this.showValidationSummary;
     this.attemptedSubmit = true;
     if (!this.canSubmitClientSide) {
-      this.focusFirstMissing();
+      this.focusFirstMissing(again);
       return false;
     }
     this.submitting = true;
