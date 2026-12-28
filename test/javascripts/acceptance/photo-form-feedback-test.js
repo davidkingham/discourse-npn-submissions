@@ -8,6 +8,7 @@ import {
 } from "@ember/test-helpers";
 import { test } from "qunit";
 import { acceptance } from "discourse/tests/helpers/qunit-helpers";
+import { FORMS as READY_DRAFTS } from "../helpers/ready-drafts";
 
 // A real one-pixel PNG, so the browser can draw the thumbnail.
 const PIXEL = Uint8Array.from(
@@ -26,6 +27,7 @@ function photo(name = "heron.png") {
 // critics will see" card, where members expected to type a title.
 acceptance("NPN Submissions | Photo form | click feedback", function (needs) {
   let finishUpload = null;
+  let drafts = [];
 
   needs.user({ can_npn_submit: true });
   needs.settings({
@@ -36,9 +38,7 @@ acceptance("NPN Submissions | Photo form | click feedback", function (needs) {
   });
 
   needs.pretender((server, helper) => {
-    server.get("/npn-submissions/drafts", () =>
-      helper.response({ drafts: [] })
-    );
+    server.get("/npn-submissions/drafts", () => helper.response({ drafts }));
     server.post("/npn-submissions/drafts", () =>
       helper.response({ draft: { id: 1 } })
     );
@@ -72,7 +72,10 @@ acceptance("NPN Submissions | Photo form | click feedback", function (needs) {
     });
   });
 
-  needs.hooks.beforeEach(() => (finishUpload = null));
+  needs.hooks.beforeEach(() => {
+    finishUpload = null;
+    drafts = [];
+  });
 
   test("the title in the preview card takes you to the title box", async function (assert) {
     await visit("/submit?type=image&form=new");
@@ -97,6 +100,16 @@ acceptance("NPN Submissions | Photo form | click feedback", function (needs) {
       .doesNotHaveClass("is-untitled")
       .includesText("Frost on the reeds")
       .includesText("Edit");
+  });
+
+  test("the tags in the preview card are words, not links", async function (assert) {
+    drafts = [{ id: 3, title: "Reeds", ...READY_DRAFTS["image&form=new"] }];
+    await visit("/submit?type=image&form=new");
+    await click(".npn-image-form__draft-load");
+
+    const card = ".npn-photo-form__summary-meta";
+    assert.dom(`${card} .discourse-tag`).hasText("reeds");
+    assert.dom(`${card} a`).doesNotExist("a press on it would do nothing");
   });
 
   test("choosing a photograph shows it on its way, then the photograph", async function (assert) {

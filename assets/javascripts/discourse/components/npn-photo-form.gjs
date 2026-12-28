@@ -1108,10 +1108,10 @@ export default class NpnPhotoForm extends NpnImageForm {
               <span>{{this.summaryStyle}}</span>
               <span>{{this.summaryFocus}}</span>
               {{#if this.weeklyTag}}
-                <span>{{dDiscourseTag this.weeklyTag noHref=true}}</span>
+                <span>{{dDiscourseTag this.weeklyTag tagName="span"}}</span>
               {{/if}}
               {{#each this.tags as |tag|}}
-                <span>{{dDiscourseTag tag noHref=true}}</span>
+                <span>{{dDiscourseTag tag tagName="span"}}</span>
               {{/each}}
             </span>
           </div>
