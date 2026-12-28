@@ -1472,10 +1472,12 @@ body.npn-submit-page {
   // Stop iOS from zooming the page when a field is focused — it does that
   // whenever the focused control's font-size is under 16px.
   // Above that, what people type follows the forum's text size, like the labels.
+  // A project's note is named because it has a smaller size of its own.
   .npn-submissions {
     input[type="text"],
     input[type="url"],
     textarea,
+    .npn-image-form__note-input,
     .npn-field__editor .d-editor-input {
       font-size: max(16px, 1em);
     }
@@ -1532,8 +1534,10 @@ body.npn-submit-page {
       margin-right: auto;
     }
 
-    // Caption/note onto its own full-width line below the thumbnail.
-    input[type="text"] {
+    // Caption/note onto its own full-width line below the thumbnail. A project's
+    // note is a labelled box instead of a plain field.
+    input[type="text"],
+    .npn-image-form__note {
       order: 1;
       flex: 1 1 100%;
     }
