@@ -1510,6 +1510,7 @@ export default class NpnImageForm extends Component {
             @onChange={{this.setImages}}
             @uploads={{this.uploads}}
             @place="images"
+            @wholeForm={{true}}
             @maxImages={{this.maxImages}}
             @uploadLabel={{i18n "npn_submissions.form.upload.images"}}
             @addMoreLabel={{this.imagesAddMoreLabel}}

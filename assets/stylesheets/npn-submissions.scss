@@ -1068,6 +1068,9 @@ body.npn-submit-page {
 .npn-upload-zone {
   display: flex;
 
+  // Clear of the site header when a file is dropped far below the box.
+  scroll-margin-top: calc(var(--header-offset, 4em) + 1em);
+
   // Icon inline with the text and vertically centered (wraps below on very
   // narrow widths). Reads as one centered unit rather than an icon stacked above.
   flex-flow: row wrap;

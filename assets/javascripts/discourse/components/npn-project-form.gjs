@@ -647,6 +647,12 @@ export default class NpnProjectForm extends Component {
       : i18n("npn_submissions.form.project.media.url_missing");
   }
 
+  // The topic image is the only file still to come, so a file dropped beside its
+  // box is meant for it. Before that, a PDF project has two boxes.
+  get oneMediaBox() {
+    return this.method === "url" || !!this.pdfUpload;
+  }
+
   get representativeImageMissing() {
     return this.mediaMissing && !this.representativeImage;
   }
@@ -1525,6 +1531,7 @@ export default class NpnProjectForm extends Component {
                 @onChange={{this.setImages}}
                 @uploads={{this.uploads}}
                 @place="images"
+                @wholeForm={{true}}
                 @maxImages={{this.maxImages}}
                 @uploadLabel={{i18n "npn_submissions.form.upload.images"}}
                 @addMoreLabel={{i18n
@@ -1687,6 +1694,7 @@ export default class NpnProjectForm extends Component {
                   @disabled={{this.uploading}}
                   @label={{i18n "npn_submissions.form.project.media.rep_add"}}
                   @warnLarge={{true}}
+                  @wholeForm={{this.oneMediaBox}}
                   @onFiles={{this.handleRepresentativeImage}}
                 />
               {{/if}}

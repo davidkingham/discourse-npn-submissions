@@ -40,6 +40,7 @@ const NpnPhotoStage = <template>
         @busy={{@uploading}}
         @label={{@label}}
         @warnLarge={{true}}
+        @wholeForm={{true}}
         @onFiles={{@onFiles}}
       />
     {{/if}}

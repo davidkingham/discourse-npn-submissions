@@ -46,6 +46,7 @@ function tagNpnLightboxRoot(tries = 0) {
 //   @badge         - "main" | "number" | null
 //   @mainBadgeText - text for the "main" badge
 //   @numberLabel   - word before the index for the "number" badge (e.g. "Image")
+//   @wholeForm     - a file dropped anywhere on the form goes to this list
 //   @showLargeImageWarning - opt-in: show a per-image over-threshold notice for
 //                    member photos. Leave off for screenshots/diagnostic lists.
 export default class NpnImageList extends Component {
@@ -239,8 +240,13 @@ export default class NpnImageList extends Component {
     event.dataTransfer.setData("text/plain", String(index));
   }
 
+  // Only for a photograph of this list. A file from the desktop goes on to the
+  // form.
   @action
   onDragOver(index, event) {
+    if (this.dragIndex === null) {
+      return;
+    }
     event.preventDefault();
     event.dataTransfer.dropEffect = "move";
     const rect = event.currentTarget.getBoundingClientRect();
@@ -250,6 +256,9 @@ export default class NpnImageList extends Component {
 
   @action
   onDrop(event) {
+    if (this.dragIndex === null) {
+      return;
+    }
     event.preventDefault();
     this.moveToSlot(this.dragIndex, this.dropSlot);
     this.resetDrag();
@@ -403,6 +412,7 @@ export default class NpnImageList extends Component {
         @maxFiles={{this.freePlaces}}
         @label={{this.zoneLabel}}
         @warnLarge={{@showLargeImageWarning}}
+        @wholeForm={{@wholeForm}}
         @onFiles={{this.addFiles}}
       />
       {{#if this.zoneHelp}}

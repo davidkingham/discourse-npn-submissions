@@ -714,6 +714,7 @@ export default class NpnPhotoForm extends NpnImageForm {
                 @onChange={{this.setImages}}
                 @uploads={{this.uploads}}
                 @place="images"
+                @wholeForm={{true}}
                 @maxImages={{this.maxImages}}
                 @uploadLabel={{this.photoDropLabel}}
                 @addMoreLabel={{this.photoAddMoreLabel}}

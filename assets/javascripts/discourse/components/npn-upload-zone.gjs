@@ -6,6 +6,7 @@ import { service } from "@ember/service";
 import { modifier } from "ember-modifier";
 import dIcon from "discourse/ui-kit/helpers/d-icon";
 import { i18n } from "discourse-i18n";
+import { isFileFromOutside } from "../lib/npn-hold-files";
 import { isLargePhoto, largePhotoMb } from "../lib/npn-upload-size";
 import NpnLargeImageWarning from "./npn-large-image-warning";
 
@@ -38,7 +39,8 @@ const CHOOSING_TIMEOUT_MS = 15000;
 // take, for the "Uploading 3 photographs" count), @warnLarge (show the size
 // warning as soon as one large photograph is chosen, while it uploads, and
 // announce it to screen readers; the parent shows it beside the photograph
-// afterwards).
+// afterwards), @wholeForm (take a file dropped anywhere on the form, for the one
+// zone that a member would mean).
 export default class NpnUploadZone extends Component {
   @service a11y;
   @service siteSettings;
@@ -63,6 +65,21 @@ export default class NpnUploadZone extends Component {
         this.tooSoon = false;
       }
     };
+  });
+
+  // Where a drop counts: on the zone, or with @wholeForm on all of its form.
+  takeDrops = modifier((zone, [wholeForm]) => {
+    const area = (wholeForm && zone.closest("form")) || zone;
+    const handlers = Object.entries({
+      dragenter: this.dragOver,
+      dragover: this.dragOver,
+      dragleave: this.dragLeave,
+      drop: this.drop,
+    });
+    this.zone = zone;
+    handlers.forEach((handler) => area.addEventListener(...handler));
+    return () =>
+      handlers.forEach((handler) => area.removeEventListener(...handler));
   });
 
   willDestroy() {
@@ -121,8 +138,24 @@ export default class NpnUploadZone extends Component {
     return this.args.label;
   }
 
+  // A picture dragged out of a web page counts on the zone alone, or moving
+  // one of the form's own photographs would add it again.
   hasFiles(event) {
-    return Array.from(event.dataTransfer?.types || []).includes("Files");
+    return this.zone.contains(event.target)
+      ? Array.from(event.dataTransfer?.types || []).includes("Files")
+      : isFileFromOutside(event);
+  }
+
+  // It may be held or dropped far from here, where the words can't be seen.
+  show() {
+    this.zone.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+
+  refuse() {
+    if (!this.tooSoon) {
+      this.tooSoon = true;
+      this.show();
+    }
   }
 
   emit(fileList) {
@@ -243,10 +276,15 @@ export default class NpnUploadZone extends Component {
     if (!this.hasFiles(event)) {
       return;
     }
+    if (event.defaultPrevented) {
+      // Over a text box or another zone of the form.
+      this.dragging = false;
+      return;
+    }
     event.preventDefault();
     if (this.disabled) {
       event.dataTransfer.dropEffect = "none";
-      this.tooSoon = true;
+      this.refuse();
       return;
     }
     event.dataTransfer.dropEffect = "copy";
@@ -256,7 +294,7 @@ export default class NpnUploadZone extends Component {
   @action
   dragLeave(event) {
     // Ignore dragleave bubbling up from child elements; only clear when the
-    // pointer actually leaves the zone.
+    // pointer actually leaves the zone, or the form with @wholeForm.
     if (!event.currentTarget.contains(event.relatedTarget)) {
       this.dragging = false;
     }
@@ -264,14 +302,15 @@ export default class NpnUploadZone extends Component {
 
   @action
   drop(event) {
-    if (!this.hasFiles(event)) {
+    if (!this.hasFiles(event) || event.defaultPrevented) {
       return;
     }
     event.preventDefault();
     if (this.disabled) {
-      this.tooSoon = true;
+      this.refuse();
       return;
     }
+    this.show();
     this.dragging = false;
     this.emit(event.dataTransfer.files);
   }
@@ -285,10 +324,7 @@ export default class NpnUploadZone extends Component {
         {{if this.disabled 'is-disabled'}}"
       ...attributes
       {{this.forgetTooSoon this.disabled}}
-      {{on "dragenter" this.dragOver}}
-      {{on "dragover" this.dragOver}}
-      {{on "dragleave" this.dragLeave}}
-      {{on "drop" this.drop}}
+      {{this.takeDrops @wholeForm}}
     >
       {{#if this.previewUrl}}
         <img

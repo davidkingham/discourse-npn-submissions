@@ -15,6 +15,7 @@ import NpnPhotoForm from "../components/npn-photo-form";
 import NpnProjectForm from "../components/npn-project-form";
 import NpnSubmitChooser from "../components/npn-submit-chooser";
 import focusHeading from "../lib/npn-focus-heading";
+import holdFiles from "../lib/npn-hold-files";
 
 // Image for Critique and the Weekly Challenge share one form.
 function isImageType(type) {
@@ -27,7 +28,7 @@ export default <template>
     "submission workspace" treatment without affecting any other route. }}
   {{bodyClass "npn-submit-page"}}
 
-  <div class="npn-submissions" {{focusHeading @controller.model}}>
+  <div class="npn-submissions" {{focusHeading @controller.model}} {{holdFiles}}>
     {{#if @controller.model.canSubmit}}
       {{#if @controller.model.editError}}
         <div class="alert alert-error">

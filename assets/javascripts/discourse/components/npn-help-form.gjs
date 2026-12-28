@@ -598,6 +598,7 @@ export default class NpnHelpForm extends Component {
           @onChange={{this.setImages}}
           @uploads={{this.uploads}}
           @place="images"
+          @wholeForm={{true}}
           @maxImages={{this.maxScreenshots}}
           @uploadLabel={{i18n
             "npn_submissions.help.fields.screenshots.upload_label"
