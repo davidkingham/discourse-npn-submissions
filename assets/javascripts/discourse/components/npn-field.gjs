@@ -18,6 +18,15 @@ import NpnExpandableExample from "./npn-expandable-example";
 import NpnPromptChips from "./npn-prompt-chips";
 import NpnUploadZone from "./npn-upload-zone";
 
+// DEditor also hands on the "change" of a field inside the rich editor, such as
+// the description of a photograph or the language of a code block. The value of
+// that field isn't the member's text.
+function isFromInnerField(event) {
+  return (
+    event instanceof Event && !event.target.matches("textarea.d-editor-input")
+  );
+}
+
 // A single labelled rich-text field with optional helper text, an expandable
 // example, and prompt chips. The writing surface is Discourse's DEditor
 // (ProseMirror/WYSIWYG). It is controlled: the parent owns the markdown via
@@ -77,6 +86,13 @@ export default class NpnField extends Component {
   @action
   toggleToolbar() {
     this.toolbarOpen = !this.toolbarOpen;
+  }
+
+  @action
+  onEditorChange(event) {
+    if (!isFromInnerField(event)) {
+      this.args.onChange(event);
+    }
   }
 
   // Capture DEditor's TextManipulation so the upload button can insert at the
@@ -395,7 +411,7 @@ export default class NpnField extends Component {
         {{#if this.writingBox.ready}}
           <DEditor
             @value={{@value}}
-            @change={{@onChange}}
+            @change={{this.onEditorChange}}
             @onSetup={{this.setupEditor}}
             @forceEditorMode={{this.writingBox.forcedMode}}
             @extraButtons={{this.addUploadButton}}
