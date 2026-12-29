@@ -151,7 +151,7 @@ module DiscourseNpnSubmissions
         title: attrs[:title],
         data: attrs[:data] || {},
         client_timezone: tz_name,
-      )
+      ).tap(&:forget_missing_files)
     end
 
     # --- Validation boundary ---------------------------------------------------
@@ -165,6 +165,8 @@ module DiscourseNpnSubmissions
       # submissions that aren't in TAG_REQUIRED_TYPES and have no user-supplied
       # tags. Introductions take that path (no tag chooser, no tag data).
       validate_tags!(submission)
+      # Before the rest, so that no other message tells anything about a file.
+      validate_upload_ownership!(user, submission)
 
       if submission.project?
         validate_project!(submission)
@@ -181,7 +183,6 @@ module DiscourseNpnSubmissions
         validate_required_fields!(submission)
       end
 
-      validate_upload_ownership!(user, submission)
       validate_body!(submission)
     end
 
@@ -309,8 +310,8 @@ module DiscourseNpnSubmissions
     # user's). Without that, any user uploading content that happens to match an
     # existing sha1 fails the guard, with no obvious cause.
     def validate_upload_ownership!(user, submission)
-      inaccessible =
-        submission.referenced_uploads.reject { |upload| upload_accessible?(user, upload) }
+      uploads = submission.referenced_uploads
+      inaccessible = uploads - accessible_uploads(user, uploads)
       return if inaccessible.empty?
 
       Rails.logger.warn(
@@ -475,12 +476,18 @@ module DiscourseNpnSubmissions
       raise InvalidSubmission, "Submission has no content." if PostBuilder.build(submission).blank?
     end
 
-    def upload_accessible?(user, upload)
-      return true if user.staff?
-      return true if upload.user_id == user.id
+    # The ones of these uploads that the user can use. One query at most, and none
+    # when they are all the user's own.
+    def accessible_uploads(user, uploads)
+      return uploads if user.staff?
+
+      others = uploads.reject { |upload| upload.user_id == user.id }
+      return uploads if others.empty?
+
       # Dedup case: the upload itself is owned by an earlier uploader, but a
       # UserUpload row was added when this user re-uploaded the same bytes.
-      UserUpload.exists?(upload_id: upload.id, user_id: user.id)
+      shared = UserUpload.where(user_id: user.id, upload_id: others.map(&:id)).pluck(:upload_id)
+      uploads.select { |upload| upload.user_id == user.id || shared.include?(upload.id) }
     end
 
     # --- Topic creation --------------------------------------------------------
@@ -515,6 +522,9 @@ module DiscourseNpnSubmissions
             withdrawn = true
             raise ActiveRecord::Rollback
           end
+          # The lock read the draft again, and the post is made from what it read.
+          submission.forget_missing_files
+          validate!(user, submission)
 
           creator =
             PostCreator.new(
@@ -550,6 +560,8 @@ module DiscourseNpnSubmissions
             error_message: nil,
           )
         end
+      rescue InvalidSubmission
+        raise # The draft stays as it is.
       rescue => e
         # Unexpected error during upload persistence or the status update; the
         # transaction has rolled the topic back. Fall through to mark failed.
@@ -565,16 +577,19 @@ module DiscourseNpnSubmissions
       if failure
         # Written as a separate statement so it survives the rolled-back
         # transaction and surfaces in the admin troubleshooting dashboard.
-        # `reload` discards any stale in-memory attributes from the rolled-back
-        # update so we don't persist a topic_id for a topic that no longer exists.
+        # Not when another request has posted the submission by now.
         # `updated_at` stays as it is: the words haven't changed, and by it a
         # form knows its draft (see DraftStore.save).
+        Submission
+          .where(id: submission.id)
+          .where.not(status: "submitted")
+          .update_all(
+            status: "failed",
+            error_message: failure,
+            client_timezone: tz_name || submission.client_timezone,
+          )
         submission.reload
-        submission.update_columns(
-          status: "failed",
-          error_message: failure,
-          client_timezone: tz_name || submission.client_timezone,
-        )
+        return if submission.status == "submitted"
         raise CreationFailed, failure
       end
 

@@ -32,7 +32,7 @@ module DiscourseNpnSubmissions
     # Hydrated uploads so a draft can be reloaded into the form with its
     # thumbnails intact — the raw `data.images` only stores upload ids/notes.
     def images
-      object.image_entries.map do |entry|
+      usable_entries(object.image_entries).map do |entry|
         upload = entry[:upload]
         {
           id: upload.id,
@@ -46,7 +46,7 @@ module DiscourseNpnSubmissions
     end
 
     def metadata_screenshot
-      upload = object.metadata_screenshot_upload
+      upload = usable(object.metadata_screenshot_upload)
       return nil unless upload
 
       { id: upload.id, url: upload.url, original_filename: upload.original_filename }
@@ -55,7 +55,7 @@ module DiscourseNpnSubmissions
     # Hydrated project alternates and PDF, so a project draft can be reloaded
     # into the form. Empty / nil for non-project submissions.
     def alternates
-      object.alternate_entries.map do |entry|
+      usable_entries(object.alternate_entries).map do |entry|
         upload = entry[:upload]
         {
           id: upload.id,
@@ -69,7 +69,7 @@ module DiscourseNpnSubmissions
     end
 
     def pdf
-      upload = object.pdf_upload
+      upload = usable(object.pdf_upload)
       return nil unless upload
 
       {
@@ -81,10 +81,27 @@ module DiscourseNpnSubmissions
     end
 
     def representative_image
-      upload = object.representative_image_upload
+      upload = usable(object.representative_image_upload)
       return nil unless upload
 
       { id: upload.id, url: upload.url, original_filename: upload.original_filename }
+    end
+
+    private
+
+    # A draft comes with the files that the form can post, by the same rule as
+    # Submitter.validate_upload_ownership!. A post was checked when it was saved,
+    # and can hold a photograph that a moderator put in.
+    def usable_entries(entries)
+      return entries if object.status == "submitted"
+
+      uploads = entries.map { |entry| entry[:upload] }
+      usable = Submitter.accessible_uploads(scope.user, uploads).to_set
+      entries.select { |entry| usable.include?(entry[:upload]) }
+    end
+
+    def usable(upload)
+      usable_entries([{ upload: upload }]).dig(0, :upload) if upload
     end
   end
 end

@@ -20,6 +20,8 @@ en:
       trial: "Start a 14-day trial"
   site_settings:
     npn_submissions_enabled: "Enable the NPN submissions plugin."
+    npn_submissions_guard_locked_posts: "Keep the words of posts in locked categories (Category Lockdown plugin) for the allowed groups in feeds, search, activity pages, link previews and summary emails too. Titles and photographs stay public."
+    npn_submissions_guard_full_size_photographs: "Give people who can't open the critiques in a locked category, and search engines, copies of the photographs up to 1200 pixels instead of the original files. It works only together with the setting above, and doesn't lock the files themselves."
     npn_submissions_allowed_groups: "Groups whose members may use the submission flows. Admins can always submit."
     npn_submissions_managed_category_ids: "Categories managed by this plugin. Regular users and moderators cannot create topics in these categories through the normal composer."
     npn_submissions_critique_category_id: "Target category for image critique submissions."
@@ -36,6 +38,7 @@ en:
     npn_submissions_ai_tag_suggestions_daily_limit: "Most tag suggestion requests one member can make per day. Over the limit the form simply shows no suggestions."
     npn_submissions_project_tag: "Tag applied to project critique submissions."
     npn_submissions_block_unsupported_colour_profiles: "Refuse JPEG and WebP uploads whose embedded colour profile is not sRGB, Adobe RGB or Display P3 (ProPhoto RGB, monitor profiles, CMYK and so on), and ask the member to export in sRGB. Applies to every image upload site-wide. Images with no profile, grayscale images and PNGs (mostly screenshots) are accepted."
+    npn_submissions_tidy_photograph_details: "Tidy the details saved in uploaded files. The picture, its colour profile and the name, copyright, licence, caption and camera settings saved in it stay. Pictures are never saved again for this. Applies to every upload site-wide."
     npn_submissions_enforce_daily_limit: "Limit non-admin users to one submission per local calendar day."
     npn_submissions_max_single_images: "Maximum images per single-image submission."
     npn_submissions_max_project_images: "Maximum images per project submission."

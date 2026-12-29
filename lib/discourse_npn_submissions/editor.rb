@@ -112,6 +112,7 @@ module DiscourseNpnSubmissions
       submission.title = attrs[:title]
       submission.critique_style = attrs[:critique_style]
       submission.data = attrs[:data] || {}
+      submission.forget_missing_files
 
       raise ImagesLocked if locked && media_signature(submission) != original_media
 
