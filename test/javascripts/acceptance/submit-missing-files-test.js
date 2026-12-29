@@ -31,13 +31,19 @@ acceptance("NPN Submissions | Submit form | missing files", function (needs) {
   }
 
   test("shows the notes of the files as they were written", async function (assert) {
-    const notes = ["Fog <b>at dawn</b>", "Reeds"];
+    const notes = [
+      `Fog & "frost" <b>at dawn</b>`,
+      "<script>reeds</script> &amp; ice",
+    ];
     server.add({ ...FORMS.project, missing_files: { count: 3, notes } });
     await visit("/submit?type=project");
     await click(PICK_DRAFT);
     await waitFor(MESSAGE);
     assert.dom(MESSAGE).includesText("3 files in this draft");
     notes.forEach((note) => assert.dom(MESSAGE).includesText(note));
+    assert.dom(`${MESSAGE} b, ${MESSAGE} script`).doesNotExist();
+    assert.dom(MESSAGE).doesNotIncludeText("<br>");
+    assert.dom(`${MESSAGE} br`).exists({ count: 6 }, "each on its own line");
   });
 
   test("says nothing when all files are there", async function (assert) {

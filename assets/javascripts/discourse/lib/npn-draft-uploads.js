@@ -1,4 +1,5 @@
 import { trackedArray } from "@ember/reactive/collections";
+import { trustHTML } from "@ember/template";
 import { ajax } from "discourse/lib/ajax";
 import { escapeExpression } from "discourse/lib/utilities";
 import { i18n } from "discourse-i18n";
@@ -131,11 +132,16 @@ export default class NpnDraftUploads {
       { uploads: this, batch, files: batch.lost },
     ];
     const files = lost.flatMap((each) => each.files);
-    // The dialog shows its message as HTML.
-    const message = i18n("npn_submissions.form.upload_lost", {
-      count: files.length,
-      names: files.map(({ name }) => `“${escapeExpression(name)}”`).join(", "),
-    });
+    // Older versions of Discourse show a plain string as HTML, newer ones as
+    // written. Escaped and marked as HTML, the names read the same in both.
+    const message = trustHTML(
+      i18n("npn_submissions.form.upload_lost", {
+        count: files.length,
+        names: files
+          .map(({ name }) => `“${escapeExpression(name)}”`)
+          .join(", "),
+      })
+    );
     asking = { message, batches: lost };
     dialog.confirm({
       message,

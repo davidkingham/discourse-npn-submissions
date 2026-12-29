@@ -229,10 +229,12 @@ acceptance("NPN Submissions | Submit form | coming back", function (needs) {
   });
 
   test("a draft is only discarded once confirmed", async function (assert) {
-    saved("project", "Frosted <b>reeds</b>");
+    const title = `Frost & "fog" <b>reeds</b> <script>ice</script> &amp;`;
+    saved("project", title);
     await visit("/submit?type=project");
     await click(`${DRAFTS} .btn-flat`);
-    assert.dom(".dialog-body").includesText("Frosted <b>reeds</b>");
+    assert.dom(".dialog-body").includesText(`Discard “${title}”?`);
+    assert.dom(".dialog-body b, .dialog-body script").doesNotExist();
     assert.strictEqual(drafts.length, 1);
 
     await click(".dialog-footer .btn-danger");

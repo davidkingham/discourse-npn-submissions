@@ -4,6 +4,7 @@ import { fn } from "@ember/helper";
 import { on } from "@ember/modifier";
 import { action } from "@ember/object";
 import { service } from "@ember/service";
+import { trustHTML } from "@ember/template";
 import { longDate } from "discourse/lib/formatter";
 import { escapeExpression } from "discourse/lib/utilities";
 import DButton from "discourse/ui-kit/d-button";
@@ -46,11 +47,14 @@ export default class NpnDraftList extends Component {
 
   @action
   discard(draft) {
-    // The dialog shows its message as HTML.
+    // Older versions of Discourse show a plain string as HTML, newer ones as
+    // written. Escaped and marked as HTML, the name reads the same in both.
     this.dialog.deleteConfirm({
-      message: i18n("npn_submissions.form.drafts.discard_confirm", {
-        name: escapeExpression(draft.label),
-      }),
+      message: trustHTML(
+        i18n("npn_submissions.form.drafts.discard_confirm", {
+          name: escapeExpression(draft.label),
+        })
+      ),
       confirmButtonLabel: "npn_submissions.form.drafts.discard",
       didConfirm: () => this.args.onDiscard(draft),
     });
