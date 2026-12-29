@@ -9,19 +9,15 @@ import { popupAjaxError } from "discourse/lib/ajax-error";
 import { eq } from "discourse/truth-helpers";
 import DButton from "discourse/ui-kit/d-button";
 import I18n, { i18n } from "discourse-i18n";
-import { refuseUnsupportedColourProfile } from "../lib/npn-colour-profile";
 import { completeLink } from "../lib/npn-complete-link";
 import NpnDraftAutosaver from "../lib/npn-draft-autosaver";
+import { listDrafts } from "../lib/npn-draft-requests";
+import NpnDraftUploads, { placeForOne } from "../lib/npn-draft-uploads";
 import { focusFieldBySelector, goToField } from "../lib/npn-focus-field";
 import { saveEdit, startEditing } from "../lib/npn-form-edit";
 import { createHangImage } from "../lib/npn-hang-image";
 import { openDraft } from "../lib/npn-open-draft";
 import { submitForm } from "../lib/npn-submit";
-import {
-  popupUploadError,
-  refuseOversizedUpload,
-  withSentSize,
-} from "../lib/npn-upload-size";
 import {
   presentationMode,
   resolveHang,
@@ -29,6 +25,7 @@ import {
 } from "../lib/npn-wall-layout";
 import NpnAutosaveStatus from "./npn-autosave-status";
 import NpnDraftList from "./npn-draft-list";
+import NpnDraftsFailed from "./npn-drafts-failed";
 import NpnEditIntro from "./npn-edit-intro";
 import NpnExpandableExample from "./npn-expandable-example";
 import NpnField from "./npn-field";
@@ -41,6 +38,7 @@ import NpnPreviewModal from "./npn-preview-modal";
 import NpnTagChooser from "./npn-tag-chooser";
 import NpnTagMultiSelect from "./npn-tag-multi-select";
 import NpnUploadZone from "./npn-upload-zone";
+import NpnWorkingButton from "./npn-working-button";
 
 const METHODS = ["images", "pdf", "url"];
 // What feedback the photographer wants (pick at least one). Mirrors
@@ -138,7 +136,8 @@ export default class NpnProjectForm extends Component {
   @tracked fields = {};
   @tracked draftId = null;
   @tracked drafts = [];
-  @tracked uploading = false;
+  // The list couldn't be loaded, so it says nothing about what is saved.
+  @tracked draftsFailed = false;
   @tracked submitting = false;
   @tracked previewing = false;
   @tracked limitReached = false;
@@ -158,11 +157,36 @@ export default class NpnProjectForm extends Component {
   editSubmissionId = null;
   editTopicUrl = null;
 
+  // The files on their way to this form's draft. See npn-draft-uploads.js.
+  // An alternate can't repeat a project image.
+  uploads = new NpnDraftUploads(this, {
+    images: {
+      draftKey: "images",
+      entries: () => this.images,
+      change: (next) => this.setImages(next),
+      max: () => this.maxImages,
+      takenIds: () => this.alternateUploadIds,
+    },
+    alternates: {
+      draftKey: "alternates",
+      entries: () => this.alternates,
+      change: (next) => this.setAlternates(next),
+      max: () => this.maxAlternates,
+      takenIds: () => this.imageUploadIds,
+    },
+    pdfUpload: placeForOne(this, "pdfUpload", "pdf_upload_id"),
+    representativeImage: placeForOne(
+      this,
+      "representativeImage",
+      "representative_image_upload_id"
+    ),
+  });
+
   constructor() {
     super(...arguments);
     this.autosaver = new NpnDraftAutosaver({
       buildPayload: () => this.buildPayload(),
-      hasContent: () => this.hasMeaningfulContent,
+      hasContent: () => this.hasMeaningfulContent || this.uploads.any,
       getDraftId: () => this.draftId,
       // No loadDrafts here: the new draft is the active one and is excluded from
       // the resume list, so refreshing would only risk a layout jump.
@@ -183,6 +207,7 @@ export default class NpnProjectForm extends Component {
   willDestroy() {
     super.willDestroy(...arguments);
     this.autosaver.teardown();
+    this.uploads.teardown();
   }
 
   // Target category for this submission type — gives DEditor category-scoped
@@ -210,22 +235,23 @@ export default class NpnProjectForm extends Component {
     );
   }
 
+  get uploading() {
+    return this.uploads.any;
+  }
+
   scheduleAutosave() {
     this.autosaver.schedule();
   }
 
   // --- Init fetches ----------------------------------------------------------
 
+  @action
   async loadDrafts() {
-    try {
-      await this.autosaver.savesSettled();
-      const result = await ajax("/npn-submissions/drafts");
-      this.drafts = (result.drafts || [])
+    this.draftsFailed = !(await listDrafts((drafts) => {
+      this.drafts = drafts
         .filter((draft) => draft.submission_type === "project")
         .map((draft) => ({ ...draft, label: this.draftLabel(draft) }));
-    } catch {
-      this.drafts = [];
-    }
+    }));
   }
 
   async loadDailyLimit() {
@@ -537,13 +563,10 @@ export default class NpnProjectForm extends Component {
 
   // --- State helpers ---------------------------------------------------------
 
+  // A save on its way isn't among these. The buttons then wait for it, because
+  // one that is turned off loses the keyboard's place.
   get busy() {
-    return (
-      this.uploading ||
-      this.autosaver.isSaving ||
-      this.submitting ||
-      this.previewing
-    );
+    return this.uploading || this.submitting || this.previewing;
   }
 
   get submitDisabled() {
@@ -898,47 +921,9 @@ export default class NpnProjectForm extends Component {
 
   // --- Uploads ---------------------------------------------------------------
 
-  // @action so the binding survives when passed to NpnImageList as @uploadFile.
   @action
-  async uploadFile(file) {
-    if (refuseOversizedUpload(file, this)) {
-      return null;
-    }
-    if (await refuseUnsupportedColourProfile(file, this)) {
-      return null;
-    }
-    const formData = new FormData();
-    formData.append("upload_type", "composer");
-    formData.append("file", file);
-    this.uploading = true;
-    try {
-      const upload = await ajax("/uploads.json", {
-        type: "POST",
-        data: formData,
-        processData: false,
-        contentType: false,
-        ignoreUnsent: false,
-      });
-      return withSentSize(upload, file);
-    } catch (e) {
-      popupUploadError(e, file, this);
-      return null;
-    } finally {
-      this.uploading = false;
-    }
-  }
-
-  @action
-  async handlePdf(files) {
-    const file = files[0];
-    if (!file) {
-      return;
-    }
-    const upload = await this.uploadFile(file);
-    if (upload) {
-      this.pdfUpload = upload;
-      this.scheduleAutosave();
-    }
+  handlePdf(files) {
+    return this.uploads.add("pdfUpload", files);
   }
 
   @action
@@ -948,16 +933,8 @@ export default class NpnProjectForm extends Component {
   }
 
   @action
-  async handleRepresentativeImage(files) {
-    const file = files[0];
-    if (!file) {
-      return;
-    }
-    const upload = await this.uploadFile(file);
-    if (upload) {
-      this.representativeImage = upload;
-      this.scheduleAutosave();
-    }
+  handleRepresentativeImage(files) {
+    return this.uploads.add("representativeImage", files);
   }
 
   @action
@@ -1174,6 +1151,9 @@ export default class NpnProjectForm extends Component {
 
   @action
   async openPreview() {
+    if (this.previewing) {
+      return;
+    }
     this.attemptedSubmit = true;
     if (!this.canSubmitClientSide) {
       this.focusFirstMissing();
@@ -1181,14 +1161,29 @@ export default class NpnProjectForm extends Component {
     }
 
     this.previewing = true;
+    const stillShown = this.autosaver.watch();
     try {
+      await this.autosaver.savesDone();
+      const drawn = () =>
+        String([this.hangImageUploadId, this.hangOrderImageUploadIds]);
+      const drawnBefore = drawn();
       await this.prepareHangImage();
+      if (!stillShown()) {
+        return;
+      }
+      if (drawn() !== drawnBefore) {
+        // The draft has to name its pictures, or Discourse deletes them.
+        this.scheduleAutosave();
+      }
       const result = await ajax("/npn-submissions/preview", {
         type: "POST",
         contentType: "application/json",
         data: JSON.stringify(this.buildPayload()),
         ignoreUnsent: false,
       });
+      if (!stillShown()) {
+        return;
+      }
       this.modal.show(NpnPreviewModal, {
         model: {
           title: this.title,
@@ -1201,7 +1196,7 @@ export default class NpnProjectForm extends Component {
               ? i18n("npn_submissions.form.daily_limit.short")
               : null,
           submitLabel: this.editing ? "npn_submissions.form.edit.save" : null,
-          onSubmit: () => this.submit(),
+          onSubmit: () => (stillShown() ? this.submit() : this.modal.close()),
         },
       });
     } catch (e) {
@@ -1214,7 +1209,7 @@ export default class NpnProjectForm extends Component {
   @action
   async submit(event) {
     event?.preventDefault();
-    // Two presses can come before the button is off.
+    // The button stays on while it works, so it can be pressed twice.
     if (this.submitting) {
       return false;
     }
@@ -1315,6 +1310,11 @@ export default class NpnProjectForm extends Component {
           {{i18n "npn_submissions.form.daily_limit.notice"}}
         </div>
       {{/if}}
+
+      <NpnDraftsFailed
+        @failed={{this.draftsFailed}}
+        @onRetry={{this.loadDrafts}}
+      />
 
       {{#if this.hasDrafts}}
         <NpnDraftList
@@ -1512,10 +1512,9 @@ export default class NpnProjectForm extends Component {
               <NpnImageList
                 @images={{this.images}}
                 @onChange={{this.setImages}}
-                @uploadFile={{this.uploadFile}}
-                @uploading={{this.uploading}}
+                @uploads={{this.uploads}}
+                @place="images"
                 @maxImages={{this.maxImages}}
-                @reservedUploadIds={{this.alternateUploadIds}}
                 @uploadLabel={{i18n "npn_submissions.form.upload.images"}}
                 @addMoreLabel={{i18n
                   "npn_submissions.form.upload.project_add_more"
@@ -1553,10 +1552,9 @@ export default class NpnProjectForm extends Component {
               <NpnImageList
                 @images={{this.alternates}}
                 @onChange={{this.setAlternates}}
-                @uploadFile={{this.uploadFile}}
-                @uploading={{this.uploading}}
+                @uploads={{this.uploads}}
+                @place="alternates"
                 @maxImages={{this.maxAlternates}}
-                @reservedUploadIds={{this.imageUploadIds}}
                 @uploadLabel={{i18n
                   "npn_submissions.form.project.alternates.add"
                 }}
@@ -1859,22 +1857,22 @@ export default class NpnProjectForm extends Component {
             class="btn-default"
           />
         {{else}}
-          <DButton
+          <NpnWorkingButton
             @label="npn_submissions.form.save_draft"
             @action={{this.saveDraft}}
             @disabled={{this.busy}}
-            @isLoading={{this.autosaver.isSaving}}
+            @working={{this.autosaver.savingNow}}
             class="btn-default"
           />
         {{/if}}
-        <DButton
+        <NpnWorkingButton
           @label="npn_submissions.form.preview.button"
           @action={{this.openPreview}}
           @disabled={{this.busy}}
-          @isLoading={{this.previewing}}
+          @working={{this.previewing}}
           class="btn-default"
         />
-        <DButton
+        <NpnWorkingButton
           @label={{if
             this.editing
             "npn_submissions.form.edit.save"
@@ -1882,7 +1880,7 @@ export default class NpnProjectForm extends Component {
           }}
           @action={{this.submit}}
           @disabled={{this.submitDisabled}}
-          @isLoading={{this.submitting}}
+          @working={{this.submitting}}
           class="btn-primary"
         />
       </div>

@@ -9,23 +9,21 @@ import { popupAjaxError } from "discourse/lib/ajax-error";
 import DButton from "discourse/ui-kit/d-button";
 import dIcon from "discourse/ui-kit/helpers/d-icon";
 import { i18n } from "discourse-i18n";
-import { refuseUnsupportedColourProfile } from "../lib/npn-colour-profile";
 import NpnDraftAutosaver from "../lib/npn-draft-autosaver";
+import { listDrafts } from "../lib/npn-draft-requests";
+import NpnDraftUploads, { placeForOne } from "../lib/npn-draft-uploads";
 import { focusFieldBySelector } from "../lib/npn-focus-field";
 import { saveEdit, startEditing } from "../lib/npn-form-edit";
 import { openDraft } from "../lib/npn-open-draft";
 import { submitForm } from "../lib/npn-submit";
-import {
-  popupUploadError,
-  refuseOversizedUpload,
-  withSentSize,
-} from "../lib/npn-upload-size";
 import NpnAutosaveStatus from "./npn-autosave-status";
 import NpnDraftList from "./npn-draft-list";
+import NpnDraftsFailed from "./npn-drafts-failed";
 import NpnEditIntro from "./npn-edit-intro";
 import NpnField from "./npn-field";
 import NpnPhotoStage from "./npn-photo-stage";
 import NpnPreviewModal from "./npn-preview-modal";
+import NpnWorkingButton from "./npn-working-button";
 
 // New-member introduction submission form. Intentionally simpler and lower-
 // pressure than the critique/project forms:
@@ -62,7 +60,8 @@ export default class NpnIntroductionForm extends Component {
   @tracked fields = { about: "", learning: "" };
   @tracked draftId = null;
   @tracked drafts = [];
-  @tracked uploading = false;
+  // The list couldn't be loaded, so it says nothing about what is saved.
+  @tracked draftsFailed = false;
   @tracked submitting = false;
   @tracked previewing = false;
   // Set once the user attempts to submit, so inline guidance escalates.
@@ -76,11 +75,16 @@ export default class NpnIntroductionForm extends Component {
   editSubmissionId = null;
   editTopicUrl = null;
 
+  // The files on their way to this form's draft. See npn-draft-uploads.js.
+  uploads = new NpnDraftUploads(this, {
+    image: placeForOne(this, "image", "images"),
+  });
+
   constructor() {
     super(...arguments);
     this.autosaver = new NpnDraftAutosaver({
       buildPayload: () => this.buildPayload(),
-      hasContent: () => this.hasMeaningfulContent,
+      hasContent: () => this.hasMeaningfulContent || this.uploads.any,
       getDraftId: () => this.draftId,
       setDraftId: (id) => {
         this.draftId = id;
@@ -97,6 +101,7 @@ export default class NpnIntroductionForm extends Component {
   willDestroy() {
     super.willDestroy(...arguments);
     this.autosaver.teardown();
+    this.uploads.teardown();
   }
 
   // Target category for this submission type — gives DEditor category-scoped
@@ -119,24 +124,25 @@ export default class NpnIntroductionForm extends Component {
     );
   }
 
+  get uploading() {
+    return this.uploads.any;
+  }
+
   scheduleAutosave() {
     this.autosaver.schedule();
   }
 
   // --- Drafts ---------------------------------------------------------------
 
+  @action
   async loadDrafts() {
-    try {
-      await this.autosaver.savesSettled();
-      const result = await ajax("/npn-submissions/drafts");
+    this.draftsFailed = !(await listDrafts((drafts) => {
       // Only show introduction drafts in this form's resume panel; never mix
       // critique drafts in here.
-      this.drafts = (result.drafts || [])
+      this.drafts = drafts
         .filter((draft) => draft.submission_type === "introduction")
         .map((draft) => ({ ...draft, label: this.draftLabel(draft) }));
-    } catch {
-      this.drafts = [];
-    }
+    }));
   }
 
   draftLabel(draft) {
@@ -219,50 +225,14 @@ export default class NpnIntroductionForm extends Component {
   // --- Image upload ---------------------------------------------------------
 
   @action
-  async addImageFiles(files) {
-    const file = files[0];
-    if (!file) {
-      return;
-    }
-    const upload = await this.uploadFile(file);
-    if (upload) {
-      this.image = upload;
-      this.scheduleAutosave();
-    }
+  addImageFiles(files) {
+    return this.uploads.add("image", files);
   }
 
   @action
   removeImage() {
     this.image = null;
     this.scheduleAutosave();
-  }
-
-  async uploadFile(file) {
-    if (refuseOversizedUpload(file, this)) {
-      return null;
-    }
-    if (await refuseUnsupportedColourProfile(file, this)) {
-      return null;
-    }
-    const formData = new FormData();
-    formData.append("upload_type", "composer");
-    formData.append("file", file);
-    this.uploading = true;
-    try {
-      const upload = await ajax("/uploads.json", {
-        type: "POST",
-        data: formData,
-        processData: false,
-        contentType: false,
-        ignoreUnsent: false,
-      });
-      return withSentSize(upload, file);
-    } catch (e) {
-      popupUploadError(e, file, this);
-      return null;
-    } finally {
-      this.uploading = false;
-    }
   }
 
   // --- Validation (mirror of server-side rules) -----------------------------
@@ -355,17 +325,17 @@ export default class NpnIntroductionForm extends Component {
     return this.autosaver.saveNow();
   }
 
+  // A save on its way isn't among these. The buttons then wait for it, because
+  // one that is turned off loses the keyboard's place.
   get busy() {
-    return (
-      this.uploading ||
-      this.autosaver.isSaving ||
-      this.submitting ||
-      this.previewing
-    );
+    return this.uploading || this.submitting || this.previewing;
   }
 
   @action
   async openPreview() {
+    if (this.previewing) {
+      return;
+    }
     this.attemptedSubmit = true;
     if (!this.canSubmitClientSide) {
       this.focusFirstMissing();
@@ -373,13 +343,21 @@ export default class NpnIntroductionForm extends Component {
     }
 
     this.previewing = true;
+    const stillShown = this.autosaver.watch();
     try {
+      await this.autosaver.savesDone();
+      if (!stillShown()) {
+        return;
+      }
       const result = await ajax("/npn-submissions/preview", {
         type: "POST",
         contentType: "application/json",
         data: JSON.stringify(this.buildPayload()),
         ignoreUnsent: false,
       });
+      if (!stillShown()) {
+        return;
+      }
       this.modal.show(NpnPreviewModal, {
         model: {
           title: this.title,
@@ -391,7 +369,7 @@ export default class NpnIntroductionForm extends Component {
           submitLabel: this.editing
             ? "npn_submissions.form.edit.save"
             : "npn_submissions.introduction.submit",
-          onSubmit: () => this.submit(),
+          onSubmit: () => (stillShown() ? this.submit() : this.modal.close()),
         },
       });
     } catch (e) {
@@ -404,7 +382,7 @@ export default class NpnIntroductionForm extends Component {
   @action
   async submit(event) {
     event?.preventDefault();
-    // Two presses can come before the button is off.
+    // The button stays on while it works, so it can be pressed twice.
     if (this.submitting) {
       return false;
     }
@@ -501,6 +479,11 @@ export default class NpnIntroductionForm extends Component {
           </p>
         {{/if}}
       </header>
+
+      <NpnDraftsFailed
+        @failed={{this.draftsFailed}}
+        @onRetry={{this.loadDrafts}}
+      />
 
       {{#if this.hasDrafts}}
         <NpnDraftList
@@ -620,22 +603,22 @@ export default class NpnIntroductionForm extends Component {
             class="btn-default"
           />
         {{else}}
-          <DButton
+          <NpnWorkingButton
             @label="npn_submissions.form.save_draft"
             @action={{this.saveDraft}}
             @disabled={{this.busy}}
-            @isLoading={{this.autosaver.isSaving}}
+            @working={{this.autosaver.savingNow}}
             class="btn-default"
           />
         {{/if}}
-        <DButton
+        <NpnWorkingButton
           @label="npn_submissions.form.preview.button"
           @action={{this.openPreview}}
           @disabled={{this.busy}}
-          @isLoading={{this.previewing}}
+          @working={{this.previewing}}
           class="btn-default"
         />
-        <DButton
+        <NpnWorkingButton
           @label={{if
             this.editing
             "npn_submissions.form.edit.save"
@@ -643,7 +626,7 @@ export default class NpnIntroductionForm extends Component {
           }}
           @action={{this.submit}}
           @disabled={{this.busy}}
-          @isLoading={{this.submitting}}
+          @working={{this.submitting}}
           class="btn-primary"
         />
       </div>

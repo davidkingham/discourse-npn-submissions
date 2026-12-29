@@ -29,13 +29,13 @@ function tagNpnLightboxRoot(tries = 0) {
 // thumbnails, drag-to-reorder (and up/down buttons), an optional per-image note,
 // and an optional "Main" or numbered badge.
 //
-// Controlled component: the parent owns the images array and the upload function.
+// Controlled component: the parent owns the images array and the uploads.
 //   @images        - [{ upload, note }] (required)
 //   @onChange      - (nextImages) => void (required)
-//   @uploadFile    - (file) => Promise<upload|null> (required; parent owns `uploading`)
-//   @uploading     - bool (the parent is uploading something; hides the add
-//                    zone unless the upload is this list's own, which the zone
-//                    shows with the file's name and thumbnail)
+//   @uploads       - the form's NpnDraftUploads (required). While it is busy the
+//                    add zone is hidden, unless the upload is this list's own,
+//                    which the zone shows with the file's name and thumbnail
+//   @place         - which of its places this list is, like "images" (required)
 //   @maxImages     - number
 //   @accept        - file accept (default "image/*")
 //   @multiple      - allow selecting several files at once (default true)
@@ -47,8 +47,6 @@ function tagNpnLightboxRoot(tries = 0) {
 //   @numberLabel   - word before the index for the "number" badge (e.g. "Image")
 //   @showLargeImageWarning - opt-in: show a per-image over-threshold notice for
 //                    member photos. Leave off for screenshots/diagnostic lists.
-//   @onFileAdded   - (upload, file) => void, called for each newly added image
-//                    with its upload record and original File (e.g. to read EXIF)
 export default class NpnImageList extends Component {
   @tracked dragIndex = null;
   @tracked dropSlot = null;
@@ -58,10 +56,6 @@ export default class NpnImageList extends Component {
   // Set when a selection repeated an image already added here or in a sibling
   // list (e.g. the same file in project images and alternates).
   @tracked duplicateNotice = null;
-  // True while addFiles is working through files this list's zone handed it.
-  // The parent's @uploading is shared with its other upload controls (the
-  // metadata screenshot, say), so it can't tell this list's upload apart.
-  @tracked adding = false;
 
   // Thumbnail anchors whose core (PhotoSwipe) lightbox has been wired. We init
   // lazily on first click so we never preload every image, and so we don't
@@ -122,12 +116,21 @@ export default class NpnImageList extends Component {
     return this.images.length - 1;
   }
 
+  // Something is on its way to this list, in the draft that the form shows.
+  get adding() {
+    return this.args.uploads.isBusy(this.args.place);
+  }
+
+  // Or to one of the form's other upload controls (the metadata screenshot, say).
+  get uploading() {
+    return this.args.uploads.any;
+  }
+
   // The zone stays in place while it uploads its own files, showing what is
   // on its way; an upload elsewhere in the form hides it as before.
   get canAdd() {
     return (
-      this.images.length < this.maxImages &&
-      (this.adding || !this.args.uploading)
+      this.images.length < this.maxImages && (this.adding || !this.uploading)
     );
   }
 
@@ -138,7 +141,7 @@ export default class NpnImageList extends Component {
 
   // The plain "Uploading…" line is for an upload this list didn't start.
   get showUploadingLine() {
-    return this.args.uploading && !this.adding;
+    return this.uploading && !this.adding;
   }
 
   change(next) {
@@ -147,67 +150,25 @@ export default class NpnImageList extends Component {
 
   @action
   async addFiles(files) {
-    this.adding = true;
-    try {
-      await this.addEach(files);
-    } finally {
-      if (!isDestroying(this) && !isDestroyed(this)) {
-        this.adding = false;
-      }
-    }
+    this.sayLeftOut({});
+    await this.args.uploads.add(this.args.place, files, this.sayLeftOut);
   }
 
-  async addEach(files) {
-    this.limitNotice = null;
-    this.duplicateNotice = null;
-    // Upload ids already in use — this list plus any reserved by a sibling list
-    // (e.g. project alternates can't repeat a project image). Deduped by id
-    // because Discourse returns the same upload for an identical file.
-    const taken = new Set([
-      ...this.images.map((entry) => entry.upload.id),
-      ...(this.args.reservedUploadIds ?? []),
-    ]);
-    let next = [...this.images];
-    let skipped = 0;
-    let duplicates = 0;
-    for (const file of files) {
-      if (next.length >= this.maxImages) {
-        // Over the cap — count the rest so we can tell the user rather than
-        // dropping them silently.
-        skipped += 1;
-        continue;
-      }
-      const upload = await this.args.uploadFile(file);
-      if (!upload) {
-        continue;
-      }
-      if (taken.has(upload.id)) {
-        // Same file already added here or in the sibling list.
-        duplicates += 1;
-        continue;
-      }
-      next = [...next, { upload, note: "" }];
-      taken.add(upload.id);
-      this.change(next);
-      // Let the parent react to each newly added original file (e.g. read EXIF).
-      // We pass the upload so the parent can key metadata by upload id, keeping
-      // it stable across reorder/removal. Fired for every image, not just the
-      // first, so metadata can be offered per image.
-      this.args.onFileAdded?.(upload, file);
+  @action
+  sayLeftOut({ noRoom, duplicates }) {
+    if (isDestroying(this) || isDestroyed(this)) {
+      return;
     }
-    if (skipped > 0) {
-      this.limitNotice = i18n("npn_submissions.form.images.limit_notice", {
-        count: this.maxImages,
-      });
-    }
-    if (duplicates > 0) {
-      this.duplicateNotice = i18n(
-        "npn_submissions.form.images.duplicate_notice",
-        {
+    this.limitNotice = noRoom
+      ? i18n("npn_submissions.form.images.limit_notice", {
+          count: this.maxImages,
+        })
+      : null;
+    this.duplicateNotice = duplicates
+      ? i18n("npn_submissions.form.images.duplicate_notice", {
           count: duplicates,
-        }
-      );
-    }
+        })
+      : null;
   }
 
   @action
@@ -436,7 +397,7 @@ export default class NpnImageList extends Component {
       <NpnUploadZone
         @accept={{if @accept @accept "image/*"}}
         @multiple={{this.multiple}}
-        @disabled={{@uploading}}
+        @disabled={{this.uploading}}
         @busy={{this.adding}}
         @maxFiles={{this.freePlaces}}
         @label={{this.zoneLabel}}

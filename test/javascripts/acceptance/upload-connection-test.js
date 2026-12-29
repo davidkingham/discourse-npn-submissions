@@ -1,9 +1,11 @@
 import {
   click,
   fillIn,
+  findAll,
   triggerEvent,
   visit,
   waitFor,
+  waitUntil,
 } from "@ember/test-helpers";
 import { test } from "qunit";
 import { acceptance } from "discourse/tests/helpers/qunit-helpers";
@@ -13,6 +15,8 @@ const ZONE = ".npn-upload-zone";
 const FILE_INPUT = `${ZONE} input[type='file']`;
 const ROW = ".npn-image-form__image-row";
 const DIALOG = ".dialog-body";
+const TRY_AGAIN = ".dialog-footer .btn-primary";
+const CANCEL = ".dialog-footer .btn-default";
 
 // A real one-pixel PNG, so the browser can draw the thumbnail.
 const PIXEL = Uint8Array.from(
@@ -105,17 +109,23 @@ acceptance("NPN Submissions | Upload without a connection", function (needs) {
 
       assert
         .dom(DIALOG)
-        .includesText("The connection dropped before your upload finished");
+        .includesText(
+          "The connection dropped before “heron.png” finished uploading"
+        );
       assert.dom(ZONE).doesNotHaveClass("is-busy");
       assert.dom(FILE_INPUT).isEnabled("the zone takes a file again");
 
-      await click(".dialog-footer .btn-primary");
+      await click(CANCEL);
       assert.dom(TITLE).hasValue("Frost on the reeds");
 
-      network.online = true;
       await triggerEvent(FILE_INPUT, "change", { files: [photo()] });
+      await waitFor(DIALOG);
+      network.online = true;
+      await click(TRY_AGAIN);
       await waitFor(ROW);
       assert.dom(ROW).exists({ count: 1 });
+      assert.dom(DIALOG).doesNotExist();
+      assert.dom(TITLE).hasValue("Frost on the reeds");
     });
   }
 
@@ -128,8 +138,17 @@ acceptance("NPN Submissions | Upload without a connection", function (needs) {
     await waitFor(DIALOG);
 
     assert.dom(DIALOG).exists({ count: 1 }, "one message, not one per file");
-    assert.dom(DIALOG).includesText("add any file that's missing");
+    assert
+      .dom(DIALOG)
+      .includesText(
+        "before these 2 files finished uploading: “heron.png”, “reeds.png”."
+      );
     assert.strictEqual(network.sent, 2);
     assert.dom(ZONE).doesNotHaveClass("is-busy");
+
+    network.online = true;
+    await click(TRY_AGAIN);
+    await waitUntil(() => findAll(ROW).length === 2);
+    assert.strictEqual(network.sent, 4);
   });
 });

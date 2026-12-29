@@ -4,6 +4,11 @@ module DiscourseNpnSubmissions
   class AdminSubmissionSerializer < SubmissionSerializer
     attributes :user_id, :username, :project_method
 
+    # For the member's form only.
+    def include_missing_files?
+      false
+    end
+
     def username
       object.user&.username
     end

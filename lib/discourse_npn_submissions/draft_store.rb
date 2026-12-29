@@ -22,6 +22,10 @@ module DiscourseNpnSubmissions
     # The forms send a UUID, which is 36.
     FORM_KEY_LENGTH = 64
 
+    # Every key that holds a file ends like this: "upload_id" of a photograph,
+    # "pdf_upload_id", "hang_order_image_upload_ids" and so on.
+    UPLOAD_KEY = /upload_ids?\z/
+
     module_function
 
     def list(user)
@@ -83,6 +87,38 @@ module DiscourseNpnSubmissions
 
     def destroy(user, id)
       find(user, id).destroy!
+    end
+
+    # The files that the drafts of all members name. Only a draft knows of its
+    # files until it is posted, so Discourse has to be told of them, or it
+    # deletes them. They are kept for as long as the draft is. A deleted account
+    # leaves drafts behind that nobody can open, and those don't count.
+    def upload_ids_in_use
+      Submission
+        .joins(:user)
+        .where(status: RESUMABLE_STATUSES)
+        .in_batches
+        .flat_map { |drafts| upload_ids_in(drafts.pluck(:data)) }
+        .uniq
+    end
+
+    # Files in a key of their own, and photographs and other files in the text.
+    def upload_ids_in(data)
+      upload_ids_by_key(data) | Upload.extract_upload_ids(data.to_json)
+    end
+
+    def upload_ids_by_key(data)
+      case data
+      when Array
+        data.flat_map { |value| upload_ids_by_key(value) }
+      when Hash
+        data.flat_map do |key, value|
+          next upload_ids_by_key(value) unless key.match?(UPLOAD_KEY)
+          Array.wrap(value).map { |id| id.to_s.to_i }.select(&:positive?)
+        end
+      else
+        []
+      end
     end
 
     def saved_by(user, form_key)

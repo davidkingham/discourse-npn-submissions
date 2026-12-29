@@ -1,8 +1,18 @@
 import { tracked } from "@glimmer/tracking";
-import { render, settled, triggerEvent } from "@ember/test-helpers";
+import {
+  render,
+  settled,
+  triggerEvent,
+  waitFor,
+  waitUntil,
+} from "@ember/test-helpers";
 import { module, test } from "qunit";
 import { setupRenderingTest } from "discourse/tests/helpers/component-test";
+import pretender, { response } from "discourse/tests/helpers/create-pretender";
 import NpnImageList from "discourse/plugins/discourse-npn-submissions/discourse/components/npn-image-list";
+import NpnDraftUploads, {
+  placeForOne,
+} from "discourse/plugins/discourse-npn-submissions/discourse/lib/npn-draft-uploads";
 
 // A real one-pixel PNG, so the browser can draw the thumbnail.
 const PIXEL = Uint8Array.from(
@@ -16,53 +26,80 @@ function photo(name = "heron.png") {
   return new File([PIXEL], name, { type: "image/png" });
 }
 
-// What the parent form does: it owns the images and the `uploading` flag, and
-// uploads one file at a time. Each upload waits until the test lets it finish.
+// What the list needs of the form around it. Each upload waits until the test
+// lets it finish.
 class Form {
   @tracked images = [];
-  @tracked uploading = false;
+  @tracked screenshot = null;
+  autosaver = { draft: { key: "a-key" }, draftParams: {} };
+  siteSettings = {};
+  uploads = new NpnDraftUploads(this, {
+    images: {
+      draftKey: "images",
+      entries: () => this.images,
+      change: (next) => (this.images = next),
+      max: () => 1,
+    },
+    screenshot: placeForOne(this, "screenshot", "screenshot_upload_id"),
+  });
   finish = null;
 
   setImages = (next) => (this.images = next);
 
-  uploadFile = async (file) => {
-    this.uploading = true;
-    try {
-      await new Promise((resolve) => (this.finish = resolve));
-      return {
-        id: file.name.length,
-        url: "/images/discourse-logo-sketch-small.png",
-        original_filename: file.name,
-        filesize: 1000,
-      };
-    } finally {
-      this.uploading = false;
-    }
-  };
+  buildPayload = () => ({});
+
+  scheduleAutosave = () => {};
+
+  constructor() {
+    pretender.post("/uploads.json", (request) => {
+      const { name } = request.requestBody.get("file");
+      return new Promise((resolve) => {
+        this.finish = () =>
+          resolve(
+            response({
+              id: name.length,
+              url: "/images/discourse-logo-sketch-small.png",
+              original_filename: name,
+              filesize: 1000,
+            })
+          );
+      });
+    });
+  }
 }
 
 module("Integration | Component | npn-image-list upload", function (hooks) {
   setupRenderingTest(hooks);
 
+  hooks.beforeEach(function () {
+    this.form = new Form();
+  });
+
+  hooks.afterEach(function () {
+    this.form.uploads.teardown();
+  });
+
   test("the drop zone stays in place and shows the photograph on its way", async function (assert) {
-    const form = new Form();
+    const { form } = this;
 
     await render(
       <template>
         <NpnImageList
           @images={{form.images}}
           @onChange={{form.setImages}}
-          @uploadFile={{form.uploadFile}}
-          @uploading={{form.uploading}}
+          @uploads={{form.uploads}}
+          @place="images"
           @maxImages={{1}}
           @uploadLabel="Drop your photograph here, or click to browse"
         />
       </template>
     );
 
-    await triggerEvent(".npn-upload-zone input[type='file']", "change", {
+    // Not awaited: the upload is held open, so the page wouldn't settle.
+    triggerEvent(".npn-upload-zone input[type='file']", "change", {
       files: [photo("heron.png")],
     });
+    await waitUntil(() => form.finish);
 
     // Before: the zone vanished for a one-line "Uploading…", and the page
     // jumped up under the pointer.
@@ -88,23 +125,28 @@ module("Integration | Component | npn-image-list upload", function (hooks) {
   });
 
   test("an upload started elsewhere in the form still hides the zone", async function (assert) {
-    const form = new Form();
-    form.uploading = true;
+    const { form } = this;
+    form.uploads.add("screenshot", [photo("settings.png")]);
+    await waitUntil(() => form.finish);
 
-    await render(
+    render(
       <template>
         <NpnImageList
           @images={{form.images}}
           @onChange={{form.setImages}}
-          @uploadFile={{form.uploadFile}}
-          @uploading={{form.uploading}}
+          @uploads={{form.uploads}}
+          @place="images"
           @maxImages={{1}}
           @uploadLabel="Drop your photograph here, or click to browse"
         />
       </template>
     );
-
+    await waitFor(".npn-image-form__uploading");
     assert.dom(".npn-upload-zone").doesNotExist();
-    assert.dom(".npn-image-form__uploading").exists();
+
+    form.finish();
+    await settled();
+    assert.strictEqual(form.screenshot.original_filename, "settings.png");
+    assert.dom(".npn-upload-zone").exists();
   });
 });

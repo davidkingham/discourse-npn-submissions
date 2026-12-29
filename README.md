@@ -38,6 +38,11 @@ selector (enter text / upload a metadata screenshot / both) and quick templates,
 a once-per-local-day submission limit, managed-category composer blocking, and an
 admin troubleshooting dashboard.
 
+There is always a box to write in. Discourse loads its rich editor as a separate
+file, and on a bad connection that file can get lost. The form then shows the
+plain Markdown box instead, with one line that says so. The member's own choice
+of editor stays as it is.
+
 ## Installation
 
 Standard Discourse plugin install:
@@ -110,6 +115,7 @@ to the wrong place.
 | `npn_submissions_guest_line` | What NPN is, the trial and the price | The line under the first post of every topic, for readers who aren't signed in. Holds the price, trial length and card wording, so keep it the same as the Pricing page. Blank removes the line. |
 | `npn_submissions_guest_line_url` | Pricing page, with `?from=forum-topic` | Where that line's "See what's included" link goes. The `from` marker makes the visits countable in Google Analytics without replacing how the visitor first found the forum, which a `utm_` tag would. Blank shows the line without a link. |
 | `npn_submissions_member_hub_url` | Main site sign-in, landing on the Member Hub | Where "Open your Member Hub" sends signed-in accounts that open `/submit` without posting rights (free, lapsed, Nature Vision-only). The forum can't tell those apart, and the Member Hub shows each one its own next step (trial, renewal, or adding NPN). Blank shows only the old "no permission" line. |
+| `npn_submissions_contact_url` | Main site Contact page | Where "Write to us" goes on `/submit?type=help`, for people who can't post there: visitors who aren't signed in, and accounts without a membership. The help form stays closed to them. Blank shows them the same notice as for any other type. |
 | `npn_submissions_weekly_challenge_api_url` | "" | WordPress REST endpoint for the current challenge (see [Weekly Challenge sync](#weekly-challenge-sync)). Leave blank to disable sync and use the static panel. |
 | `npn_submissions_weekly_challenge_cache_minutes` | `30` (1–1440) | How long to cache the fetched challenge data. |
 | `npn_submissions_image_set_challenge_ids` | "" | Weekly Challenge ids (the ID on the Weekly Challenges admin page) that ask for a set of images, like the year-end challenge. While one of them is the current challenge, its entry form takes a set of images (min/max below) instead of one photograph, with no "variation or comparison" option, no "Main" badge, and images numbered in the post. Entries keep these rules when edited later. |
@@ -455,6 +461,17 @@ the classic form. It opens by default; the classic form is one link away.
   Members form the title is the photograph's caption and the question box has
   tappable example questions. What they send to the server is unchanged.
 
+## Drafts and their files
+
+A draft stays until its member posts or discards it. Discourse deletes files that
+nothing uses, after two days by default, so the plugin tells it which files the
+drafts name: photographs, screenshots, PDFs, pictures of a hang, and files in the
+text. They are kept for as long as the draft is. After that, Discourse
+deletes those that nothing else uses, as it does with any file.
+
+A new key in a draft's `data` that holds a file has to end in `upload_id` or
+`upload_ids`, or its file is deleted.
+
 ## Members-only topics
 
 With [`discourse-category-lockdown`](https://github.com/paviliondev/discourse-category-lockdown)
@@ -469,11 +486,17 @@ https://www.example.com/member-hub/?from=forum&topic=123  where the reader is se
 
 The page can then ask `/latest.json?topic_ids=123` as a guest, and show the title
 and photograph that the public topic lists show. A topic that guests can't find in
-those lists gets no number, and its reader goes to the address as it's set.
+those lists gets no number.
 
-The forum also remembers the topic for an hour when the reader wasn't signed in.
-A Sign in button on that page, `/session/sso?return_path=%2F`, then goes to that
-topic, once. An account that can't read the topic goes to the forum's first page.
+A reader who is signed in on the forum gets `&signed-in=forum` too, with or
+without a number. They have an account, so the page can offer them something else
+than it offers a guest. A page that doesn't know the mark can ignore it.
+
+The forum also remembers the topic for an hour. A Sign in button on that page,
+`/session/sso?return_path=%2F`, then goes to that topic, once. An account that
+can't read the topic goes to the forum's first page, or, if the button's address
+ends in `&hub=1`, back to that page with `&signed-in=forum`. Add `hub=1` only on a
+page that knows that mark, or the reader sees the guest's page after signing in.
 The forum's own Log in button works as it does without this plugin.
 
 Other addresses, members and search engines are left alone. Without the lockdown

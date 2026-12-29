@@ -2,6 +2,7 @@ import { service } from "@ember/service";
 import { ajax } from "discourse/lib/ajax";
 import { extractError } from "discourse/lib/ajax-error";
 import DiscourseRoute from "discourse/routes/discourse";
+import { i18n } from "discourse-i18n";
 import {
   chooseEditForm,
   chooseImageForm,
@@ -17,6 +18,16 @@ const VALID_TYPES = [
   "help",
 ];
 
+// What the page is called: the heading of the form on it.
+const TITLES = {
+  image: "form.intro.image.title",
+  weekly_challenge: "form.intro.weekly_challenge.title",
+  project: "form.project.intro.title",
+  introduction: "introduction.intro.title",
+  new_member_image: "new_member_image.intro.title",
+  help: "help.intro.title",
+};
+
 export default class SubmitRoute extends DiscourseRoute {
   @service currentUser;
   @service siteSettings;
@@ -28,8 +39,17 @@ export default class SubmitRoute extends DiscourseRoute {
     draft: { refreshModel: true },
   };
 
-  async model(params) {
+  titleToken() {
+    const { canSubmit, editState, resolvedType } = this.currentModel ?? {};
+    if (canSubmit && resolvedType) {
+      const title = editState ? "form.edit.title" : TITLES[resolvedType];
+      return i18n(`npn_submissions.${title}`);
+    }
+  }
+
+  async model(params, transition) {
     const base = {
+      cameFromForum: !!transition.from,
       signedIn: !!this.currentUser,
       canSubmit: !!this.currentUser?.can_npn_submit,
       // Signed in, but not in an allowed group: point them to the Member Hub

@@ -17,6 +17,7 @@ import {
 import NpnAskIdeas from "./npn-ask-ideas";
 import NpnAutosaveStatus from "./npn-autosave-status";
 import NpnDraftList from "./npn-draft-list";
+import NpnDraftsFailed from "./npn-drafts-failed";
 import NpnExpandableExample from "./npn-expandable-example";
 import NpnField from "./npn-field";
 import NpnImageForm from "./npn-image-form";
@@ -26,6 +27,7 @@ import NpnTagChooser from "./npn-tag-chooser";
 import NpnTagMultiSelect from "./npn-tag-multi-select";
 import NpnTagSuggestions from "./npn-tag-suggestions";
 import NpnWeeklyChallengePanel from "./npn-weekly-challenge-panel";
+import NpnWorkingButton from "./npn-working-button";
 
 // Things a member could ask critics, as form.chips.<focus>.<key> entries (the
 // classic form's suggested wording, reused).
@@ -645,6 +647,11 @@ export default class NpnPhotoForm extends NpnImageForm {
         </div>
       {{/if}}
 
+      <NpnDraftsFailed
+        @failed={{this.draftsFailed}}
+        @onRetry={{this.loadDrafts}}
+      />
+
       {{#if this.hasDrafts}}
         <NpnDraftList
           @drafts={{this.resumableDrafts}}
@@ -705,8 +712,8 @@ export default class NpnPhotoForm extends NpnImageForm {
               <NpnImageList
                 @images={{this.images}}
                 @onChange={{this.setImages}}
-                @uploadFile={{this.uploadFile}}
-                @uploading={{this.uploading}}
+                @uploads={{this.uploads}}
+                @place="images"
                 @maxImages={{this.maxImages}}
                 @uploadLabel={{this.photoDropLabel}}
                 @addMoreLabel={{this.photoAddMoreLabel}}
@@ -722,7 +729,6 @@ export default class NpnPhotoForm extends NpnImageForm {
                 }}
                 @singleLarge={{true}}
                 @showLargeImageWarning={{true}}
-                @onFileAdded={{this.captureImageMetadata}}
               />
             {{/if}}
             {{#if this.imagesMissing}}
@@ -1157,7 +1163,7 @@ export default class NpnPhotoForm extends NpnImageForm {
       {{/if}}
 
       <div class="npn-image-form__actions">
-        <DButton
+        <NpnWorkingButton
           @label={{if
             this.editing
             "npn_submissions.form.edit.save"
@@ -1165,14 +1171,14 @@ export default class NpnPhotoForm extends NpnImageForm {
           }}
           @action={{this.submit}}
           @disabled={{this.submitDisabled}}
-          @isLoading={{this.submitting}}
+          @working={{this.submitting}}
           class="btn-primary"
         />
-        <DButton
+        <NpnWorkingButton
           @label="npn_submissions.form.preview.button"
           @action={{this.openPreview}}
           @disabled={{this.busy}}
-          @isLoading={{this.previewing}}
+          @working={{this.previewing}}
           class="btn-default"
         />
         {{#if this.editing}}
@@ -1183,11 +1189,11 @@ export default class NpnPhotoForm extends NpnImageForm {
             class="btn-default"
           />
         {{else}}
-          <DButton
+          <NpnWorkingButton
             @label="npn_submissions.form.save_draft"
             @action={{this.saveDraft}}
             @disabled={{this.busy}}
-            @isLoading={{this.autosaver.isSaving}}
+            @working={{this.autosaver.savingNow}}
             class="btn-default"
           />
           <NpnAutosaveStatus @autosaver={{this.autosaver}} />

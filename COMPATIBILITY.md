@@ -410,6 +410,19 @@ index). Verifies the sibling-plugin contract, not just this plugin's output.
       the second says that both versions are kept, and the list offers the
       other one. Typing on in either adds no third draft. The first Submit
       there says that nothing is posted yet, the second one posts.
+- [ ] Type with the browser's network set to offline until it says "Autosave
+      failed": a reload asks first. Back online, it says "Saved" by itself
+      within seconds.
+- [ ] Open `/submit?type=image` with the network set to offline once the page
+      is there (go back and forth between the two photo forms): the form says
+      that the saved drafts couldn't be loaded, and "Try again" lists them
+      once it's back online.
+- [ ] With the network throttled to "Slow 3G", choose two photographs, and
+      while the second uploads, type a note under the first and then open
+      another draft: that draft gets no photograph. The first draft has both,
+      and the note.
+- [ ] Choose a photograph, and set the network to offline while it uploads:
+      the message names it, and "Try again" uploads it once it's back online.
 - [ ] Submit with the browser's network set to offline: the form says that it
       doesn't know yet, and keeps saying so under the buttons. Back online,
       it says by itself that nothing was posted, and the words are still

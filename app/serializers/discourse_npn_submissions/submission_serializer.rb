@@ -13,6 +13,7 @@ module DiscourseNpnSubmissions
                :pdf,
                :representative_image,
                :metadata_screenshot,
+               :missing_files,
                :topic_id,
                :topic_url,
                :error_message,
@@ -27,6 +28,14 @@ module DiscourseNpnSubmissions
 
     def include_topic_url?
       object.topic_id.present?
+    end
+
+    def include_missing_files?
+      DraftStore::RESUMABLE_STATUSES.include?(object.status)
+    end
+
+    def missing_files
+      object.missing_files(scope.user)
     end
 
     # Hydrated uploads so a draft can be reloaded into the form with its

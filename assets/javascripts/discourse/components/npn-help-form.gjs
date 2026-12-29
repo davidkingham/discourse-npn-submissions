@@ -10,20 +10,20 @@ import DButton from "discourse/ui-kit/d-button";
 import { i18n } from "discourse-i18n";
 import { collectDiagnostics, formatDiagnostics } from "../lib/npn-diagnostics";
 import NpnDraftAutosaver from "../lib/npn-draft-autosaver";
+import { listDrafts } from "../lib/npn-draft-requests";
+import NpnDraftUploads from "../lib/npn-draft-uploads";
 import { focusFieldBySelector } from "../lib/npn-focus-field";
 import { saveEdit, startEditing } from "../lib/npn-form-edit";
 import { openDraft } from "../lib/npn-open-draft";
 import { submitForm } from "../lib/npn-submit";
-import {
-  popupUploadError,
-  refuseOversizedUpload,
-} from "../lib/npn-upload-size";
 import NpnAutosaveStatus from "./npn-autosave-status";
 import NpnDraftList from "./npn-draft-list";
+import NpnDraftsFailed from "./npn-drafts-failed";
 import NpnEditIntro from "./npn-edit-intro";
 import NpnField from "./npn-field";
 import NpnImageList from "./npn-image-list";
 import NpnPreviewModal from "./npn-preview-modal";
+import NpnWorkingButton from "./npn-working-button";
 
 const MAX_SCREENSHOTS = 3;
 
@@ -73,7 +73,8 @@ export default class NpnHelpForm extends Component {
   @tracked diagnostics = collectDiagnostics();
   @tracked draftId = null;
   @tracked drafts = [];
-  @tracked uploading = false;
+  // The list couldn't be loaded, so it says nothing about what is saved.
+  @tracked draftsFailed = false;
   @tracked submitting = false;
   @tracked previewing = false;
   @tracked attemptedSubmit = false;
@@ -87,11 +88,26 @@ export default class NpnHelpForm extends Component {
   // The diagnostic block a published post was submitted with (edit mode).
   originalDiagnosticInfo = "";
 
+  // The files on their way to this form's draft. See npn-draft-uploads.js.
+  // Screenshots can have any colour profile.
+  uploads = new NpnDraftUploads(
+    this,
+    {
+      images: {
+        draftKey: "images",
+        entries: () => this.images,
+        change: (next) => this.setImages(next),
+        max: () => this.maxScreenshots,
+      },
+    },
+    { checkColourProfile: false }
+  );
+
   constructor() {
     super(...arguments);
     this.autosaver = new NpnDraftAutosaver({
       buildPayload: () => this.buildPayload(),
-      hasContent: () => this.hasMeaningfulContent,
+      hasContent: () => this.hasMeaningfulContent || this.uploads.any,
       getDraftId: () => this.draftId,
       setDraftId: (id) => {
         this.draftId = id;
@@ -108,6 +124,7 @@ export default class NpnHelpForm extends Component {
   willDestroy() {
     super.willDestroy(...arguments);
     this.autosaver.teardown();
+    this.uploads.teardown();
   }
 
   // Target category for this submission type — gives DEditor category-scoped
@@ -126,23 +143,24 @@ export default class NpnHelpForm extends Component {
     );
   }
 
+  get uploading() {
+    return this.uploads.any;
+  }
+
   scheduleAutosave() {
     this.autosaver.schedule();
   }
 
   // --- Drafts ---------------------------------------------------------------
 
+  @action
   async loadDrafts() {
-    try {
-      await this.autosaver.savesSettled();
-      const result = await ajax("/npn-submissions/drafts");
+    this.draftsFailed = !(await listDrafts((drafts) => {
       // Help drafts only; never mix with other submission-type drafts.
-      this.drafts = (result.drafts || [])
+      this.drafts = drafts
         .filter((draft) => draft.submission_type === "help")
         .map((draft) => ({ ...draft, label: this.draftLabel(draft) }));
-    } catch {
-      this.drafts = [];
-    }
+    }));
   }
 
   draftLabel(draft) {
@@ -231,31 +249,6 @@ export default class NpnHelpForm extends Component {
   }
 
   // --- Screenshot uploads ---------------------------------------------------
-
-  @action
-  async uploadFile(file) {
-    if (refuseOversizedUpload(file, this)) {
-      return null;
-    }
-    const formData = new FormData();
-    formData.append("upload_type", "composer");
-    formData.append("file", file);
-    this.uploading = true;
-    try {
-      return await ajax("/uploads.json", {
-        type: "POST",
-        data: formData,
-        processData: false,
-        contentType: false,
-        ignoreUnsent: false,
-      });
-    } catch (e) {
-      popupUploadError(e, file, this);
-      return null;
-    } finally {
-      this.uploading = false;
-    }
-  }
 
   @action
   setImages(next) {
@@ -376,17 +369,17 @@ export default class NpnHelpForm extends Component {
     return this.autosaver.saveNow();
   }
 
+  // A save on its way isn't among these. The buttons then wait for it, because
+  // one that is turned off loses the keyboard's place.
   get busy() {
-    return (
-      this.uploading ||
-      this.autosaver.isSaving ||
-      this.submitting ||
-      this.previewing
-    );
+    return this.uploading || this.submitting || this.previewing;
   }
 
   @action
   async openPreview() {
+    if (this.previewing) {
+      return;
+    }
     this.attemptedSubmit = true;
     if (!this.canSubmitClientSide) {
       this.focusFirstMissing();
@@ -394,13 +387,21 @@ export default class NpnHelpForm extends Component {
     }
 
     this.previewing = true;
+    const stillShown = this.autosaver.watch();
     try {
+      await this.autosaver.savesDone();
+      if (!stillShown()) {
+        return;
+      }
       const result = await ajax("/npn-submissions/preview", {
         type: "POST",
         contentType: "application/json",
         data: JSON.stringify(this.buildPayload()),
         ignoreUnsent: false,
       });
+      if (!stillShown()) {
+        return;
+      }
       this.modal.show(NpnPreviewModal, {
         model: {
           title: this.title,
@@ -412,7 +413,7 @@ export default class NpnHelpForm extends Component {
           submitLabel: this.editing
             ? "npn_submissions.form.edit.save"
             : "npn_submissions.help.submit",
-          onSubmit: () => this.submit(),
+          onSubmit: () => (stillShown() ? this.submit() : this.modal.close()),
         },
       });
     } catch (e) {
@@ -425,7 +426,7 @@ export default class NpnHelpForm extends Component {
   @action
   async submit(event) {
     event?.preventDefault();
-    // Two presses can come before the button is off.
+    // The button stays on while it works, so it can be pressed twice.
     if (this.submitting) {
       return false;
     }
@@ -521,6 +522,11 @@ export default class NpnHelpForm extends Component {
         {{/if}}
       </header>
 
+      <NpnDraftsFailed
+        @failed={{this.draftsFailed}}
+        @onRetry={{this.loadDrafts}}
+      />
+
       {{#if this.hasDrafts}}
         <NpnDraftList
           @drafts={{this.resumableDrafts}}
@@ -590,8 +596,8 @@ export default class NpnHelpForm extends Component {
         <NpnImageList
           @images={{this.images}}
           @onChange={{this.setImages}}
-          @uploadFile={{this.uploadFile}}
-          @uploading={{this.uploading}}
+          @uploads={{this.uploads}}
+          @place="images"
           @maxImages={{this.maxScreenshots}}
           @uploadLabel={{i18n
             "npn_submissions.help.fields.screenshots.upload_label"
@@ -655,22 +661,22 @@ export default class NpnHelpForm extends Component {
             class="btn-default"
           />
         {{else}}
-          <DButton
+          <NpnWorkingButton
             @label="npn_submissions.form.save_draft"
             @action={{this.saveDraft}}
             @disabled={{this.busy}}
-            @isLoading={{this.autosaver.isSaving}}
+            @working={{this.autosaver.savingNow}}
             class="btn-default"
           />
         {{/if}}
-        <DButton
+        <NpnWorkingButton
           @label="npn_submissions.form.preview.button"
           @action={{this.openPreview}}
           @disabled={{this.busy}}
-          @isLoading={{this.previewing}}
+          @working={{this.previewing}}
           class="btn-default"
         />
-        <DButton
+        <NpnWorkingButton
           @label={{if
             this.editing
             "npn_submissions.form.edit.save"
@@ -678,7 +684,7 @@ export default class NpnHelpForm extends Component {
           }}
           @action={{this.submit}}
           @disabled={{this.busy}}
-          @isLoading={{this.submitting}}
+          @working={{this.submitting}}
           class="btn-primary"
         />
       </div>

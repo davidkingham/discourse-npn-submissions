@@ -9,62 +9,13 @@ import {
 } from "@ember/test-helpers";
 import { test } from "qunit";
 import { acceptance } from "discourse/tests/helpers/qunit-helpers";
+import { FORMS } from "../helpers/ready-drafts.js";
 
 const SUBMIT = ".npn-image-form__actions .btn-primary";
 const PREVIEW = ".npn-image-form__actions .btn-default:nth-child(2)";
 const NOTE = ".npn-unanswered";
 const DIALOG = ".dialog-body";
 const CLOSE_DIALOG = ".dialog-footer .btn-primary";
-
-const PHOTOGRAPH = {
-  id: 7,
-  url: "/images/avatar.png",
-  original_filename: "frosted-reeds.png",
-};
-const IMAGE = {
-  submission_type: "image",
-  critique_style: "standard",
-  images: [PHOTOGRAPH],
-  data: {
-    feedback_focus: "both",
-    tags: ["reeds"],
-    fields: { feedback_requested: "Is the frost too bright?" },
-  },
-};
-
-// Each form with a draft that is ready to be submitted.
-const FORMS = {
-  help: {
-    submission_type: "help",
-    data: { fields: { description: "The page is frozen." } },
-  },
-  introduction: {
-    submission_type: "introduction",
-    data: { fields: { about: "I photograph frost." } },
-  },
-  new_member_image: {
-    submission_type: "new_member_image",
-    images: [PHOTOGRAPH],
-  },
-  project: {
-    submission_type: "project",
-    representative_image: PHOTOGRAPH,
-    data: {
-      method: "url",
-      link_url: "https://example.com/reeds",
-      feedback_types: ["cohesion"],
-      tags: ["reeds"],
-      fields: {
-        project_description: "A winter of reeds.",
-        creative_direction: "Quiet.",
-        feedback_requested: "Does it hold together?",
-        project_intent: "book",
-      },
-    },
-  },
-  "image&form=classic": IMAGE,
-  "image&form=new": IMAGE,
-};
 
 acceptance("NPN Submissions | Submit form | lost answers", function (needs) {
   // `forum.lost` is what goes wrong with the next submission: "after" the post

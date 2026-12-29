@@ -156,6 +156,143 @@ describe DiscourseNpnSubmissions::DraftStore do
     end
   end
 
+  describe "the files of the drafts" do
+    fab!(:photograph) { image("red") }
+
+    def image(color)
+      Fabricate(:image_upload, user: user, color: color, created_at: 5.days.ago).reload
+    end
+
+    def file(extension)
+      Fabricate(:upload, user: user, extension: extension, created_at: 5.days.ago)
+    end
+
+    def draft(type, data, owner: user)
+      described_class.create(owner, submission_type: type, data: data)
+    end
+
+    def clean_up
+      Jobs::CleanUpUploads.new.tap(&:reset_last_cleanup!).execute(nil)
+    end
+
+    def there?(upload)
+      Upload.exists?(upload.id)
+    end
+
+    before { SiteSetting.clean_up_uploads = true }
+
+    it "keeps a photograph until its draft is discarded" do
+      unused = image("blue")
+      kept = draft("image", { "images" => [{ "upload_id" => photograph.id, "note" => "" }] })
+      clean_up
+      expect(there?(photograph)).to eq(true)
+      expect(there?(unused)).to eq(false)
+
+      described_class.destroy(user, kept.id)
+      clean_up
+      expect(there?(photograph)).to eq(false)
+    end
+
+    it "lets go of a photograph that was taken out of the draft" do
+      kept = draft("help", { "images" => [{ "upload_id" => photograph.id, "note" => "" }] })
+      described_class.save(user, kept.id, { data: { "images" => [] } })
+      clean_up
+      expect(there?(photograph)).to eq(false)
+    end
+
+    it "keeps every file of a project" do
+      files = %w[blue green white black gray pink].map { |color| image(color) } << file("pdf")
+      first, second, alternate, hang, order, cover, pdf = files
+      draft(
+        "project",
+        {
+          "images" => [{ "upload_id" => first.id }, { "upload_id" => second.id.to_s }],
+          "alternates" => [{ "upload_id" => alternate.id, "note" => "Softer light" }],
+          "hang_image_upload_id" => hang.id,
+          "hang_order_image_upload_ids" => [order.id],
+          "representative_image_upload_id" => cover.id,
+          "pdf_upload_id" => pdf.id,
+        },
+      )
+      clean_up
+      expect(files).to all(satisfy { |upload| there?(upload) })
+    end
+
+    it "keeps a metadata screenshot, and the photographs of a draft in the oldest shape" do
+      extra = image("blue")
+      screenshot = image("green")
+      draft(
+        "weekly_challenge",
+        {
+          "main_upload_id" => photograph.id,
+          "additional_images" => [{ "upload_id" => extra.id, "note" => "" }],
+          "metadata_screenshot_upload_id" => screenshot.id,
+        },
+      )
+      clean_up
+      expect([photograph, extra, screenshot]).to all(satisfy { |upload| there?(upload) })
+    end
+
+    it "keeps the files in the text" do
+      recording = file("m4a")
+      by_address = image("green")
+      in_a_note = image("blue")
+      draft(
+        "introduction",
+        {
+          "fields" => {
+            "about" =>
+              "Hello\n![reeds|690x460](#{photograph.short_url})\n![me|audio](#{recording.short_url})",
+            "learning" => "<img src=\"#{by_address.url}\">",
+          },
+          "images" => [{ "upload_id" => nil, "note" => "![](#{in_a_note.short_url})" }],
+        },
+      )
+      clean_up
+      expect([photograph, recording, by_address, in_a_note]).to all(
+        satisfy { |upload| there?(upload) },
+      )
+    end
+
+    it "keeps them for a submission that failed, and not for one that was posted without them" do
+      submission = draft("image", { "main_upload_id" => photograph.id })
+      submission.update!(status: "failed")
+      clean_up
+      expect(there?(photograph)).to eq(true)
+
+      submission.update!(status: "submitted")
+      clean_up
+      expect(there?(photograph)).to eq(false)
+    end
+
+    it "lets go of the files of a deleted account" do
+      draft("image", { "main_upload_id" => photograph.id }, owner: other_user)
+      UserDestroyer.new(Discourse.system_user).destroy(other_user)
+      clean_up
+      expect(there?(photograph)).to eq(false)
+    end
+
+    # One draft that can't be read would stop the clean-up of the whole forum.
+    it "goes on when a draft holds something else in place of a file" do
+      draft(
+        "image",
+        {
+          "main_upload_id" => "9" * 30,
+          "pdf_upload_id" => {
+            "id" => 1,
+          },
+          "hang_order_image_upload_ids" => [nil, -1, "reeds", [2]],
+          "images" => "reeds",
+        },
+      )
+      draft("image", { "main_upload_id" => photograph.id })
+      unused = image("blue")
+      clean_up
+      expect(there?(photograph)).to eq(true)
+      expect(there?(unused)).to eq(false)
+    end
+  end
+
   describe "ownership enforcement" do
     it "does not let a user update another user's draft" do
       draft = described_class.create(other_user, submission_type: "image", title: "Theirs")

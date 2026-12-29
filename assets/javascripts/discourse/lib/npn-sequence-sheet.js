@@ -1,4 +1,4 @@
-import { ajax } from "discourse/lib/ajax";
+import { sendFile } from "./npn-send-file";
 
 // Renders project-critique graphics as ONE contact-sheet image (numbered
 // tiles at their true proportions) and uploads it, so a reply carries a single
@@ -305,19 +305,10 @@ export async function uploadCanvas(canvas, basename) {
     throw new Error("project sheet: could not encode image");
   }
 
-  const formData = new FormData();
-  formData.append("file", blob, `${basename}.${ext}`);
-  formData.append("upload_type", "composer");
-  formData.append("synchronous", "true");
+  const file = new File([blob], `${basename}.${ext}`, { type: blob.type });
   let upload;
   try {
-    upload = await ajax("/uploads.json", {
-      type: "POST",
-      data: formData,
-      processData: false,
-      contentType: false,
-      ignoreUnsent: false,
-    });
+    upload = await sendFile(file, { synchronous: true });
   } catch (e) {
     const error = new Error(
       e?.jqXHR?.responseJSON?.errors?.join(" ") ||

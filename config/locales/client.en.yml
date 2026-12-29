@@ -48,12 +48,18 @@ en:
         trial: "Start a 14-day trial"
         trial_note: "You enter a card to start. Nothing is charged for 14 days, and we email you before the trial ends."
         line_link: "See what's included"
+        help_title: "Sign in to ask for help"
+        help_body: "Asking for help here is for NPN members. If you're a member, sign in to continue. If you can't sign in, or you aren't a member, write to us and we'll reply by email."
       member:
         title: "Posting is for NPN members"
         body: "Your account doesn't include posting here. Critiques and the Weekly Challenge come with NPN membership."
         hub: "Your Member Hub shows what your account includes and how to add NPN. If your membership has ended, you can renew it there."
         button: "Open your Member Hub"
         note: "You sign in on the main site with the same account you use here."
+        help_title: "Write to us for help"
+        help_body: "Asking for help here is for NPN members. You can write to us instead, about signing in, billing, or anything else. We'll reply by email."
+        help_note: "If your membership has ended, you can renew it in your Member Hub."
+      contact: "Write to us"
       chooser:
         heading: "What would you like to do?"
         this_week: "This week: %{title}"
@@ -211,6 +217,8 @@ en:
         save_draft: "Save draft"
         submit: "Submit for Critique"
         markdown_supported: "Markdown, links, and @mentions are supported."
+        # Above the first plain box, when the rich editor couldn't be loaded.
+        plain_editor: "The usual writing box didn't load. This plain one does the same job."
 
         toolbar:
           label: "Field formatting tools"
@@ -421,7 +429,11 @@ en:
                   weaker_tech: "Do any images feel technically weaker than the others?"
                   presentation: "Does the presentation support the project?"
 
+        try_again: "Try again"
         upload_connection_lost: "The connection dropped before your upload finished. Everything you've written is still here. Check your internet connection, then add any file that's missing."
+        upload_lost:
+          one: "The connection dropped before %{names} finished uploading. Everything you’ve written is still here. Check your internet connection, then try again."
+          other: "The connection dropped before these %{count} files finished uploading: %{names}. Everything you’ve written is still here. Check your internet connection, then try again."
         upload_size:
           too_large: "“%{name}” is %{size} MB, and the forum can take files up to %{limit} MB. Please make it smaller and try again."
           too_large_pdf: "“%{name}” is %{size} MB, and the forum can take files up to %{limit} MB. Export the PDF again with smaller images (about 2000 pixels on the long side is plenty on screen), or run it through a PDF compressor, then try again."
@@ -453,8 +465,15 @@ en:
           return_hint: "To continue later, return to this form and choose your saved draft."
           untitled: "Untitled draft"
           discard: "Discard draft"
+          failed: "We couldn’t load your saved drafts. Check your internet connection, then try again."
           discard_confirm: "Discard “%{name}”? You won’t be able to get it back."
           gone: "That draft isn’t here any more. It was posted or discarded in another tab or on another device."
+          files_gone:
+            one: "A file in this draft, like a photograph, is no longer on the forum. Please add it again before you post."
+            other: "%{count} files in this draft, like photographs, are no longer on the forum. Please add them again before you post."
+          notes_of_gone:
+            one: "This note went with a file that is gone. Copy it if you still want it:"
+            other: "These notes went with files that are gone. Copy them if you still want them:"
           kept_both: "This draft was also changed in another tab or on another device. Both versions are kept. You’ll find the other one under “Resume a saved draft”."
           not_posted_yet: "This draft was also changed in another tab or on another device, so it hasn’t been posted yet. To post this version, submit it again. You’ll find the other one under “Resume a saved draft”."
           other_gone: "This draft was also changed in another tab or on another device, and that version was already posted or discarded there. This version hasn’t been posted. If you want to post it too, submit it again."

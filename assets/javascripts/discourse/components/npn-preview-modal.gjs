@@ -5,6 +5,7 @@ import DButton from "discourse/ui-kit/d-button";
 import DCookText from "discourse/ui-kit/d-cook-text";
 import DModal from "discourse/ui-kit/d-modal";
 import { i18n } from "discourse-i18n";
+import NpnWorkingButton from "./npn-working-button";
 
 // Read-only preview of the post that will be created. The Markdown comes from the
 // backend (the same shared PostBuilder used at submit time), and DCookText cooks +
@@ -24,6 +25,9 @@ export default class NpnPreviewModal extends Component {
 
   @action
   async submit() {
+    if (this.submitting) {
+      return;
+    }
     this.submitting = true;
     try {
       // The form submits and, on success, transitions to the new topic. Close
@@ -75,10 +79,10 @@ export default class NpnPreviewModal extends Component {
           @action={{@closeModal}}
           class="btn-default"
         />
-        <DButton
+        <NpnWorkingButton
           @label={{this.submitLabel}}
           @action={{this.submit}}
-          @isLoading={{this.submitting}}
+          @working={{this.submitting}}
           @disabled={{@model.submitDisabled}}
           class="btn-primary"
         />
