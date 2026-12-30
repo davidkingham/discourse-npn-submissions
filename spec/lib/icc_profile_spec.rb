@@ -32,6 +32,11 @@ describe DiscourseNpnSubmissions::IccProfile do
       nil,
       { name: "sRGB IEC61966-2.1", space: "RGB" },
       { name: "c2", space: "RGB" },
+      { name: "uRGB", space: "RGB" },
+      { name: "nRGB", space: "RGB" },
+      { name: "A98C", space: "RGB" },
+      { name: "uP3C", space: "RGB" },
+      { name: "sP3C", space: "RGB" },
       { name: "Nikon Adobe RGB 4.0.0.3001", space: "RGB" },
       { name: "Display P3", space: "RGB" },
       { name: "Apple Wide Color Sharing Profile", space: "RGB" },
@@ -40,6 +45,7 @@ describe DiscourseNpnSubmissions::IccProfile do
     refused = [
       { name: "ProPhoto RGB", space: "RGB" },
       { name: "Color LCD", space: "RGB" },
+      { name: "Pro uRGB", space: "RGB" },
       { name: "U.S. Web Coated (SWOP) v2", space: "CMYK" },
     ]
 

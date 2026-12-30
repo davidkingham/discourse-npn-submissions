@@ -1,4 +1,5 @@
 import DButton from "discourse/ui-kit/d-button";
+import { photoAccept } from "../lib/npn-photo-kind";
 import NpnLargeImageWarning from "./npn-large-image-warning";
 import NpnUploadZone from "./npn-upload-zone";
 
@@ -35,7 +36,7 @@ const NpnPhotoStage = <template>
       {{! @uploading is this photograph's own upload (these forms have no
         other), so the zone can show the file's name and thumbnail meanwhile. }}
       <NpnUploadZone
-        @accept="image/*"
+        @accept={{(photoAccept)}}
         @busy={{@uploading}}
         @label={{@label}}
         @warnLarge={{true}}

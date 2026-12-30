@@ -10,6 +10,7 @@ import {
   fetchDrafts,
   saveBetween,
 } from "./npn-draft-requests";
+import { refuseUnshownKind } from "./npn-photo-kind";
 import { sendFile, wentSilent } from "./npn-send-file";
 import {
   isConnectionError,
@@ -48,6 +49,8 @@ function askFirst(event) {
 //   draftKey  - where the draft keeps them in its `data`: a list of
 //               { upload_id, note }, or a single id in a key that says so
 //   takenIds  - () => ids of uploads that may not be added here too (optional)
+//   anyKind   - true when it doesn't take photographs, so any kind of file will
+//               do (optional)
 //   added     - (upload, file) => void, for each one added to the form
 //               (optional)
 export default class NpnDraftUploads {
@@ -165,6 +168,8 @@ export default class NpnDraftUploads {
       return;
     }
     if (
+      (!this.places[batch.name].anyKind &&
+        (await refuseUnshownKind(file, batch.services))) ||
       refuseOversizedUpload(file, batch.services) ||
       (this.checkColourProfile &&
         (await refuseUnsupportedColourProfile(file, batch.services)))

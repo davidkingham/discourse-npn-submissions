@@ -19,7 +19,8 @@
 import { i18n } from "discourse-i18n";
 
 // Keep in step with ACCEPTED in lib/discourse_npn_submissions/icc_profile.rb.
-const ACCEPTED = /srgb|^c2$|adobe\s*rgb|display\s*p3|apple wide color/i;
+const ACCEPTED =
+  /srgb|^(?:c2|[un]rgb|a98c|[us]p3c?)$|adobe\s*rgb|display\s*p3|apple wide color/i;
 
 // Enough to cover the metadata blocks that precede the profile in a JPEG.
 const HEAD_BYTES = 1024 * 1024;

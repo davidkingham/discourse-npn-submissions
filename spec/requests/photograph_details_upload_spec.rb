@@ -12,7 +12,7 @@ describe "Uploading a file with details saved in it" do
     # Discourse allows the second only without the first.
     SiteSetting.composer_media_optimization_image_enabled = false
     SiteSetting.strip_image_metadata = false
-    SiteSetting.authorized_extensions = "jpg|jpeg|png|webp|heic|tif|mp4|xmp"
+    SiteSetting.authorized_extensions = "jpg|jpeg|png|webp|tif|mp4|xmp"
     sign_in(user)
   end
 
@@ -33,7 +33,7 @@ describe "Uploading a file with details saved in it" do
   end
 
   describe "POST /uploads.json" do
-    %w[jpg png webp heic tif mp4 xmp].each do |extension|
+    %w[jpg png webp tif mp4 xmp].each do |extension|
       it "stores no place from a file that ends in #{extension}" do
         expect(place_in?(upload("details.#{extension}"))).to eq(false)
       end
