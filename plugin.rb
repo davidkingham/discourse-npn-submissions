@@ -170,9 +170,15 @@ after_initialize do
       LatestPostsQuery.prepend(DiscourseNpnSubmissions::TopicPreviewExtension::LatestPosts)
       Search.prepend(DiscourseNpnSubmissions::TopicPreviewExtension::SearchPosts)
       TopicQuery.prepend(DiscourseNpnSubmissions::TopicPreviewExtension::TopicLists)
+      CategoryList.prepend(DiscourseNpnSubmissions::TopicPreviewExtension::CategoryTopics)
+      Topic.singleton_class.prepend(DiscourseNpnSubmissions::TopicPreviewExtension::Topics)
     end
 
     preview = DiscourseNpnSubmissions::TopicPreview
+
+    register_modifier(:sitemap_topics_query) do |topics|
+      preview.without_hidden_topics(topics, Guardian.new)
+    end
 
     register_user_custom_field_type(preview::OPT_OUT_FIELD, :boolean)
     register_editable_user_custom_field(preview::OPT_OUT_FIELD)
@@ -200,8 +206,11 @@ after_initialize do
       else
         heading = I18n.t("npn_submissions.topic_preview.heading_none")
       end
-      line = SiteSetting.npn_submissions_guest_line.to_s.strip
-      url = SiteSetting.npn_submissions_trial_url.to_s.strip
+      # The print page is one of these, and someone signed in may have had their trial.
+      if !topic_view.guardian.authenticated?
+        line = SiteSetting.npn_submissions_guest_line.to_s.strip
+        url = SiteSetting.npn_submissions_trial_url.to_s.strip
+      end
       link =
         if url.present?
           label = ERB::Util.html_escape(I18n.t("npn_submissions.topic_preview.trial"))

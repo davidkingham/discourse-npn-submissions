@@ -24,6 +24,14 @@ module DiscourseNpnSubmissions
       @npn_skip_managed_category_lock = nil
     end
 
+    # With previews on, a reader without a membership can open a locked topic. The
+    # discussion under it is still for members, so they can't reply to it either.
+    # Staff are left out: core asks this question about their edits too.
+    def can_create_post?(topic)
+      return super if !topic || is_staff? || !defined?(TopicPreview)
+      !TopicPreview.locked?(self, topic) && super
+    end
+
     def can_create_topic_on_category?(category)
       return super if @npn_skip_managed_category_lock
       return super unless DiscourseNpnSubmissions::Policy.enabled?

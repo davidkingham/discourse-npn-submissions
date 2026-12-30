@@ -27,10 +27,20 @@ module DiscourseNpnSubmissions
       enabled? && topic.present? && ::CategoryLockdown.is_locked(guardian, topic)
     end
 
-    # A topic that guests can't find in the topic lists, or whose photograph is blurred, keeps
-    # the answer it had before: the reader is sent away.
+    # The categories the forms post photographs and projects to. Every other locked category keeps
+    # the answer it had before previews: its first posts are for members too.
+    def self.category_ids
+      [
+        SiteSetting.npn_submissions_critique_category_id,
+        SiteSetting.npn_submissions_project_category_id,
+      ].map(&:to_i).select(&:positive?).uniq
+    end
+
+    # A topic in another category, one that guests can't find in the topic lists, and one whose
+    # photograph is blurred keep the answer they had before: the reader is sent away.
     def self.shown?(topic)
-      !opted_out?(topic.user_id) && LockedTopic.listed_for_guests?(topic)
+      category_ids.include?(topic.category_id) && !opted_out?(topic.user_id) &&
+        LockedTopic.listed_for_guests?(topic)
     rescue StandardError => e
       Discourse.warn_exception(e, message: "Couldn't decide on a preview for topic #{topic.id}")
       false
@@ -67,13 +77,14 @@ module DiscourseNpnSubmissions
     end
 
     # For a query of posts joined to `topics`: drops the replies in locked categories, and every
-    # post of a topic whose author opted out.
+    # post of a topic whose author opted out. A message has no category, and in SQL that is neither
+    # in the list nor outside it, so messages are named.
     def self.without_hidden_posts(posts, guardian)
       ids = locked_category_ids(guardian)
       return posts if ids.empty?
 
       posts.where.not(<<~SQL, ids)
-        topics.category_id IN (?)
+        topics.category_id IS NOT NULL AND topics.category_id IN (?)
         AND (posts.post_number > 1 OR topics.user_id IN (#{OPTED_OUT_USER_IDS_SQL}))
       SQL
     end
@@ -84,14 +95,20 @@ module DiscourseNpnSubmissions
       return topics if ids.empty?
 
       topics.where.not(<<~SQL, ids)
-        topics.category_id IN (?) AND topics.user_id IN (#{OPTED_OUT_USER_IDS_SQL})
+        topics.category_id IS NOT NULL AND topics.category_id IN (?)
+        AND topics.user_id IN (#{OPTED_OUT_USER_IDS_SQL})
       SQL
     end
 
-    # What the panel under the first post says about the replies the reader can't see.
+    # What the panel under the first post says about the replies the reader can't see. It calls them
+    # critiques, so the photographer's own answers don't count.
     def self.summary(topic)
       replies =
-        topic.posts.where(post_type: Post.types[:regular], hidden: false).where("post_number > 1")
+        topic
+          .posts
+          .where(post_type: Post.types[:regular], hidden: false)
+          .where("post_number > 1")
+          .where.not(user_id: topic.user_id)
       first_reply_at = replies.minimum(:created_at)
 
       {

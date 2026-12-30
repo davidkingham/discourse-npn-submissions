@@ -279,6 +279,34 @@ describe "Where Category Lockdown sends the readers it turns away" do
       expect(page_after_sign_in).to eq("/")
     end
 
+    it "comes back to the topic page the forum's own Log in button was pressed on" do
+      open_topic = Fabricate(:post).topic
+      address_for_page
+
+      page = "#{Discourse.base_url}#{open_topic.relative_url}/1?page=1"
+      expect(page_after_sign_in(from: page)).to eq("#{open_topic.relative_url}/1")
+      delete "/session/#{member.username}", xhr: true
+
+      # Not the topic they were turned away from, which was forgotten above
+      expect(page_after_sign_in).to eq("/")
+    end
+
+    it "goes where Discourse remembers the reader was going, but not from a topic page" do
+      open_topic = Fabricate(:post).topic
+
+      cookies[:destination_url] = "/categories"
+      expect(page_after_sign_in(from: "#{Discourse.base_url}/login")).to eq("/categories")
+      delete "/session/#{member.username}", xhr: true
+
+      cookies[:destination_url] = "/categories"
+      page = "#{Discourse.base_url}#{open_topic.relative_url}"
+      expect(page_after_sign_in(from: page)).to eq(open_topic.relative_url)
+    end
+
+    it "takes no topic address from another site" do
+      expect(page_after_sign_in(from: "https://www.example.org/t/slug/1")).to eq("/")
+    end
+
     it "leaves a sign-in that Discourse starts itself alone" do
       address_for_page
 

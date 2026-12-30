@@ -112,6 +112,9 @@ acceptance(
       assert.dom(".npn-preview-panel__member-hub").hasAttribute("href", HUB);
       assert.dom(".npn-preview-panel__sign-in").doesNotExist();
       assert.dom(".npn-preview-panel__trial").doesNotExist();
+      assert
+        .dom(".npn-preview-panel__body")
+        .hasText("Critiques are for members.");
     });
   }
 );

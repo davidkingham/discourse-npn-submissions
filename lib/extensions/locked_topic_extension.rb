@@ -88,6 +88,11 @@ module DiscourseNpnSubmissions
       raise LockedTopic.for(@topic, @user) || locked_out || ::CategoryLockdown::NoAccessLocked.new
     end
 
+    # Who wrote in the topic, and how often. Discourse counts them past the scope below.
+    def post_counts_by_user
+      npn_preview? ? {} : super
+    end
+
     private
 
     # A preview is the first post alone. Every way a topic loads its posts goes through here, so
@@ -98,8 +103,13 @@ module DiscourseNpnSubmissions
   end
 
   # The Sign in button on the page that names the topic is /session/sso?return_path=%2F, and this
-  # takes the reader back to the topic, once. The forum's own Log in button often sends the same
-  # address, but by then the reader has moved on, so a press on the forum stays as Discourse has it.
+  # takes the reader back to the topic, once.
+  #
+  # The forum's own Log in button often sends the same address. By then the reader has moved on, so
+  # a press on the forum goes back to the topic it was made on, a preview for example. Discourse
+  # means to do that itself, with the cookie `destination_url`, but on a topic page the browser
+  # keeps that cookie for addresses under /t and never sends it here. One that does arrive is older
+  # than the press. A press on any other page of the forum stays as Discourse has it.
   #
   # A page that adds `hub=1` has words for a reader who still can't open the topic, so they are sent
   # there again. From any other page they end on the forum's first page.
@@ -109,9 +119,15 @@ module DiscourseNpnSubmissions
       server_session.delete(LockedTopic::OPENED_KEY)
       server_session.delete(LockedTopic::RETURN_KEY)
 
-      if topic_url && params[:return_path] == path("/") && !pressed_on_forum?
-        server_session[LockedTopic::RETURN_KEY] = topic_url if params[:hub] != "1"
-        params[:return_path] = topic_url
+      if params[:return_path] == path("/")
+        page = page_pressed_on
+
+        if page&.host == request.host
+          params[:return_path] = page.path if page.path.start_with?(path("/t/"))
+        elsif topic_url
+          server_session[LockedTopic::RETURN_KEY] = topic_url if params[:hub] != "1"
+          params[:return_path] = topic_url
+        end
       end
 
       super
@@ -119,10 +135,10 @@ module DiscourseNpnSubmissions
 
     private
 
-    def pressed_on_forum?
-      URI.parse(request.referer.to_s).host == request.host
+    def page_pressed_on
+      URI.parse(request.referer.to_s)
     rescue URI::Error
-      false
+      nil
     end
   end
 end

@@ -42,8 +42,11 @@ export default class NpnPreviewPanel extends Component {
     });
   }
 
+  // The line about the trial is for guests. Someone signed in may have had
+  // theirs, and the Member Hub knows what to offer them.
   get body() {
-    const line = this.siteSettings.npn_submissions_guest_line?.trim();
+    const line =
+      !this.currentUser && this.siteSettings.npn_submissions_guest_line?.trim();
     return this.preview.reply_count > 0
       ? [i18n("npn_submissions.topic_preview.body"), line]
           .filter(Boolean)
