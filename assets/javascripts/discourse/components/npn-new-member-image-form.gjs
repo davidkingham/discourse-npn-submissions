@@ -12,7 +12,7 @@ import { i18n } from "discourse-i18n";
 import NpnDraftAutosaver from "../lib/npn-draft-autosaver";
 import { listDrafts } from "../lib/npn-draft-requests";
 import NpnDraftUploads, { placeForOne } from "../lib/npn-draft-uploads";
-import { focusFieldBySelector } from "../lib/npn-focus-field";
+import { focusFieldBySelector, goToField } from "../lib/npn-focus-field";
 import { saveEdit, startEditing } from "../lib/npn-form-edit";
 import { openDraft } from "../lib/npn-open-draft";
 import { submitForm } from "../lib/npn-submit";
@@ -437,6 +437,8 @@ export default class NpnNewMemberImageForm extends Component {
     this.router.transitionTo(this.editTopicUrl);
   }
 
+  // Nothing beside the buttons says what's missing, and on a phone the item
+  // itself is off the screen by then.
   focusFirstMissing() {
     let selector;
     if (!this.image) {
@@ -445,7 +447,7 @@ export default class NpnNewMemberImageForm extends Component {
       selector = "#npn-title";
     }
     if (selector) {
-      focusFieldBySelector(selector);
+      goToField(selector);
     }
   }
 

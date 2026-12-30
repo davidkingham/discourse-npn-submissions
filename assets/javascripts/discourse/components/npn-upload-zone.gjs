@@ -3,8 +3,10 @@ import { tracked } from "@glimmer/tracking";
 import { on } from "@ember/modifier";
 import { action } from "@ember/object";
 import { service } from "@ember/service";
+import { modifier } from "ember-modifier";
 import dIcon from "discourse/ui-kit/helpers/d-icon";
 import { i18n } from "discourse-i18n";
+import { isFileFromOutside } from "../lib/npn-hold-files";
 import { isLargePhoto, largePhotoMb } from "../lib/npn-upload-size";
 import NpnLargeImageWarning from "./npn-large-image-warning";
 
@@ -37,7 +39,8 @@ const CHOOSING_TIMEOUT_MS = 15000;
 // take, for the "Uploading 3 photographs" count), @warnLarge (show the size
 // warning as soon as one large photograph is chosen, while it uploads, and
 // announce it to screen readers; the parent shows it beside the photograph
-// afterwards).
+// afterwards), @wholeForm (take a file dropped anywhere on the form, for the one
+// zone that a member would mean).
 export default class NpnUploadZone extends Component {
   @service a11y;
   @service siteSettings;
@@ -47,10 +50,37 @@ export default class NpnUploadZone extends Component {
   @tracked choosing = false;
   // { name, size, count, previewUrl } for what was last chosen or dropped.
   @tracked chosen = null;
+  // Another file was held over the zone, or dropped, while it can't take one.
+  @tracked tooSoon = false;
   // The browser can't draw this file (HEIC in Chrome, say): name only.
   @tracked previewFailed = false;
 
   pickerTimer = null;
+
+  // The words go once the zone can take a file again, so that its next wait
+  // starts without them.
+  forgetTooSoon = modifier((_zone, [disabled]) => {
+    return () => {
+      if (disabled) {
+        this.tooSoon = false;
+      }
+    };
+  });
+
+  // Where a drop counts: on the zone, or with @wholeForm on all of its form.
+  takeDrops = modifier((zone, [wholeForm]) => {
+    const area = (wholeForm && zone.closest("form")) || zone;
+    const handlers = Object.entries({
+      dragenter: this.dragOver,
+      dragover: this.dragOver,
+      dragleave: this.dragLeave,
+      drop: this.drop,
+    });
+    this.zone = zone;
+    handlers.forEach((handler) => area.addEventListener(...handler));
+    return () =>
+      handlers.forEach((handler) => area.removeEventListener(...handler));
+  });
 
   willDestroy() {
     super.willDestroy(...arguments);
@@ -82,6 +112,15 @@ export default class NpnUploadZone extends Component {
       : null;
   }
 
+  get labelText() {
+    if (this.disabled && this.tooSoon) {
+      return this.busy
+        ? `${this.statusText} ${i18n("npn_submissions.upload_zone.too_soon")}`
+        : i18n("npn_submissions.upload_zone.too_soon_other");
+    }
+    return this.statusText;
+  }
+
   get statusText() {
     if (this.busy) {
       const name = this.chosen?.name;
@@ -100,8 +139,24 @@ export default class NpnUploadZone extends Component {
     return this.args.label;
   }
 
+  // A picture dragged out of a web page counts on the zone alone, or moving
+  // one of the form's own photographs would add it again.
   hasFiles(event) {
-    return Array.from(event.dataTransfer?.types || []).includes("Files");
+    return this.zone.contains(event.target)
+      ? Array.from(event.dataTransfer?.types || []).includes("Files")
+      : isFileFromOutside(event);
+  }
+
+  // It may be held or dropped far from here, where the words can't be seen.
+  show() {
+    this.zone.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+
+  refuse() {
+    if (!this.tooSoon) {
+      this.tooSoon = true;
+      this.show();
+    }
   }
 
   emit(fileList) {
@@ -216,14 +271,21 @@ export default class NpnUploadZone extends Component {
 
   // A file dragged over a zone that can't take it (mid-upload, say) is still
   // held here, refused, so the browser doesn't open it in place of the form.
+  // A refused file never gets to drop(), so the zone says why right away.
   @action
   dragOver(event) {
     if (!this.hasFiles(event)) {
       return;
     }
+    if (event.defaultPrevented) {
+      // Over a text box or another zone of the form.
+      this.dragging = false;
+      return;
+    }
     event.preventDefault();
     if (this.disabled) {
       event.dataTransfer.dropEffect = "none";
+      this.refuse();
       return;
     }
     event.dataTransfer.dropEffect = "copy";
@@ -233,7 +295,7 @@ export default class NpnUploadZone extends Component {
   @action
   dragLeave(event) {
     // Ignore dragleave bubbling up from child elements; only clear when the
-    // pointer actually leaves the zone.
+    // pointer actually leaves the zone, or the form with @wholeForm.
     if (!event.currentTarget.contains(event.relatedTarget)) {
       this.dragging = false;
     }
@@ -241,13 +303,15 @@ export default class NpnUploadZone extends Component {
 
   @action
   drop(event) {
-    if (!this.hasFiles(event)) {
+    if (!this.hasFiles(event) || event.defaultPrevented) {
       return;
     }
     event.preventDefault();
     if (this.disabled) {
+      this.refuse();
       return;
     }
+    this.show();
     this.dragging = false;
     this.emit(event.dataTransfer.files);
   }
@@ -260,10 +324,8 @@ export default class NpnUploadZone extends Component {
         {{if this.busy 'is-busy'}}
         {{if this.disabled 'is-disabled'}}"
       ...attributes
-      {{on "dragenter" this.dragOver}}
-      {{on "dragover" this.dragOver}}
-      {{on "dragleave" this.dragLeave}}
-      {{on "drop" this.drop}}
+      {{this.forgetTooSoon this.disabled}}
+      {{this.takeDrops @wholeForm}}
     >
       {{#if this.previewUrl}}
         <img
@@ -281,7 +343,7 @@ export default class NpnUploadZone extends Component {
       <span
         class="npn-upload-zone__label"
         aria-live="polite"
-      >{{this.statusText}}</span>
+      >{{this.labelText}}</span>
       <input
         type="file"
         accept={{@accept}}

@@ -13,7 +13,11 @@ import NpnDraftAutosaver from "../lib/npn-draft-autosaver";
 import { listDrafts } from "../lib/npn-draft-requests";
 import NpnDraftUploads, { placeForOne } from "../lib/npn-draft-uploads";
 import { extractPhotoMetadata } from "../lib/npn-exif";
-import { focusFieldBySelector, goToField } from "../lib/npn-focus-field";
+import {
+  DOUBLE_CLICK_MS,
+  focusFieldBySelector,
+  goToField,
+} from "../lib/npn-focus-field";
 import { rememberImageForm } from "../lib/npn-form-choice";
 import { saveEdit, startEditing } from "../lib/npn-form-edit";
 import { openDraft, settleDraft, showDraft } from "../lib/npn-open-draft";
@@ -140,6 +144,8 @@ export default class NpnImageForm extends Component {
   // Set once the user attempts to submit, so guidance prompts escalate from
   // "neither selected, stay quiet" to "you need to choose these".
   @tracked attemptedSubmit = false;
+  // When a press on Submit or Preview last brought up the list of what is missing.
+  listedAt = 0;
   // The upload the current suggestions are for, so each photograph is only
   // looked at once and a late answer for a replaced photograph is dropped.
   tagSuggestionsUploadId = null;
@@ -1258,7 +1264,29 @@ export default class NpnImageForm extends Component {
     this.loadDrafts();
   }
 
-  focusFirstMissing() {
+  // The second half of a double click lands on the button, or on the list that
+  // took its place, before anybody has read the list. So it goes nowhere.
+  get justListed() {
+    return performance.now() - this.listedAt < DOUBLE_CLICK_MS;
+  }
+
+  @action
+  goToMissing(selector) {
+    if (!this.justListed) {
+      goToField(selector);
+    }
+  }
+
+  // `again` when the list of what's missing was there already as the member
+  // pressed the button. The list then says nothing new, so go to its first item.
+  focusFirstMissing(again) {
+    if (!again) {
+      this.listedAt = performance.now();
+    }
+    if (again && !this.justListed) {
+      goToField(this.missingRequirements[0].selector);
+      return;
+    }
     let selector;
     if (this.images.length === 0) {
       selector = ".npn-upload-zone input";
@@ -1286,12 +1314,13 @@ export default class NpnImageForm extends Component {
     if (this.previewing) {
       return;
     }
+    const again = this.showValidationSummary;
     this.attemptedSubmit = true;
 
     // The backend re-validates, but gate here so an incomplete form gets the
     // same inline guidance as Submit rather than a preview error dialog.
     if (!this.canSubmitClientSide) {
-      this.focusFirstMissing();
+      this.focusFirstMissing(again);
       return;
     }
 
@@ -1356,12 +1385,13 @@ export default class NpnImageForm extends Component {
     if (this.limitReached) {
       return false;
     }
+    const again = this.showValidationSummary;
     this.attemptedSubmit = true;
 
     // Surface the inline prompts (now visible) and stop before the round-trip.
     // The backend still validates everything on the real submit below.
     if (!this.canSubmitClientSide) {
-      this.focusFirstMissing();
+      this.focusFirstMissing(again);
       return;
     }
 
@@ -1371,9 +1401,10 @@ export default class NpnImageForm extends Component {
   // Validate like Submit, then save over the published post (see
   // ../lib/npn-form-edit.js for the 409 "edited outside the form" prompt).
   async submitEdit(force = false) {
+    const again = this.showValidationSummary;
     this.attemptedSubmit = true;
     if (!this.canSubmitClientSide) {
-      this.focusFirstMissing();
+      this.focusFirstMissing(again);
       return false;
     }
     this.submitting = true;
@@ -1501,6 +1532,7 @@ export default class NpnImageForm extends Component {
             @onChange={{this.setImages}}
             @uploads={{this.uploads}}
             @place="images"
+            @wholeForm={{true}}
             @maxImages={{this.maxImages}}
             @uploadLabel={{i18n "npn_submissions.form.upload.images"}}
             @addMoreLabel={{this.imagesAddMoreLabel}}
@@ -1850,7 +1882,7 @@ export default class NpnImageForm extends Component {
                 <button
                   type="button"
                   class="npn-image-form__validation-link"
-                  {{on "click" (fn goToField field.selector)}}
+                  {{on "click" (fn this.goToMissing field.selector)}}
                 >{{field.label}}</button>
               </li>
             {{/each}}

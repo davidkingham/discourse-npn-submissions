@@ -714,6 +714,7 @@ export default class NpnPhotoForm extends NpnImageForm {
                 @onChange={{this.setImages}}
                 @uploads={{this.uploads}}
                 @place="images"
+                @wholeForm={{true}}
                 @maxImages={{this.maxImages}}
                 @uploadLabel={{this.photoDropLabel}}
                 @addMoreLabel={{this.photoAddMoreLabel}}
@@ -1108,10 +1109,10 @@ export default class NpnPhotoForm extends NpnImageForm {
               <span>{{this.summaryStyle}}</span>
               <span>{{this.summaryFocus}}</span>
               {{#if this.weeklyTag}}
-                <span>{{dDiscourseTag this.weeklyTag noHref=true}}</span>
+                <span>{{dDiscourseTag this.weeklyTag tagName="span"}}</span>
               {{/if}}
               {{#each this.tags as |tag|}}
-                <span>{{dDiscourseTag tag noHref=true}}</span>
+                <span>{{dDiscourseTag tag tagName="span"}}</span>
               {{/each}}
             </span>
           </div>
@@ -1148,7 +1149,7 @@ export default class NpnPhotoForm extends NpnImageForm {
                 <button
                   type="button"
                   class="npn-image-form__validation-link"
-                  {{on "click" (fn goToField item.selector)}}
+                  {{on "click" (fn this.goToMissing item.selector)}}
                 >{{item.label}}</button>
               </li>
             {{/each}}

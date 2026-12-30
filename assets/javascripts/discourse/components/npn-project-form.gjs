@@ -13,7 +13,11 @@ import { completeLink } from "../lib/npn-complete-link";
 import NpnDraftAutosaver from "../lib/npn-draft-autosaver";
 import { listDrafts } from "../lib/npn-draft-requests";
 import NpnDraftUploads, { placeForOne } from "../lib/npn-draft-uploads";
-import { focusFieldBySelector, goToField } from "../lib/npn-focus-field";
+import {
+  DOUBLE_CLICK_MS,
+  focusFieldBySelector,
+  goToField,
+} from "../lib/npn-focus-field";
 import { saveEdit, startEditing } from "../lib/npn-form-edit";
 import { createHangImage } from "../lib/npn-hang-image";
 import { openDraft } from "../lib/npn-open-draft";
@@ -143,6 +147,8 @@ export default class NpnProjectForm extends Component {
   @tracked previewing = false;
   @tracked limitReached = false;
   @tracked attemptedSubmit = false;
+  // When a press on Submit or Preview last brought up the list of what is missing.
+  listedAt = 0;
   // Edit-with-form mode (/submit?edit=<id>): saves back over the published
   // post. See ../lib/npn-form-edit.js. Once others have replied the project
   // media (method, images, alternates, PDF, link, representative image) is
@@ -647,6 +653,13 @@ export default class NpnProjectForm extends Component {
       : i18n("npn_submissions.form.project.media.url_missing");
   }
 
+  // The topic image is the only file still to come, so a file dropped beside its
+  // box is meant for it. Before that, a PDF project has two boxes. While one of
+  // them uploads, neither takes a file, and this one says so.
+  get oneMediaBox() {
+    return this.method === "url" || !!this.pdfUpload || this.uploading;
+  }
+
   get representativeImageMissing() {
     return this.mediaMissing && !this.representativeImage;
   }
@@ -1146,9 +1159,29 @@ export default class NpnProjectForm extends Component {
     this.loadDrafts();
   }
 
-  focusFirstMissing() {
+  // The second half of a double click lands on the button, or on the list that
+  // took its place, before anybody has read the list. So it goes nowhere.
+  get justListed() {
+    return performance.now() - this.listedAt < DOUBLE_CLICK_MS;
+  }
+
+  @action
+  goToMissing(selector) {
+    if (!this.justListed) {
+      goToField(selector);
+    }
+  }
+
+  // `again` when the list of what's missing was there already as the member
+  // pressed the button. The list then says nothing new, so go to its first item.
+  focusFirstMissing(again) {
+    if (!again) {
+      this.listedAt = performance.now();
+    }
     const first = this.missingRequirements[0];
-    if (first) {
+    if (again && !this.justListed) {
+      goToField(first.selector);
+    } else if (first) {
       focusFieldBySelector(first.selector);
     }
   }
@@ -1158,9 +1191,10 @@ export default class NpnProjectForm extends Component {
     if (this.previewing) {
       return;
     }
+    const again = this.showValidationSummary;
     this.attemptedSubmit = true;
     if (!this.canSubmitClientSide) {
-      this.focusFirstMissing();
+      this.focusFirstMissing(again);
       return;
     }
 
@@ -1223,10 +1257,11 @@ export default class NpnProjectForm extends Component {
     if (this.limitReached) {
       return false;
     }
+    const again = this.showValidationSummary;
     this.attemptedSubmit = true;
 
     if (!this.canSubmitClientSide) {
-      this.focusFirstMissing();
+      this.focusFirstMissing(again);
       return false;
     }
 
@@ -1236,9 +1271,10 @@ export default class NpnProjectForm extends Component {
   // Validate like Submit, then save over the published post (see
   // ../lib/npn-form-edit.js for the 409 "edited outside the form" prompt).
   async submitEdit(force = false) {
+    const again = this.showValidationSummary;
     this.attemptedSubmit = true;
     if (!this.canSubmitClientSide) {
-      this.focusFirstMissing();
+      this.focusFirstMissing(again);
       return false;
     }
     this.submitting = true;
@@ -1518,6 +1554,7 @@ export default class NpnProjectForm extends Component {
                 @onChange={{this.setImages}}
                 @uploads={{this.uploads}}
                 @place="images"
+                @wholeForm={{true}}
                 @maxImages={{this.maxImages}}
                 @uploadLabel={{i18n "npn_submissions.form.upload.images"}}
                 @addMoreLabel={{i18n
@@ -1680,6 +1717,7 @@ export default class NpnProjectForm extends Component {
                   @disabled={{this.uploading}}
                   @label={{i18n "npn_submissions.form.project.media.rep_add"}}
                   @warnLarge={{true}}
+                  @wholeForm={{this.oneMediaBox}}
                   @onFiles={{this.handleRepresentativeImage}}
                 />
               {{/if}}
@@ -1835,7 +1873,7 @@ export default class NpnProjectForm extends Component {
                 <button
                   type="button"
                   class="npn-image-form__validation-link"
-                  {{on "click" (fn goToField req.selector)}}
+                  {{on "click" (fn this.goToMissing req.selector)}}
                 >{{req.label}}</button>
               </li>
             {{/each}}

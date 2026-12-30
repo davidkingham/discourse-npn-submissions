@@ -48,4 +48,33 @@ describe "NPN submissions | a form on a small phone" do
     expect(page).to have_css(label, count: 1)
     expect(measure(label, "e.clientHeight >= parseFloat(getComputedStyle(e).fontSize)")).to eq(true)
   end
+
+  it "gives a note on a project's photograph a line of its own", mobile: true do
+    member.user_option.update!(text_size_key: UserOption.text_sizes[:normal])
+    SiteSetting.npn_submissions_project_category_id = category.id.to_s
+    DiscourseNpnSubmissions::DraftStore.create(
+      member,
+      submission_type: "project",
+      title: "A winter of reeds",
+      data: {
+        method: "images",
+        images: uploads.map { |upload| { upload_id: upload.id } },
+      },
+    )
+
+    [320, 390].each do |width|
+      resize_window(width:) do
+        visit "/submit?type=project"
+        find(".npn-image-form__draft-load").click
+
+        note = ".npn-image-form__note-input"
+        expect(page).to have_css(note, count: 2)
+        row_width = measure(".npn-image-form__image-row", "e.clientWidth")
+        expect(measure(note, "e.clientWidth")).to be > row_width * 0.8
+
+        # Safari on an iPhone zooms in on a field with smaller letters.
+        expect(measure(note, "parseFloat(getComputedStyle(e).fontSize)")).to be >= 16
+      end
+    end
+  end
 end
