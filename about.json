@@ -2,7 +2,8 @@
   "tests": {
     "requiredPlugins": [
       "https://github.com/davidkingham/discourse-npn-locations",
-      "https://github.com/paviliondev/discourse-category-lockdown"
+      "https://github.com/paviliondev/discourse-category-lockdown",
+      "https://github.com/communiteq/discourse-private-topics"
     ]
   }
 }
