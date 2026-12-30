@@ -9,6 +9,9 @@ plugins:
   npn_submissions_guard_full_size_photographs:
     default: true
 
+  npn_submissions_guard_private_topics:
+    default: true
+
   npn_submissions_allowed_groups:
     default: "42"
     type: group_list

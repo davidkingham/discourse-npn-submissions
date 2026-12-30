@@ -78,6 +78,8 @@ after_initialize do
   require_relative "lib/discourse_npn_submissions/locked_posts"
   require_relative "lib/extensions/locked_posts_extension"
   require_relative "lib/extensions/visitor_photographs_extension"
+  require_relative "lib/discourse_npn_submissions/private_topics"
+  require_relative "lib/extensions/private_topics_extension"
   require_relative "app/serializers/discourse_npn_submissions/submission_serializer"
   require_relative "app/serializers/discourse_npn_submissions/admin_submission_serializer"
   require_relative "app/controllers/discourse_npn_submissions/submissions_controller"
@@ -119,6 +121,23 @@ after_initialize do
         end
       end
       content
+    end
+  end
+
+  # Only with discourse-private-topics. As above, a spec checks that the classes are there.
+  if defined?(::DiscoursePrivateTopics)
+    reloadable_patch do |plugin|
+      DiscourseNpnSubmissions::PrivateTopicsExtension::TARGETS.each do |name, extension|
+        name.safe_constantize&.prepend(extension)
+      end
+      DiscourseNpnSubmissions::PrivateTopicsExtension::CLASS_TARGETS.each do |name, extension|
+        name.safe_constantize&.singleton_class&.prepend(extension)
+      end
+    end
+
+    register_modifier(:sitemap_topics_query) do |topics|
+      hidden = DiscourseNpnSubmissions::PrivateTopics.hidden_from(nil)
+      hidden.any? ? topics.where(hidden.sql) : topics
     end
   end
 
