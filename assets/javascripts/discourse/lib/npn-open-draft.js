@@ -1,3 +1,4 @@
+import { trustHTML } from "@ember/template";
 import { popupAjaxError } from "discourse/lib/ajax-error";
 import { escapeExpression } from "discourse/lib/utilities";
 import { i18n } from "discourse-i18n";
@@ -66,8 +67,10 @@ function sayWhatIsMissing(form, { missing_files }) {
       ...notes
     );
   }
-  // The dialog shows its message as HTML.
-  form.dialog.alert(lines.map(escapeExpression).join("<br><br>"));
+  // A plain string would be shown as written, so mark the line breaks as HTML.
+  form.dialog.alert({
+    message: trustHTML(lines.map(escapeExpression).join("<br><br>")),
+  });
 }
 
 // Before the form shows something else. See NpnDraftAutosaver.settle().

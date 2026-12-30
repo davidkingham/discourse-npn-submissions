@@ -251,25 +251,27 @@ acceptance("NPN Submissions | Upload into the right draft", function (needs) {
     test(`${form} form: photographs for two drafts are lost at once`, async function (assert) {
       const reeds = draft("Reeds");
       const fog = draft("Fog");
+      const frost = `Frost & "fog" <b>ice<b> &amp;.png`;
       await visit(url);
       await open("Reeds");
       choose("heron.png");
       await uploading("heron.png");
       await open("Fog");
-      choose("frost.png");
-      await uploading("frost.png");
+      choose(frost);
+      await uploading(frost);
       server.drop("heron.png");
       await waitFor(DIALOG);
-      server.drop("frost.png");
-      await waitUntil(() => find(DIALOG).textContent.includes("frost.png"));
-      assert.dom(DIALOG).includesText("“heron.png”, “frost.png”");
+      server.drop(frost);
+      await waitUntil(() => find(DIALOG).textContent.includes(frost));
+      assert.dom(DIALOG).includesText(`“heron.png”, “${frost}”`);
+      assert.dom(`${DIALOG} b`).doesNotExist();
 
       server.holding = false;
       press(TRY_AGAIN);
       await settledIn(reeds.id, 1);
       await settledIn(fog.id, 1);
       assert.deepEqual(server.photographs(reeds.id), ["heron.png"]);
-      assert.deepEqual(server.photographs(fog.id), ["frost.png"]);
+      assert.deepEqual(server.photographs(fog.id), [frost]);
     });
 
     test(`${form} form: a silent connection doesn't hold up every photograph`, async function (assert) {
