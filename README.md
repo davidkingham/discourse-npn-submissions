@@ -543,6 +543,20 @@ profiles of its author and of those who wrote in it.
 
 See `lib/discourse_npn_submissions/topic_preview.rb`.
 
+## Photographs in summary emails
+
+Discourse shows a 64 pixel thumbnail for each popular topic in its summary
+emails. With `npn_submissions_large_digest_photographs` on (the default), the
+photograph fills the column instead, up to 618 pixels wide and 600 high.
+
+Only Discourse's template for one popular topic is replaced
+(`app/views_for_digest/`). After a core change to
+`app/views/user_notifications/digest/_popular_topic.html.erb`, compare the two.
+
+This takes the place of `discourse-custom-email-digest`. While that plugin is
+installed its copy of the whole email is used, and this one has no effect.
+Remove its `git clone` line from the container and rebuild.
+
 ## Admin dashboard
 
 **Admin → Plugins → NPN Submissions** (admin-only; moderators have no access).
