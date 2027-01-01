@@ -76,6 +76,7 @@ after_initialize do
   require_relative "lib/extensions/colour_profile_upload_extension"
   require_relative "lib/extensions/heic_upload_extension"
   require_relative "lib/extensions/halved_photograph_extension"
+  require_relative "lib/extensions/digest_photographs_extension"
   require_relative "lib/discourse_npn_submissions/locked_posts"
   require_relative "lib/extensions/locked_posts_extension"
   require_relative "lib/extensions/visitor_photographs_extension"
@@ -143,6 +144,9 @@ after_initialize do
   end
 
   reloadable_patch { |plugin| Guardian.prepend(DiscourseNpnSubmissions::GuardianExtension) }
+  reloadable_patch do |plugin|
+    UserNotifications.prepend(DiscourseNpnSubmissions::DigestPhotographsExtension)
+  end
   reloadable_patch do |plugin|
     UploadCreator.prepend(DiscourseNpnSubmissions::ColourProfileUploadExtension)
     UploadCreator.prepend(DiscourseNpnSubmissions::HeicUploadExtension)

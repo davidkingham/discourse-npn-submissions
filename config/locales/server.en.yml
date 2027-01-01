@@ -21,6 +21,7 @@ en:
       trial: "Start a 14-day trial"
   site_settings:
     npn_submissions_enabled: "Enable the NPN submissions plugin."
+    npn_submissions_large_digest_photographs: "Show the photograph of each popular topic large in summary emails, instead of as Discourse's small thumbnail."
     npn_submissions_guard_locked_posts: "Keep the words of posts in locked categories (Category Lockdown plugin) for the allowed groups in feeds, search, activity pages, link previews and summary emails too. Titles and photographs stay public."
     npn_submissions_guard_full_size_photographs: "Give people who can't open the critiques in a locked category, and search engines, copies of the photographs up to 1200 pixels instead of the original files. It works only together with the setting above, and doesn't lock the files themselves."
     npn_submissions_guard_private_topics: "Follow the Private Topics plugin's rule everywhere the forum lists, links or counts topics, so that a private topic shows only to the people who can open it."
