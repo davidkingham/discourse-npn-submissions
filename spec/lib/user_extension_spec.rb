@@ -291,7 +291,7 @@ describe DiscourseNpnSubmissions::UserExtension do
       UsernameChanger.new(leaving, "left_long_ago", admin).change(asynchronous: false)
       # Changed by the member hub, which leaves no trace of the address before.
       leaving.reload.primary_email.update!(email: "newest@example.com")
-      no_trace = spam_log(Fabricate(:post, topic: topic, user: leaving), created_at: 1.day.ago)
+      no_trace = spam_log(Fabricate(:post, topic: topic, user: leaving))
       leaving.primary_email.update!(email: "last@example.com")
 
       close_account(leaving)
@@ -394,6 +394,19 @@ describe DiscourseNpnSubmissions::UserExtension do
       UserHistory.where(target_user_id: staying.id).delete_all
       late = member("staying", "stranger2@example.com", created_at: 1.minute.from_now)
       delete_account(late)
+      expect(kept(*records)).to eq(records)
+    end
+
+    it "stay when the one who left had taken the name of a merged account" do
+      merged = member("merged", "merged@example.com")
+      post = Fabricate(:post, topic: others_topic, user: merged)
+      records = [spam_log(post), request(post)]
+      merged.primary_email.update!(email: "elsewhere@example.com")
+      UserMerger.new(merged, staying, admin).merge!
+      UsernameChanger.new(leaving, "merged", admin).change(asynchronous: false)
+
+      close_account(leaving)
+
       expect(kept(*records)).to eq(records)
     end
 

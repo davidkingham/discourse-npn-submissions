@@ -50,7 +50,10 @@ module DiscourseNpnSubmissions
 
       logs = since_they_joined(AiSpamLog)
       logs = logs.where(post_id: post_ids).or(logs.merge(naming_the_member(AiSpamLog, :payload)))
-      logs = logs.pluck(:id, :post_id, :payload).select { |_, *log| about_the_member?(*log) }
+      logs =
+        logs
+          .pluck(:id, :post_id, :payload, :created_at)
+          .select { |_, *log| about_the_member?(*log) }
 
       AiSpamLog.where(id: logs.map(&:first)).delete_all
     end
@@ -68,8 +71,8 @@ module DiscourseNpnSubmissions
         )
       checks =
         checks
-          .pluck(:id, Arel.sql("feature_context->>'post_id'"), :raw_request_payload)
-          .select { |_, post_id, payload| about_the_member?(post_id.to_i, payload) }
+          .pluck(:id, Arel.sql("feature_context->>'post_id'"), :raw_request_payload, :created_at)
+          .select { |_, post_id, *check| about_the_member?(post_id.to_i, *check) }
 
       AiApiAuditLog.where(id: checks.map(&:first)).delete_all
     end
@@ -107,23 +110,26 @@ module DiscourseNpnSubmissions
       model.where("#{column} ILIKE ANY (ARRAY[?])", patterns)
     end
 
-    def about_the_member?(post_id, text)
+    def about_the_member?(post_id, text, at)
       authors = authors_in(text)
 
       if post_ids.include?(post_id)
         # Before it was the member's, the post can have been someone else's.
-        authors.empty? || authors.any? { |author| the_member?(*author) || !someone_else?(*author) }
+        authors.empty? ||
+          authors.any? { |author| the_member?(*author, at) || !someone_else?(*author) }
       else
         # A post can quote these lines. Then it isn't certain whose record it is.
-        authors.one? && the_member?(*authors.first)
+        authors.one? && the_member?(*authors.first, at)
       end
     end
 
     # An address alone isn't enough when the name is someone else's: Discourse
-    # forgets after a month, or never knows, that someone had an address before.
-    def the_member?(username, email)
+    # forgets after a month, or never knows, that someone had an address before. A name
+    # alone is enough when it was theirs at the time.
+    def the_member?(username, email, at)
       if usernames.include?(username)
-        emails.include?(email) || !someone_else?(username, email)
+        emails.include?(email) ||
+          (owner_id_of(username, at) == @user.id && !someone_else?(username, email))
       else
         emails.include?(email) && !others_name?(username)
       end
@@ -132,6 +138,25 @@ module DiscourseNpnSubmissions
     # Whether another account has this name or address, or is known to have had it.
     def someone_else?(username, email)
       others_email?(email) || others_name?(username)
+    end
+
+    # Nobody else can have the same name at the same time. The first change after that
+    # which has the name tells: it was either given up by its owner, or taken when nobody
+    # had it, as after a merge, which isn't noted. Then, and without any owner now, this
+    # is nil.
+    def owner_id_of(username, at)
+      user_id, previous_name =
+        renames
+          .where("created_at > ?", at)
+          .where("lower(previous_value) = :name OR lower(new_value) = :name", name: username)
+          .order(:created_at, :id)
+          .pick(:target_user_id, :previous_value)
+
+      if user_id
+        user_id if User.normalize_username(previous_name) == username
+      else
+        User.where(username_lower: username).where("created_at <= ?", at).pick(:id)
+      end
     end
 
     def others_name?(username)
