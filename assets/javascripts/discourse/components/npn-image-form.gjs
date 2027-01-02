@@ -37,6 +37,7 @@ import NpnImageList from "./npn-image-list";
 import NpnLightroomNotice from "./npn-lightroom-notice";
 import NpnLockedImages from "./npn-locked-images";
 import NpnPreviewModal from "./npn-preview-modal";
+import NpnRawFileField from "./npn-raw-file-field";
 import NpnTagChooser from "./npn-tag-chooser";
 import NpnTagMultiSelect from "./npn-tag-multi-select";
 import NpnTagSuggestions from "./npn-tag-suggestions";
@@ -96,6 +97,12 @@ export default class NpnImageForm extends Component {
   @tracked images = [];
   // Optional EXIF/metadata screenshot tied to Technical Details.
   @tracked metadataScreenshot = null;
+  // The unedited raw file behind the main photograph, what was changed and why,
+  // and how the two are compared (null goes by their shape). It never goes into
+  // the post's text. See NpnRawFileField.
+  @tracked rawFile = null;
+  @tracked rawFileNote = "";
+  @tracked rawFileCompare = null;
   // Formatted, safe EXIF read client-side from each uploaded image, keyed by
   // upload id: { [uploadId]: "Camera: …\nLens: …" }. Keying by id keeps metadata
   // tied to the right image across reorder/removal. Combined and labeled into a
@@ -183,6 +190,7 @@ export default class NpnImageForm extends Component {
       "metadataScreenshot",
       "metadata_screenshot_upload_id"
     ),
+    rawFile: placeForOne(this, "rawFile", "raw_file_upload_id"),
   });
 
   constructor() {
@@ -239,7 +247,34 @@ export default class NpnImageForm extends Component {
       !!this.selectedStyle ||
       !!this.selectedFocus ||
       !!this.metadataScreenshot ||
+      this.hasRawFileContent ||
       Object.values(this.fields).some((v) => (v || "").trim().length > 0)
+    );
+  }
+
+  get hasRawFileContent() {
+    return !!this.rawFile || this.rawFileNote.trim().length > 0;
+  }
+
+  // A set of images has no one finished photograph to compare with.
+  get offersRawFile() {
+    return !this.imageSet;
+  }
+
+  get uploadingRawFile() {
+    return this.uploads.isBusy("rawFile");
+  }
+
+  get finishedUpload() {
+    return this.images[0]?.upload;
+  }
+
+  // Not "missing", but it can't be posted like this either.
+  get rawFileIsFinished() {
+    return (
+      this.offersRawFile &&
+      !!this.rawFile &&
+      this.rawFile.id === this.finishedUpload?.id
     );
   }
 
@@ -519,6 +554,8 @@ export default class NpnImageForm extends Component {
         id: img.id,
         url: img.url,
         original_filename: img.original_filename,
+        width: img.width,
+        height: img.height,
       },
       note: img.note || "",
     }));
@@ -530,6 +567,10 @@ export default class NpnImageForm extends Component {
           original_filename: draft.metadata_screenshot.original_filename,
         }
       : null;
+
+    this.rawFile = draft.raw_file || null;
+    this.rawFileNote = data.raw_file_note || "";
+    this.rawFileCompare = data.raw_file_compare || null;
 
     // A resumed draft only has the stored (EXIF-stripped) uploads, not the
     // original files, so there's no photo metadata to offer.
@@ -975,7 +1016,7 @@ export default class NpnImageForm extends Component {
     if (this.technicalRequired && !this.hasTechnicalContent) {
       return false;
     }
-    return true;
+    return !this.rawFileIsFinished;
   }
 
   // Human-readable list of required fields still missing, mirroring
@@ -1025,6 +1066,12 @@ export default class NpnImageForm extends Component {
       missing.push({
         label: i18n("npn_submissions.form.fields.technical_details.label"),
         selector: "#npn-field-technical_details",
+      });
+    }
+    if (this.rawFileIsFinished) {
+      missing.push({
+        label: i18n("npn_submissions.raw_file.label"),
+        selector: "#npn-raw-file-field",
       });
     }
     return missing;
@@ -1225,6 +1272,30 @@ export default class NpnImageForm extends Component {
     this.scheduleAutosave();
   }
 
+  @action
+  addRawFile(files) {
+    return this.uploads.add("rawFile", files);
+  }
+
+  @action
+  removeRawFile() {
+    this.rawFile = null;
+    this.rawFileCompare = null;
+    this.scheduleAutosave();
+  }
+
+  @action
+  updateRawFileNote(note) {
+    this.rawFileNote = note;
+    this.scheduleAutosave();
+  }
+
+  @action
+  setRawFileCompare(mode) {
+    this.rawFileCompare = mode;
+    this.scheduleAutosave();
+  }
+
   buildPayload() {
     return {
       submission_type: this.submissionType,
@@ -1238,6 +1309,9 @@ export default class NpnImageForm extends Component {
           note: entry.note || "",
         })),
         metadata_screenshot_upload_id: this.metadataScreenshot?.id ?? null,
+        raw_file_upload_id: (this.offersRawFile && this.rawFile?.id) || null,
+        raw_file_note: this.rawFileNote,
+        raw_file_compare: this.rawFileCompare,
         tags: this.tags,
         processing_examples_allowed: this.processingExamplesAllowed,
         fields: this.fields,
@@ -1295,6 +1369,9 @@ export default class NpnImageForm extends Component {
     this.title = "";
     this.images = [];
     this.metadataScreenshot = null;
+    this.rawFile = null;
+    this.rawFileNote = "";
+    this.rawFileCompare = null;
     this.photoMetadataById = {};
     this.photoMetadataChecked = false;
     this.photoMetadataUsed = false;
@@ -1396,6 +1473,8 @@ export default class NpnImageForm extends Component {
           // Tags that will be applied (includes the auto weekly tag), shown as
           // preview metadata outside the post body.
           tags: result.tags,
+          // It isn't in the post's text, so the preview has to say it's there.
+          hasRawFile: this.offersRawFile && !!this.rawFile,
           // Mirror the form's daily-limit state so the modal's submit matches.
           // Editing a published post never counts against the limit.
           submitDisabled: !this.editing && this.limitReached,
@@ -1700,6 +1779,22 @@ export default class NpnImageForm extends Component {
             </p>
           {{/if}}
         </div>
+      {{/if}}
+
+      {{#if this.offersRawFile}}
+        <NpnRawFileField
+          @upload={{this.rawFile}}
+          @finished={{this.finishedUpload}}
+          @note={{this.rawFileNote}}
+          @compare={{this.rawFileCompare}}
+          @busy={{this.uploadingRawFile}}
+          @folded={{true}}
+          @hidden={{eq this.selectedStyle "reaction"}}
+          @onFiles={{this.addRawFile}}
+          @onRemove={{this.removeRawFile}}
+          @onNote={{this.updateRawFileNote}}
+          @onCompare={{this.setRawFileCompare}}
+        />
       {{/if}}
 
       <h3 class="npn-form-section">

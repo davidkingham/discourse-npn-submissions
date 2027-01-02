@@ -11,6 +11,8 @@ module DiscourseNpnSubmissions
                     preview
                     edit
                     update
+                    update_raw_file
+                    destroy_raw_file
                     daily_limit
                     descriptive_tags
                     weekly_challenge
@@ -119,6 +121,37 @@ module DiscourseNpnSubmissions
     rescue => e
       log_unexpected("update", e)
       render_json_error(I18n.t("npn_submissions.errors.unexpected"), status: 500)
+    end
+
+    # PUT /npn-submissions/submissions/:id/raw-file
+    # Adds or changes the raw file of a published submission. The post stays as
+    # it is.
+    def update_raw_file
+      submission =
+        RawFile.save!(
+          user: current_user,
+          submission_id: params[:id],
+          upload_id: params.require(:upload_id),
+          note: params[:note],
+          compare: params[:compare],
+        )
+      render json: { raw_file: RawFile.payload(submission) }
+    rescue Editor::NotFound, Editor::NotEditable
+      raise Discourse::NotFound
+    rescue Editor::NotAllowed
+      render_json_error(I18n.t("npn_submissions.errors.edit_not_allowed"), status: 403)
+    rescue RawFile::Invalid => e
+      render_json_error(e.message, status: 422)
+    end
+
+    # DELETE /npn-submissions/submissions/:id/raw-file
+    def destroy_raw_file
+      RawFile.remove!(user: current_user, submission_id: params[:id])
+      head :no_content
+    rescue Editor::NotFound, Editor::NotEditable
+      raise Discourse::NotFound
+    rescue Editor::NotAllowed
+      render_json_error(I18n.t("npn_submissions.errors.edit_not_allowed"), status: 403)
     end
 
     # POST /npn-submissions/preview

@@ -180,6 +180,7 @@ module DiscourseNpnSubmissions
         validate_critique_style!(submission)
         validate_feedback_focus!(submission)
         validate_image_count!(submission)
+        validate_raw_file!(submission)
         validate_required_fields!(submission)
       end
 
@@ -298,6 +299,11 @@ module DiscourseNpnSubmissions
       if max.positive? && count > max
         raise InvalidSubmission, "You can upload at most #{max} #{max == 1 ? "image" : "images"}."
       end
+    end
+
+    def validate_raw_file!(submission)
+      problem = RawFile.problem(submission)
+      raise InvalidSubmission, problem if problem
     end
 
     # Every referenced upload must be one this user can legitimately use. The
@@ -663,6 +669,8 @@ module DiscourseNpnSubmissions
           position: submission.image_entries.size,
         )
       end
+
+      RawFile.persist(submission)
     end
 
     # Project uploads keep their order via position. Roles: project_image,

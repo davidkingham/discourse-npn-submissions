@@ -111,7 +111,11 @@ module DiscourseNpnSubmissions
       # the auto-applied tag and which form is used.
       submission.title = attrs[:title]
       submission.critique_style = attrs[:critique_style]
-      submission.data = attrs[:data] || {}
+      # A form that was already open when raw files came to the forum doesn't send
+      # them, and would drop one that was added since.
+      kept_raw_file =
+        (attrs[:data] || {}).key?(RawFile::UPLOAD_KEY) ? {} : submission.data.slice(*RawFile::KEYS)
+      submission.data = (attrs[:data] || {}).merge(kept_raw_file)
       submission.forget_missing_files
 
       raise ImagesLocked if locked && media_signature(submission) != original_media

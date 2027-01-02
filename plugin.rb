@@ -11,9 +11,11 @@ enabled_site_setting :npn_submissions_enabled
 
 register_asset "stylesheets/npn-submissions.scss"
 register_asset "stylesheets/npn-photo-form.scss"
+register_asset "stylesheets/npn-raw-file.scss"
 
 register_svg_icon "camera"
 register_svg_icon "image"
+register_svg_icon "left-right"
 register_svg_icon "trash-can"
 register_svg_icon "arrow-up"
 register_svg_icon "arrow-down"
@@ -67,6 +69,7 @@ after_initialize do
   require_relative "lib/discourse_npn_submissions/project_hang"
   require_relative "lib/discourse_npn_submissions/project_images"
   require_relative "lib/discourse_npn_submissions/project_post_images"
+  require_relative "lib/discourse_npn_submissions/raw_file"
   require_relative "lib/discourse_npn_submissions/submitter"
   require_relative "lib/discourse_npn_submissions/editor"
   require_relative "lib/discourse_npn_submissions/icc_profile"
@@ -91,9 +94,12 @@ after_initialize do
   require_relative "app/controllers/discourse_npn_submissions/admin/submissions_controller"
 
   # Discourse deletes files that nothing uses, after two days by default. It
-  # doesn't look into the drafts of the forms by itself.
+  # doesn't look into the drafts of the forms by itself, or at the raw files that
+  # are shown beside a post.
   register_upload_unused do |uploads|
-    uploads.where.not(id: DiscourseNpnSubmissions::DraftStore.upload_ids_in_use)
+    uploads
+      .where.not(id: DiscourseNpnSubmissions::DraftStore.upload_ids_in_use)
+      .where.not(id: DiscourseNpnSubmissions::RawFile.upload_ids_in_use)
   end
 
   # Only with discourse-category-lockdown, which loads before this plugin. A class
@@ -368,6 +374,14 @@ after_initialize do
         post = object.posts.find(&:is_first_post?) || object.topic.first_post_with_deleted
         @npn_first_post_visible = post.present? && !post.user_deleted && scope.can_see_post?(post)
       end
+
+      def npn_submission_editable?
+        return @npn_submission_editable if defined?(@npn_submission_editable)
+
+        @npn_submission_editable =
+          scope.user.present? && npn_submission_row.present? &&
+            DiscourseNpnSubmissions::Editor.editable_by?(scope.user, npn_submission_row)
+      end
     end
   end
 
@@ -421,11 +435,35 @@ after_initialize do
   add_to_serializer(
     :topic_view,
     :npn_edit_submission_id,
-    include_condition: -> do
-      scope.user.present? && npn_submission_row.present? &&
-        DiscourseNpnSubmissions::Editor.editable_by?(scope.user, npn_submission_row)
-    end,
+    include_condition: -> { npn_submission_editable? },
   ) { npn_submission_row.id }
+
+  # The raw file behind the finished photograph, for members (see RawFile). A
+  # visitor preview of a locked topic leaves it out.
+  add_to_serializer(
+    :topic_view,
+    :npn_raw_file,
+    include_condition: -> do
+      scope.user.present? && npn_submission_row&.status == "submitted" && npn_first_post_visible? &&
+        !(object.respond_to?(:npn_preview?) && object.npn_preview?) && npn_raw_file.present?
+    end,
+  ) { @npn_raw_file ||= DiscourseNpnSubmissions::RawFile.payload(npn_submission_row) }
+
+  # What its author needs to add one, change it or remove it.
+  add_to_serializer(
+    :topic_view,
+    :npn_raw_file_editor,
+    include_condition: -> do
+      npn_submission_editable? && npn_submission_row.main_upload.present? &&
+        DiscourseNpnSubmissions::RawFile.offered?(npn_submission_row, object.topic)
+    end,
+  ) do
+    {
+      submission_id: npn_submission_row.id,
+      finished: DiscourseNpnSubmissions::RawFile.image(npn_submission_row.main_upload),
+      first_impressions: npn_submission_row.critique_style == "reaction",
+    }
+  end
 
   # The numbered building blocks of an image-method project (originals plus
   # alternates), for the reply composer's project strip and the

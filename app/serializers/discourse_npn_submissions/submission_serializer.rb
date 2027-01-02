@@ -13,6 +13,7 @@ module DiscourseNpnSubmissions
                :pdf,
                :representative_image,
                :metadata_screenshot,
+               :raw_file,
                :missing_files,
                :topic_id,
                :topic_url,
@@ -59,6 +60,19 @@ module DiscourseNpnSubmissions
       return nil unless upload
 
       { id: upload.id, url: upload.url, original_filename: upload.original_filename }
+    end
+
+    def raw_file
+      upload = usable(object.raw_file_upload)
+      return nil unless upload
+
+      {
+        id: upload.id,
+        url: upload.url,
+        original_filename: upload.original_filename,
+        width: upload.width,
+        height: upload.height,
+      }
     end
 
     # Hydrated project alternates and PDF, so a project draft can be reloaded
