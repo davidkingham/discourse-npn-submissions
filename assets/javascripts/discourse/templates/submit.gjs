@@ -65,12 +65,14 @@ export default <template>
                 @submissionType={{@controller.model.resolvedType}}
                 @editState={{@controller.model.editState}}
                 @resumeDraftId={{@controller.model.resumeDraftId}}
+                @lightroomCode={{@controller.model.lightroomCode}}
               />
             {{else}}
               <NpnImageForm
                 @submissionType={{@controller.model.resolvedType}}
                 @editState={{@controller.model.editState}}
                 @resumeDraftId={{@controller.model.resumeDraftId}}
+                @lightroomCode={{@controller.model.lightroomCode}}
               />
             {{/if}}
           {{else if (eq @controller.model.resolvedType "project")}}

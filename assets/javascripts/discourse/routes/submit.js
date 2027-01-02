@@ -37,6 +37,7 @@ export default class SubmitRoute extends DiscourseRoute {
     edit: { refreshModel: true },
     form: { refreshModel: true },
     draft: { refreshModel: true },
+    lightroom: { refreshModel: true },
   };
 
   titleToken() {
@@ -118,6 +119,8 @@ export default class SubmitRoute extends DiscourseRoute {
             !!this.siteSettings.npn_submissions_new_image_form_default,
         }) === "new",
       resumeDraftId: params.draft ?? null,
+      // ?lightroom=<code>: a photograph is on its way from Lightroom.
+      lightroomCode: params.lightroom ?? null,
     };
   }
 }

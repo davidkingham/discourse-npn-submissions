@@ -22,6 +22,7 @@ import NpnExpandableExample from "./npn-expandable-example";
 import NpnField from "./npn-field";
 import NpnImageForm from "./npn-image-form";
 import NpnImageList from "./npn-image-list";
+import NpnLightroomNotice from "./npn-lightroom-notice";
 import NpnLockedImages from "./npn-locked-images";
 import NpnRawFileField from "./npn-raw-file-field";
 import NpnTagChooser from "./npn-tag-chooser";
@@ -648,6 +649,8 @@ export default class NpnPhotoForm extends NpnImageForm {
           {{i18n "npn_submissions.form.daily_limit.notice"}}
         </div>
       {{/if}}
+
+      <NpnLightroomNotice @state={{this.lightroomState}} />
 
       <NpnDraftsFailed
         @failed={{this.draftsFailed}}

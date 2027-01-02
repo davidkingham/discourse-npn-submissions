@@ -21,6 +21,15 @@ DiscourseNpnSubmissions::Engine.routes.draw do
   put "/npn-submissions/drafts/:id" => "drafts#update"
   delete "/npn-submissions/drafts/:id" => "drafts#destroy"
 
+  scope "/npn-submissions/lightroom/:code", constraints: { code: /[0-9a-f]{64}/ } do
+    post "/" => "lightroom#wait"
+    get "/" => "lightroom#show"
+    delete "/" => "lightroom#finish"
+    get "/photograph" => "lightroom#photograph"
+    get "/open" => "lightroom#open"
+    post "/photograph" => "lightroom#deliver"
+  end
+
   namespace :admin, constraints: AdminConstraint.new do
     get "/npn-submissions" => "submissions#index"
     get "/npn-submissions/drafts" => "submissions#drafts"

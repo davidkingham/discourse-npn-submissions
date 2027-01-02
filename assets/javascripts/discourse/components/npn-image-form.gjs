@@ -20,6 +20,11 @@ import {
 } from "../lib/npn-focus-field";
 import { rememberImageForm } from "../lib/npn-form-choice";
 import { saveEdit, startEditing } from "../lib/npn-form-edit";
+import {
+  forgetCode,
+  photographFromLightroom,
+  tagsForKeywords,
+} from "../lib/npn-lightroom";
 import { openDraft, settleDraft, showDraft } from "../lib/npn-open-draft";
 import { submitForm } from "../lib/npn-submit";
 import { mainUploadId, pendingSuggestions } from "../lib/npn-tag-suggestions";
@@ -29,6 +34,7 @@ import NpnDraftsFailed from "./npn-drafts-failed";
 import NpnExpandableExample from "./npn-expandable-example";
 import NpnField from "./npn-field";
 import NpnImageList from "./npn-image-list";
+import NpnLightroomNotice from "./npn-lightroom-notice";
 import NpnLockedImages from "./npn-locked-images";
 import NpnPreviewModal from "./npn-preview-modal";
 import NpnRawFileField from "./npn-raw-file-field";
@@ -143,6 +149,8 @@ export default class NpnImageForm extends Component {
   @tracked drafts = [];
   // The list couldn't be loaded, so it says nothing about what is saved.
   @tracked draftsFailed = false;
+  // "waiting" or "failed" while a photograph comes from Lightroom, else null.
+  @tracked lightroomState = null;
   @tracked submitting = false;
   @tracked previewing = false;
   // True when the user has already used their daily critique submission. Drafts
@@ -209,7 +217,10 @@ export default class NpnImageForm extends Component {
       this.loadDailyLimit();
       this.loadChallengeInfo();
     }
-    this.loadDescriptiveTags();
+    this.descriptiveTagsLoaded = this.loadDescriptiveTags();
+    if (this.args.lightroomCode && !this.editing) {
+      this.receiveFromLightroom(this.args.lightroomCode);
+    }
   }
 
   willDestroy() {
@@ -286,6 +297,37 @@ export default class NpnImageForm extends Component {
     } catch {
       this.tagsConstrained = false;
       this.allowedTags = [];
+    }
+  }
+
+  // "Send to NPN" in Lightroom opened this form. Its photograph goes the way of
+  // one that the member chooses here. What they typed meanwhile stays.
+  async receiveFromLightroom(code) {
+    this.lightroomState = "waiting";
+    try {
+      const sent = await photographFromLightroom(code, () => this.isDestroying);
+      if (!sent || this.isDestroying) {
+        return;
+      }
+      if (sent.title && !this.title.trim()) {
+        this.title = sent.title;
+      }
+      await this.uploads.add("images", [sent.file]);
+      await this.descriptiveTagsLoaded;
+      if (this.isDestroying) {
+        return;
+      }
+      const tags = tagsForKeywords(sent.keywords, this.allowedTags);
+      if (tags.length && !this.tags.length) {
+        this.updateTags(tags);
+      }
+      this.lightroomState = null;
+      forgetCode();
+    } catch {
+      if (!this.isDestroying) {
+        this.lightroomState = "failed";
+        forgetCode();
+      }
     }
   }
 
@@ -453,9 +495,13 @@ export default class NpnImageForm extends Component {
     // default form on their next visit.
     rememberImageForm(this.otherFormName);
     this.autosaver.handOver();
-    this.router.transitionTo(
-      this.draftId ? `${url}&draft=${this.draftId}` : url
-    );
+    const draft = this.draftId ? `&draft=${this.draftId}` : "";
+    // The other form goes on waiting.
+    const lightroom =
+      this.lightroomState === "waiting"
+        ? `&lightroom=${this.args.lightroomCode}`
+        : "";
+    this.router.transitionTo(`${url}${draft}${lightroom}`);
   }
 
   draftLabel(draft) {
@@ -1560,6 +1606,8 @@ export default class NpnImageForm extends Component {
           {{i18n "npn_submissions.form.daily_limit.notice"}}
         </div>
       {{/if}}
+
+      <NpnLightroomNotice @state={{this.lightroomState}} />
 
       <NpnDraftsFailed
         @failed={{this.draftsFailed}}
