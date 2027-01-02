@@ -12,6 +12,9 @@ en:
       unsupported_colour_profile: "This image uses the %{profile} colour profile, which does not display reliably on the web. Export it in sRGB and upload it again."
       heic_not_shown: "NPN can't show HEIC files, the kind that iPhones save. Save the photograph as a JPG and upload that. If your program asks, choose sRGB and 2000px on the longest edge."
       images_locked: "Images can't be changed after someone else has replied, since their critiques refer to them. Text and tags can still be edited."
+      raw_file_not_image: "The raw file has to be a JPG, exported without your edits."
+      raw_file_same: "That's the same file as your finished photograph. Export the raw file without your edits and add that one."
+      raw_file_missing: "That raw file isn't available. Upload it again."
     topic_preview:
       heading:
         one: "%{count} critique from an NPN member"

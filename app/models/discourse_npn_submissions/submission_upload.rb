@@ -12,6 +12,7 @@ module DiscourseNpnSubmissions
       pdf
       representative_image
       metadata_screenshot
+      raw_file
       hang_image
     ].freeze
 

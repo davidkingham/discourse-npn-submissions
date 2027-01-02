@@ -449,6 +449,28 @@ the classic form. It opens by default; the classic form is one link away.
   it), or turn `npn_submissions_new_image_form_enabled` off to withdraw the
   new form altogether.
 
+## Raw file behind a photograph
+
+A member can show the unedited raw file, exported as a JPG, with an Image for
+Critique or Weekly Challenge entry, and say what they changed and why. It is for
+single photographs, so an entry to an image-set challenge doesn't offer it.
+
+- **In the post:** a "See the raw file" button under the finished photograph
+  opens both images large, with the note beside them. Images of the same shape
+  (within 1.5%) get a slider, others are shown side by side, and the
+  photographer can choose the other one. In a post that asks for first
+  impressions the button sits inside the hidden notes.
+- **Later:** the author (or staff) can add, change or remove it from the same
+  place for as long as they can edit the post, also after replies. That leaves
+  the post and its edit history alone.
+- **Where it lives:** in the submission's `data` (`raw_file_upload_id`,
+  `raw_file_note`, `raw_file_compare`) and as an upload with the role `raw_file`.
+  It is never in the post's Markdown or in the `npn_original_*` fields, so lists,
+  emails, search and the critique workspace only know the finished photograph.
+  The topic page gets it as `npn_raw_file`, for signed-in members only, and not
+  in a visitor preview. `register_upload_unused` in `plugin.rb` keeps the file
+  from Discourse's clean-up.
+
 ## Other submission pages
 
 - **`/submit` chooser** (`npn-submit-chooser.gjs`): cards grouped by intent

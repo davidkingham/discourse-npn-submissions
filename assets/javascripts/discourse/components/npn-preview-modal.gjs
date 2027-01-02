@@ -67,6 +67,12 @@ export default class NpnPreviewModal extends Component {
           @rawText={{@model.markdown}}
           class="npn-preview-modal__post cooked"
         />
+
+        {{#if @model.hasRawFile}}
+          <p class="npn-preview-modal__raw-file">
+            {{i18n "npn_submissions.raw_file.in_preview"}}
+          </p>
+        {{/if}}
       </:body>
       <:footer>
         {{#if @model.submitDisabledReason}}

@@ -1,0 +1,296 @@
+@use "lib/viewport";
+
+// The raw file behind a finished photograph: the button in the post, the large
+// view, and the field that adds one.
+
+// --- In the post -----------------------------------------------------------
+.npn-raw-file {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35em 0.75em;
+  align-items: center;
+  margin: 0.5em 0 1.25em;
+
+  &:empty {
+    display: none;
+  }
+
+  &__first {
+    color: var(--primary-medium);
+    font-size: var(--font-down-1);
+  }
+
+  &__edit.btn-transparent {
+    color: var(--primary-medium);
+
+    &:hover {
+      color: var(--primary);
+    }
+  }
+}
+
+// --- The large view --------------------------------------------------------
+.d-modal.npn-raw-viewer {
+  // The same dark mat as the photo form, in light and dark themes alike.
+  --npn-mat: #141413;
+  --npn-mat-text: #b9b7ae;
+  --npn-mat-strong: #f4f3ee;
+  --modal-max-width: 100vw;
+  --modal-max-height: 100dvh;
+  --photo-height: calc(100dvh - 11em);
+
+  .d-modal__container {
+    width: 100vw;
+    max-width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
+    background: var(--npn-mat);
+    color: var(--npn-mat-text);
+  }
+
+  .d-modal__header {
+    border-bottom: 0;
+  }
+
+  .d-modal__title-text,
+  .modal-close .d-icon {
+    color: var(--npn-mat-strong);
+  }
+
+  .d-modal__body {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 1em;
+    max-height: none;
+  }
+}
+
+.npn-raw-viewer {
+  &__modes {
+    display: flex;
+    gap: 0.5em;
+    justify-content: center;
+  }
+
+  &__mode {
+    padding: 0.45em 1em;
+    border: 1px solid transparent;
+    border-radius: 2em;
+    background: none;
+    color: var(--npn-mat-text);
+
+    &.is-selected {
+      border-color: var(--npn-mat-text);
+      color: var(--npn-mat-strong);
+    }
+  }
+
+  &__layout {
+    flex: 1;
+    display: grid;
+    gap: 1.5em;
+    align-content: center;
+    align-items: center;
+
+    @include viewport.from(md) {
+      &.--with-note {
+        grid-template-columns: minmax(0, 1fr) 17em;
+      }
+    }
+  }
+
+  &__slider {
+    position: relative;
+    width: min(100%, calc(var(--photo-height) * var(--ratio)));
+    aspect-ratio: var(--ratio);
+    margin: 0 auto;
+    overflow: hidden;
+    cursor: ew-resize;
+    touch-action: pan-y;
+    user-select: none;
+
+    img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      background: var(--npn-mat);
+      pointer-events: none;
+    }
+  }
+
+  &__slider &__raw {
+    clip-path: inset(0 calc(100% - var(--position)) 0 0);
+  }
+
+  &__tag {
+    position: absolute;
+    top: 0.75em;
+    padding: 0.2em 0.6em;
+    border-radius: 2em;
+    background: rgb(0, 0, 0, 0.6);
+    color: #fff;
+    font-size: var(--font-down-1);
+    pointer-events: none;
+
+    &.--raw {
+      left: 0.75em;
+    }
+
+    &.--finished {
+      right: 0.75em;
+    }
+  }
+
+  // For the keyboard and screen readers. A pointer drags on the photograph.
+  &__range {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  &__handle {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: var(--position);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 2px;
+    background: #fff;
+    pointer-events: none;
+
+    .d-icon {
+      flex: none;
+      box-sizing: content-box;
+      width: 1em;
+      height: 1em;
+      padding: 0.6em;
+      border-radius: 50%;
+      background: #fff;
+      color: #141413;
+    }
+  }
+
+  &__range:focus-visible + &__handle .d-icon {
+    outline: 3px solid var(--tertiary);
+    outline-offset: 2px;
+  }
+
+  &__pair {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5em;
+
+    @include viewport.from(sm) {
+      flex-direction: row;
+      align-items: center;
+    }
+  }
+
+  &__figure {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    text-align: center;
+
+    img {
+      max-width: 100%;
+      max-height: var(--photo-height);
+    }
+
+    figcaption {
+      margin-top: 0.5em;
+    }
+  }
+
+  &__note {
+    h3 {
+      margin: 0 0 0.5em;
+      color: var(--npn-mat-strong);
+      font-size: var(--font-0);
+    }
+
+    p {
+      margin: 0;
+      white-space: pre-line;
+      overflow-wrap: anywhere;
+    }
+  }
+}
+
+// --- Adding one ------------------------------------------------------------
+.npn-raw-field {
+  margin: 1.25em 0;
+
+  .npn-raw-file-modal & {
+    margin: 0;
+  }
+
+  &__label,
+  &__note-label {
+    display: block;
+    font-weight: 700;
+  }
+
+  &__file {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1em;
+    align-items: center;
+    margin: 0.75em 0;
+  }
+
+  &__thumb {
+    max-width: 9em;
+    max-height: 9em;
+  }
+
+  &__about {
+    flex: 1;
+    min-width: 8em;
+  }
+
+  &__modes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5em;
+  }
+
+  &__mode {
+    padding: 0.35em 0.9em;
+    border: 1px solid var(--primary-low-mid);
+    border-radius: 2em;
+    background: none;
+    color: var(--primary);
+
+    &.is-selected {
+      border-color: var(--tertiary);
+      background: var(--tertiary-low);
+    }
+  }
+
+  &__note-label {
+    margin: 1em 0 0.35em;
+  }
+
+  textarea.npn-raw-field__note {
+    width: 100%;
+    margin: 0;
+    resize: none;
+    field-sizing: content;
+    min-height: 6em;
+  }
+}
+
+.npn-preview-modal__raw-file {
+  color: var(--primary-medium);
+}

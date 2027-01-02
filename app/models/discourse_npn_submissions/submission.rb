@@ -27,6 +27,10 @@ module DiscourseNpnSubmissions
     UPLOAD_REQUIRED_TYPES = %w[image weekly_challenge].freeze
     CRITIQUE_STYLE_REQUIRED_TYPES = %w[image weekly_challenge].freeze
 
+    # Types that can show the unedited raw file beside the finished photograph
+    # (see RawFile).
+    RAW_FILE_TYPES = %w[image weekly_challenge].freeze
+
     # Types that require at least one user-selected descriptive tag.
     # Introduction is deliberately absent — no tags are required (or invited)
     # when introducing yourself.
@@ -211,6 +215,22 @@ module DiscourseNpnSubmissions
       find_file(data["metadata_screenshot_upload_id"])
     end
 
+    # The unedited raw file, its note, and how the two are compared: "slider",
+    # "side_by_side", or nil to go by the shape of the images. See RawFile.
+    def raw_file_upload
+      return if RAW_FILE_TYPES.exclude?(submission_type)
+      find_file(data[RawFile::UPLOAD_KEY])
+    end
+
+    def raw_file_note
+      data[RawFile::NOTE_KEY].to_s.strip.first(RawFile::NOTE_MAX_LENGTH)
+    end
+
+    def raw_file_compare
+      mode = data[RawFile::COMPARE_KEY]
+      mode if RawFile::COMPARE_MODES.include?(mode)
+    end
+
     # Optional alternate project images: [{ upload:, note: }]. Never count toward
     # the main project image recommendation. An upload already listed as a project
     # image is dropped here, so the same file is never shown (or persisted) twice.
@@ -281,12 +301,13 @@ module DiscourseNpnSubmissions
     end
 
     # Every referenced upload (critique/project images plus the optional metadata
-    # screenshot, project alternates and PDF), used for ownership checks.
+    # screenshot, raw file, project alternates and PDF), used for ownership checks.
     def referenced_uploads
       [
         *image_entries.map { |entry| entry[:upload] },
         *alternate_entries.map { |entry| entry[:upload] },
         metadata_screenshot_upload,
+        raw_file_upload,
         pdf_upload,
         representative_image_upload,
         hang_image_upload,
@@ -320,7 +341,7 @@ module DiscourseNpnSubmissions
     # The files that the form shows one of. A project's draft also holds those of
     # the ways to submit it that aren't chosen.
     def single_file_keys
-      return %w[metadata_screenshot_upload_id] unless project?
+      return %w[metadata_screenshot_upload_id raw_file_upload_id] unless project?
       case project_method
       when "pdf"
         %w[pdf_upload_id representative_image_upload_id]

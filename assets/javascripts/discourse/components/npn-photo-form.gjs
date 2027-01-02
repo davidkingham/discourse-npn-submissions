@@ -23,6 +23,7 @@ import NpnField from "./npn-field";
 import NpnImageForm from "./npn-image-form";
 import NpnImageList from "./npn-image-list";
 import NpnLockedImages from "./npn-locked-images";
+import NpnRawFileField from "./npn-raw-file-field";
 import NpnTagChooser from "./npn-tag-chooser";
 import NpnTagMultiSelect from "./npn-tag-multi-select";
 import NpnTagSuggestions from "./npn-tag-suggestions";
@@ -110,6 +111,7 @@ export default class NpnPhotoForm extends NpnImageForm {
       this.images.length > 0 ||
       this.tags.length > 0 ||
       !!this.metadataScreenshot ||
+      this.hasRawFileContent ||
       Object.values(this.fields).some((v) => (v || "").trim().length > 0)
     );
   }
@@ -1061,6 +1063,22 @@ export default class NpnPhotoForm extends NpnImageForm {
                   {{this.madeAddNote}}
                 </span>
               </button>
+            {{/if}}
+
+            {{#if this.offersRawFile}}
+              <NpnRawFileField
+                @upload={{this.rawFile}}
+                @finished={{this.finishedUpload}}
+                @note={{this.rawFileNote}}
+                @compare={{this.rawFileCompare}}
+                @busy={{this.uploadingRawFile}}
+                @folded={{true}}
+                @hidden={{this.isReaction}}
+                @onFiles={{this.addRawFile}}
+                @onRemove={{this.removeRawFile}}
+                @onNote={{this.updateRawFileNote}}
+                @onCompare={{this.setRawFileCompare}}
+              />
             {{/if}}
           </div>
         </section>
