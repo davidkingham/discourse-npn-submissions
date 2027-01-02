@@ -107,6 +107,7 @@ to the wrong place.
 | `npn_submissions_new_image_form_enabled` | `true` | Offer the photo-first image form (see [Photo-first image form](#photo-first-image-form)). Off withdraws the form and its links. |
 | `npn_submissions_new_image_form_default` | `true` | Open the photo-first form by default; members can switch back and their choice is remembered in their browser. Off makes the classic form the default. |
 | `npn_submissions_new_image_form_feedback_category_id` | "" | Category for the new form's "Tell us what you think" link, which opens a new topic titled "Feedback on the new submission form" there. Blank lets the member pick the category. |
+| `npn_submissions_lightroom_groups` | `1` (admins) | Who can send a photograph to the form from Lightroom Classic (see [Photographs from Lightroom](#photographs-from-lightroom)). They need the submit permission too. |
 | `npn_submissions_export_guide_url` | "" | "How to export" help link. |
 | `npn_submissions_critique_guide_url` | "" | Critique guide help link. |
 | `npn_submissions_project_guidelines_url` | "" | Project guidelines help link. |
@@ -448,6 +449,26 @@ the classic form. It opens by default; the classic form is one link away.
   the classic form the default again (members who chose the new form keep
   it), or turn `npn_submissions_new_image_form_enabled` off to withdraw the
   new form altogether.
+
+## Photographs from Lightroom
+
+A test, for admins only until `npn_submissions_lightroom_groups` says otherwise.
+[`lightroom/npn.lrplugin`](lightroom/README.md) is a plugin for Lightroom Classic.
+"Send to NPN" exports the selected photograph and opens the Image for Critique or
+Weekly Challenge form with the photograph, its title and the keywords that match
+one of the descriptive tags. The member writes the rest and submits there.
+
+Lightroom never signs in and keeps no key:
+
+1. It makes up a random code and opens `/submit?type=image&lightroom=<code>`.
+2. The form, where the member is signed in, tells the forum that it waits for that
+   code. Only then does the forum take a photograph under it, one, for 10 minutes.
+3. The form fetches the photograph and uploads it like a file chosen by hand, with
+   the same checks. Someone who knows the code can put a photograph in the open
+   form, and nothing else.
+
+The photograph waits in Redis (8 MB at most) until the form has it. See
+`LightroomHandoff`.
 
 ## Other submission pages
 

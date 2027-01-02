@@ -222,6 +222,10 @@ en:
         # Above the first plain box, when the rich editor couldn't be loaded.
         plain_editor: "The usual writing box didn't load. This plain one does the same job."
 
+        lightroom:
+          waiting: "Waiting for your photograph from Lightroom. You can start writing."
+          failed: "Your photograph didn't arrive from Lightroom. Send it again from there, or add it here yourself."
+
         toolbar:
           label: "Field formatting tools"
           formatting_show: "Show formatting tools"

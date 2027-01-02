@@ -55,6 +55,7 @@ after_initialize do
   require_relative "app/models/discourse_npn_submissions/submission_upload"
   require_relative "lib/discourse_npn_submissions/policy"
   require_relative "lib/discourse_npn_submissions/daily_limit"
+  require_relative "lib/discourse_npn_submissions/lightroom_handoff"
   require_relative "lib/discourse_npn_submissions/weekly_challenge_info"
   require_relative "lib/discourse_npn_submissions/post_builder"
   require_relative "lib/discourse_npn_submissions/project_post_builder"
@@ -86,6 +87,7 @@ after_initialize do
   require_relative "app/serializers/discourse_npn_submissions/admin_submission_serializer"
   require_relative "app/controllers/discourse_npn_submissions/submissions_controller"
   require_relative "app/controllers/discourse_npn_submissions/drafts_controller"
+  require_relative "app/controllers/discourse_npn_submissions/lightroom_controller"
   require_relative "app/controllers/discourse_npn_submissions/admin/submissions_controller"
 
   # Discourse deletes files that nothing uses, after two days by default. It
