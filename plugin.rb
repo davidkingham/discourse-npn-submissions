@@ -75,6 +75,8 @@ after_initialize do
   require_relative "lib/discourse_npn_submissions/member_copies"
   require_relative "lib/discourse_npn_submissions/member_ai_records"
   require_relative "lib/extensions/user_extension"
+  require_relative "lib/discourse_npn_submissions/spam_check_message"
+  require_relative "lib/extensions/spam_check_extension"
   require_relative "lib/discourse_npn_submissions/icc_profile"
   require_relative "lib/discourse_npn_submissions/photograph_details"
   require_relative "lib/discourse_npn_submissions/tag_suggester"
@@ -117,6 +119,22 @@ after_initialize do
     source_user.npn_merged = true
   end
   # rubocop:enable Discourse/Plugins/UsePluginInstanceOn
+
+  # The AI plugin's spam check sends what SpamCheckMessage writes, and nothing else. This
+  # also goes while the plugin is turned off, so it isn't the plugin that registers it.
+  spam_check_message = DiscourseNpnSubmissions::SpamCheckMessage
+  DiscoursePluginRegistry.register_modifier(
+    spam_check_message,
+    spam_check_message::MODIFIER,
+  ) { |_message, post| spam_check_message.build(post) }
+  # As below, a spec checks that the classes are there.
+  if defined?(::DiscourseAi)
+    reloadable_patch do |plugin|
+      DiscourseNpnSubmissions::SpamCheckExtension::TARGETS.each do |name, extension|
+        name.safe_constantize&.prepend(extension)
+      end
+    end
+  end
 
   # Only with discourse-category-lockdown, which loads before this plugin. A class
   # that Discourse has removed must not stop the forum from starting, so a spec
