@@ -2,9 +2,10 @@
 
 module DiscourseNpnSubmissions
   # What Discourse's AI plugin keeps of a member. Its spam check saves the first
-  # posts of every new member with their name and email address, in two places:
-  # `ai_spam_logs`, which nothing ever deletes, and the log of requests to the AI
-  # service, `ai_api_audit_logs`. When an account is deleted, the AI plugin
+  # posts of every new member with their name, and with their email address in the
+  # records from before SpamCheckMessage, in two places: `ai_spam_logs`, which
+  # nothing ever deletes, and the log of requests to the AI service,
+  # `ai_api_audit_logs`. When an account is deleted, the AI plugin
   # deletes only the requests that the member made. The spam check makes its
   # requests under an account of its own.
   #
@@ -16,15 +17,15 @@ module DiscourseNpnSubmissions
   #
   # Does nothing on a forum without the AI plugin.
   class MemberAiRecords
-    # From DiscourseAi::AiModeration::SpamScanner.build_target_content_msg. In a
+    # From SpamCheckMessage, and in older records from Discourse's own
+    # SpamScanner.build_target_content_msg, which also has the email address. In a
     # request it is part of a JSON text, where a line break is written as \n.
-    # user_extension_spec.rb fails when Discourse changes it.
     LINE_BREAK = /(?:\n|\\+n)/
     AUTHOR =
       /
         Post\ Author\ Information:#{LINE_BREAK}
         -\ Username:\ (.{0,300}?)#{LINE_BREAK}+
-        -\ Email:\ (.{0,300}?)#{LINE_BREAK}
+        (?:-\ Email:\ (.{0,300}?)#{LINE_BREAK})?
       /x
 
     # The log also holds the requests of every other feature.
@@ -116,7 +117,7 @@ module DiscourseNpnSubmissions
       if post_ids.include?(post_id)
         # Before it was the member's, the post can have been someone else's.
         authors.empty? ||
-          authors.any? { |author| the_member?(*author, at) || !someone_else?(*author) }
+          authors.any? { |author| the_member?(*author, at) || !someone_else?(*author, at) }
       else
         # A post can quote these lines. Then it isn't certain whose record it is.
         authors.one? && the_member?(*authors.first, at)
@@ -127,16 +128,20 @@ module DiscourseNpnSubmissions
     # forgets after a month, or never knows, that someone had an address before. A name
     # alone is enough when it was theirs at the time.
     def the_member?(username, email, at)
+      return owner_id_of(username, at) == @user.id if !email
+
       if usernames.include?(username)
         emails.include?(email) ||
-          (owner_id_of(username, at) == @user.id && !someone_else?(username, email))
+          (owner_id_of(username, at) == @user.id && !someone_else?(username, email, at))
       else
         emails.include?(email) && !others_name?(username)
       end
     end
 
     # Whether another account has this name or address, or is known to have had it.
-    def someone_else?(username, email)
+    def someone_else?(username, email, at)
+      return [nil, @user.id].exclude?(owner_id_of(username, at)) if !email
+
       others_email?(email) || others_name?(username)
     end
 
@@ -177,7 +182,9 @@ module DiscourseNpnSubmissions
       text
         .to_s
         .scan(AUTHOR)
-        .map { |name, email| [User.normalize_username(unescape(name)), unescape(email).downcase] }
+        .map do |name, email|
+          [User.normalize_username(unescape(name)), email && unescape(email).downcase]
+        end
         .uniq
     end
 

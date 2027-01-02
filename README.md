@@ -525,9 +525,10 @@ When an account is deleted, these go with it, for good:
   files itself, once nothing else uses them. Revisions are up to
   `discourse-npn-revised-critique`.
 - What Discourse's AI plugin keeps of them (`MemberAiRecords`): the spam check's
-  records of their first posts, which hold their email address, the requests to
-  the AI service for those checks, and requests that they made or that were about
-  one of their posts. On a forum without that plugin this does nothing.
+  records of their first posts, which hold their email address if they are from
+  before [the change below](#the-ai-spam-check), the requests to the AI service
+  for those checks, and requests that they made or that were about one of their
+  posts. On a forum without that plugin this does nothing.
 
 Posts are never touched, so the critiques by other members stay, and so do other
 members' copies and records. This works too after staff gave the member's first
@@ -550,6 +551,60 @@ Not covered:
   such as translation, about the first post of a topic that wasn't made with a form,
   once staff gave that post to another account. Discourse deletes these after
   `ai_audit_logs_purge_after_days`.
+
+## The AI spam check
+
+Discourse's AI plugin sends the first posts of new members to an AI service, to
+look for spam. By itself it sends much more than the post: the member's email
+address, their rough location and internet provider, their profile text, and how
+long they read and typed.
+
+This plugin replaces that text with one of its own (`SpamCheckMessage`). It writes
+the text from scratch, so nothing that Discourse adds to its own text or renames in
+it can go along. It also does this while the plugin is turned off.
+
+The check runs on the first posts of new members (up to three, at trust level 0 or 1,
+unless the site settings say otherwise), and again after most edits of theirs.
+
+**NPN's privacy policy and app tell members what is sent. Whoever adds something
+here has to change those first.** The same goes for a form that writes more into a
+post, since the whole text goes along: today that includes file names, camera
+settings and, in a request for help, the browser and device.
+
+| Sent | Why |
+|---|---|
+| The post, first 5,000 characters, and up to ten links from the rest | It is what the check is about. |
+| The topic's title and category | Spam is often off the subject. |
+| For an answer, the first 500 characters of the post it answers | Praise that fits any photograph shows only beside what it answers. Left out if that post is hidden or deleted. |
+| For a reply, the days since the previous post | Spam likes old topics. It says nothing about the member. |
+| The username | It is public beside the post, spam accounts are often named after what they sell, and `MemberAiRecords` needs it to find the record when the account is deleted. |
+| The time from joining to the post, and from the post to its last edit | Most spam comes minutes after signing up, or is added to a harmless post later. |
+| The beginnings of up to three of their other posts | The same comment under many topics shows only side by side. Nothing from a message or a private category. Replies in members-only topics count. |
+
+| Not sent | Why |
+|---|---|
+| Email address, also the part after the @ | Many photographers have a domain of their own, which names them and looks commercial. Throwaway addresses are better refused at sign-up: see the site setting `blocked_email_domains`. |
+| Location and internet provider | Where someone lives doesn't make a post spam, and travelers and VPNs look suspicious. |
+| Profile text | Here it is normal to link to one's own prints and workshops. This is the real loss: a harmless comment by someone who only has a spam link in their profile. |
+| Photographs | The check reads text. An advertisement that is only a picture gets past it. |
+| Reading and typing times | Discourse itself tells the AI not to judge by them alone, and the forms here record no typing time. |
+| Trust level and number of posts | The check is only for the first posts at the lowest levels, so they are always nearly the same. |
+| The names of whoever started the topic or wrote the post that is answered | They have nothing to do with it. A name can still be in a quote or a mention. |
+
+Discourse's instructions for the AI go along too. They name the forum, its
+description and its biggest categories, and hold whatever staff typed in the AI
+plugin's **Spam** tab. Leave **Select agent** there on Discourse's own spam detector: one of
+your own could have tools that look up a member's profile, for example.
+
+The test button in that tab sends any post that staff enter, also an old member's or
+a private message. Don't use it on those: members are told that they aren't sent.
+
+If Discourse stops using this text or adds to it after an update
+(`SpamCheckExtension`), or it can't be written, no request is sent. Members can post as always, but their
+posts aren't checked. The admin dashboard then says that AI spam detection could not
+scan posts because its model failed to respond. In this case the model is fine, and
+`/logs` has the real reason. Discourse tries again for about three weeks, as long as
+the author still counts as new.
 
 ## Members-only topics
 

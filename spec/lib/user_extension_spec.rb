@@ -167,10 +167,10 @@ describe DiscourseNpnSubmissions::UserExtension do
     end
   end
 
-  describe "the records of Discourse's AI plugin" do
+  shared_examples "the records of Discourse's AI plugin" do
     before { skip("Discourse's AI plugin isn't here") if !defined?(::DiscourseAi) }
 
-    # What the spam check really sends, so that this fails when Discourse changes it.
+    # What the spam check really sends.
     def checked_text(post)
       message = DiscourseAi::AiModeration::SpamScanner.build_target_content_msg(post)
       DiscourseAi::AiModeration::SpamScanner.text_content(message)
@@ -474,6 +474,99 @@ describe DiscourseNpnSubmissions::UserExtension do
       close_account(leaving)
 
       expect(User.exists?(leaving.id)).to eq(false)
+    end
+  end
+
+  describe "the AI plugin's records of what NPN sends" do
+    include_examples "the records of Discourse's AI plugin"
+
+    it "go by who had the name then, when members had the same one after each other" do
+      first = spam_log(critique)
+      UsernameChanger.new(staying, "renamed", admin).change(asynchronous: false)
+      second = member("staying", "second@example.com", created_at: 1.minute.ago)
+      second_post = Fabricate(:post, topic: others_topic, user: second)
+      freeze_time(1.minute.from_now)
+      seconds = [spam_log(second_post), request(second_post)]
+      freeze_time(1.minute.from_now)
+      UsernameChanger.new(second, "renamed_too", admin).change(asynchronous: false)
+      third = member("third", "third@example.com")
+      UsernameChanger.new(third, "staying", admin).change(asynchronous: false)
+
+      delete_account(third)
+      expect(kept(first, *seconds)).to eq([first, *seconds])
+
+      PostDestroyer.new(admin, second_post, force_destroy: true).destroy
+      delete_account(second)
+      expect(kept(first, *seconds)).to eq([first])
+
+      PostDestroyer.new(admin, critique, force_destroy: true).destroy
+      staying.topics.each { |own| own.update!(user: npn) }
+      Post.where(user_id: staying.id).update_all(user_id: npn.id)
+      delete_account(staying)
+      expect(kept(first)).to be_empty
+    end
+
+    it "stay after a merge when someone else had the name for a while since then" do
+      record = spam_log(reply)
+      PostDestroyer.new(admin, reply, force_destroy: true).destroy
+      freeze_time(1.minute.from_now)
+      UserMerger.new(leaving, staying, admin).merge!
+      bystander = member("bystander", "bystander@example.com")
+      UsernameChanger.new(bystander, "leaving", admin).change(asynchronous: false)
+      freeze_time(1.minute.from_now)
+      UsernameChanger.new(bystander, "renamed", admin).change(asynchronous: false)
+
+      delete_account(bystander)
+
+      expect(kept(record)).to eq([record])
+    end
+
+    it "go with the other account after a merge, also when a newcomer has the name" do
+      records = [spam_log(reply), request(reply)]
+      freeze_time(1.minute.from_now)
+      UserMerger.new(leaving, staying, admin).merge!
+      member("leaving", "newcomer@example.com", created_at: Time.zone.now)
+
+      delete_account(staying, delete_posts: true)
+
+      expect(kept(*records)).to be_empty
+    end
+
+    it "go with a post of the member's own when someone else had the name before" do
+      UsernameChanger.new(staying, "renamed", admin).change(asynchronous: false)
+      freeze_time(1.minute.from_now)
+      newcomer = member("staying", "newcomer@example.com")
+      post = Fabricate(:post, topic: others_topic, user: newcomer)
+      records = [spam_log(post), request(post)]
+
+      delete_account(newcomer, delete_posts: true)
+
+      expect(kept(*records)).to be_empty
+    end
+
+    it "don't have the member's address" do
+      expect(spam_log(reply).payload).to include("- Username: leaving\n")
+      expect(spam_log(reply).payload).not_to include("@example.com")
+    end
+  end
+
+  # From before SpamCheckMessage. Fails when Discourse changes its text, but the records
+  # on the forum don't change with it.
+  describe "the AI plugin's records with Discourse's own text" do
+    before do
+      allow(DiscoursePluginRegistry).to receive(:apply_modifier).and_call_original
+      allow(DiscoursePluginRegistry).to receive(:apply_modifier).with(
+        DiscourseNpnSubmissions::SpamCheckMessage::MODIFIER,
+        any_args,
+      ) { |_, message, _| message }
+    end
+
+    include_examples "the records of Discourse's AI plugin"
+
+    it "have the member's address" do
+      expect(spam_log(reply).payload).to include(
+        "- Username: leaving\n\n- Email: leaving+npn@example.com\n",
+      )
     end
   end
 end
