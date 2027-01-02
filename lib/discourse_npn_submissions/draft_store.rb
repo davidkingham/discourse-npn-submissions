@@ -91,8 +91,9 @@ module DiscourseNpnSubmissions
 
     # The files that the drafts of all members name. Only a draft knows of its
     # files until it is posted, so Discourse has to be told of them, or it
-    # deletes them. They are kept for as long as the draft is. A deleted account
-    # leaves drafts behind that nobody can open, and those don't count.
+    # deletes them. They are kept for as long as the draft is. An account that
+    # was deleted before MemberCopies left drafts behind that nobody can open,
+    # and those don't count.
     def upload_ids_in_use
       Submission
         .joins(:user)
