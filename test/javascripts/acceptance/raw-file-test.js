@@ -6,6 +6,7 @@ import {
   waitFor,
 } from "@ember/test-helpers";
 import { test } from "qunit";
+import { REVEAL_EVENT } from "discourse/lib/highlight-html";
 import { cloneJSON } from "discourse/lib/object";
 import topicFixtures from "discourse/tests/fixtures/topic";
 import { acceptance } from "discourse/tests/helpers/qunit-helpers";
@@ -96,18 +97,21 @@ acceptance("NPN Submissions | Raw file", function (needs) {
     cooked = `${COOKED}<div class="spoiler"><p>My notes</p></div>`;
     await visit(TOPIC);
 
-    const button = "#post_1 .spoiler .npn-raw-file__see";
-    assert.dom(button).exists();
+    // The spoiler plugin renames the class when it is there.
+    const mount = document.querySelector("#post_1 .npn-raw-file");
+    const notes = mount.parentElement;
+    assert.dom(notes).includesText("My notes");
     assert.dom(".npn-raw-file__first").doesNotExist();
 
-    document.querySelector("#post_1 .spoiler").classList.add("spoiler-blurred");
-    await click(button);
-    assert.dom(".npn-raw-viewer").doesNotExist("the notes are still hidden");
+    let reveals = 0;
+    notes.addEventListener(REVEAL_EVENT, () => reveals++);
+    notes.classList.add("spoiler-blurred");
+    await click(".npn-raw-file__see");
+    assert.dom(".npn-raw-viewer").doesNotExist("the notes come first");
+    assert.strictEqual(reveals, 1, "the press shows the notes");
 
-    document
-      .querySelector("#post_1 .spoiler")
-      .classList.remove("spoiler-blurred");
-    await click(button);
+    notes.classList.remove("spoiler-blurred");
+    await click(".npn-raw-file__see");
     assert.dom(".npn-raw-viewer").exists();
   });
 

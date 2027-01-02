@@ -1,6 +1,7 @@
 import Component from "@glimmer/component";
 import { action, get } from "@ember/object";
 import { service } from "@ember/service";
+import { REVEAL_EVENT } from "discourse/lib/highlight-html";
 import DButton from "discourse/ui-kit/d-button";
 import { i18n } from "discourse-i18n";
 import NpnRawFileModal from "./modal/npn-raw-file-modal";
@@ -30,20 +31,22 @@ export default class NpnRawFileButton extends Component {
 
   // The keyboard reaches a button inside blurred notes. The press then only
   // shows the notes, as it does everywhere else in them.
-  isBlurred(event) {
-    return !!event.target.closest(".spoiler-blurred");
+  revealFirst(event) {
+    const notes = event.target.closest(".spoiler-blurred");
+    notes?.dispatchEvent(new CustomEvent(REVEAL_EVENT));
+    return !!notes;
   }
 
   @action
-  view(event) {
-    if (!this.isBlurred(event)) {
+  view(_, event) {
+    if (!this.revealFirst(event)) {
       this.modal.show(NpnRawViewerModal, { model: this.rawFile });
     }
   }
 
   @action
-  edit(event) {
-    if (!this.isBlurred(event)) {
+  edit(_, event) {
+    if (!this.revealFirst(event)) {
       this.modal.show(NpnRawFileModal, {
         model: {
           editor: this.editor,
