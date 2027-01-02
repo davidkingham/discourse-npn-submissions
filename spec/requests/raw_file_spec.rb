@@ -55,6 +55,13 @@ describe "The raw file behind a finished photograph" do
     DiscourseNpnSubmissions::Submission.find(response.parsed_body["submission"]["id"])
   end
 
+  # The helper in core doesn't name the member, and then nobody is signed out.
+  def sign_out(member)
+    delete "/session/#{member.username}"
+    get "/session/current.json"
+    expect(response.status).to eq(404)
+  end
+
   def put_raw(submission, params)
     put "/npn-submissions/submissions/#{submission.id}/raw-file.json", params: params, as: :json
   end
@@ -203,7 +210,7 @@ describe "The raw file behind a finished photograph" do
       delete_raw(submission)
       expect(response.status).to eq(403)
 
-      sign_out
+      sign_out(other_user)
       put_raw(submission, upload_id: raw.id)
       expect(response.status).to eq(403)
     end
@@ -237,7 +244,7 @@ describe "The raw file behind a finished photograph" do
     end
 
     it "isn't sent to guests" do
-      sign_out
+      sign_out(user)
       expect(topic_json(submission)).not_to have_key("npn_raw_file")
       expect(response.body).not_to include(raw.url)
     end
@@ -246,14 +253,15 @@ describe "The raw file behind a finished photograph" do
   it "is kept when Discourse deletes files that nothing uses" do
     SiteSetting.clean_up_uploads = true
     submission = submit!(**raw_data)
+    raw_id, unused_id = raw.id, new_raw.id
     clean_up = -> { Jobs::CleanUpUploads.new.tap(&:reset_last_cleanup!).execute(nil) }
 
     clean_up.call
-    expect(Upload.exists?(raw.id)).to eq(true)
-    expect(Upload.exists?(new_raw.id)).to eq(false)
+    expect(Upload.exists?(raw_id)).to eq(true)
+    expect(Upload.exists?(unused_id)).to eq(false)
 
     delete_raw(submission)
     clean_up.call
-    expect(Upload.exists?(raw.id)).to eq(false)
+    expect(Upload.exists?(raw_id)).to eq(false)
   end
 end
