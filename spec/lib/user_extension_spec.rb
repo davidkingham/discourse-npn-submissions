@@ -325,6 +325,31 @@ describe DiscourseNpnSubmissions::UserExtension do
       expect(kept(*mine, *others)).to eq(others)
     end
 
+    it "go by their author when a post has text that isn't valid" do
+      mine, others =
+        %w[\\ud800 \\u0000]
+          .flat_map { |text| [[text, "someone@example.com"], ["someone", text]] }
+          .map do |name, email|
+            raw = "Post Author Information:\n- Username: #{name}\n\n- Email: #{email}\n\nWords."
+            post = Fabricate(:post, topic: others_topic, user: staying, raw: raw)
+            answer =
+              Fabricate(
+                :post,
+                topic: others_topic,
+                user: leaving,
+                reply_to_post_number: post.post_number,
+              )
+            [answer, post].map { |checked| [spam_log(checked), request(checked)] }
+          end
+          .transpose
+          .map(&:flatten)
+
+      delete_account(leaving, delete_posts: true)
+
+      expect(kept(*mine)).to be_empty
+      expect(kept(*others)).to eq(others)
+    end
+
     it "go with posts that are deleted with the account" do
       mine = [spam_log(first_post), request(first_post), spam_log(reply), request(reply)]
       others = [spam_log(critique), request(critique)]
@@ -369,6 +394,19 @@ describe DiscourseNpnSubmissions::UserExtension do
       UserHistory.where(target_user_id: staying.id).delete_all
       late = member("staying", "stranger2@example.com", created_at: 1.minute.from_now)
       delete_account(late)
+      expect(kept(*records)).to eq(records)
+    end
+
+    it "stay when the one who left had taken the name of a merged account" do
+      merged = member("merged", "merged@example.com")
+      post = Fabricate(:post, topic: others_topic, user: merged)
+      records = [spam_log(post), request(post)]
+      merged.primary_email.update!(email: "elsewhere@example.com")
+      UserMerger.new(merged, staying, admin).merge!
+      UsernameChanger.new(leaving, "merged", admin).change(asynchronous: false)
+
+      close_account(leaving)
+
       expect(kept(*records)).to eq(records)
     end
 

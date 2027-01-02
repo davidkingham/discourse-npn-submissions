@@ -125,12 +125,14 @@ module DiscourseNpnSubmissions
     end
 
     # An address alone isn't enough when the name is someone else's: Discourse
-    # forgets after a month, or never knows, that someone had an address before.
+    # forgets after a month, or never knows, that someone had an address before. A name
+    # alone is enough when it was theirs at the time.
     def the_member?(username, email, at)
       return owner_id_of(username, at) == @user.id if !email
 
       if usernames.include?(username)
-        emails.include?(email) || !someone_else?(username, email, at)
+        emails.include?(email) ||
+          (owner_id_of(username, at) == @user.id && !someone_else?(username, email, at))
       else
         emails.include?(email) && !others_name?(username)
       end
@@ -143,10 +145,10 @@ module DiscourseNpnSubmissions
       others_email?(email) || others_name?(username)
     end
 
-    # Records without an address have only the name, so this is about whose it was then.
-    # Nobody else can have it at the same time. The first change after that which has the
-    # name tells: it was either given up by its owner, or taken when nobody had it, as
-    # after a merge, which isn't noted. Then, and without any owner now, this is nil.
+    # Nobody else can have the same name at the same time. The first change after that
+    # which has the name tells: it was either given up by its owner, or taken when nobody
+    # had it, as after a merge, which isn't noted. Then, and without any owner now, this
+    # is nil.
     def owner_id_of(username, at)
       user_id, previous_name =
         renames
@@ -186,8 +188,10 @@ module DiscourseNpnSubmissions
         .uniq
     end
 
+    # Text that isn't valid, or that the database can't look up, stays as it was written.
     def unescape(value)
-      JSON.parse(%("#{value}"))
+      text = JSON.parse(%("#{value}"))
+      text.valid_encoding? && text.exclude?("\0") ? text : value
     rescue JSON::ParserError
       value
     end
