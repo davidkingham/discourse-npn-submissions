@@ -546,7 +546,9 @@ Not covered:
   certain that it is theirs.
 - What others' records quote. When a new member answers a post, the spam check's
   record of that answer holds up to 500 characters of the post.
-- Requests to the AI service about a whole topic. Discourse deletes these after
+- Requests to the AI service about a whole topic, and those of other AI features,
+  such as translation, about the first post of a topic that wasn't made with a form,
+  once staff gave that post to another account. Discourse deletes these after
   `ai_audit_logs_purge_after_days`.
 
 ## Members-only topics

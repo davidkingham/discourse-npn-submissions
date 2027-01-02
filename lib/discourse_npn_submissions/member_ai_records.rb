@@ -156,8 +156,10 @@ module DiscourseNpnSubmissions
         .uniq
     end
 
+    # Text that isn't valid, or that the database can't look up, stays as it was written.
     def unescape(value)
-      JSON.parse(%("#{value}"))
+      text = JSON.parse(%("#{value}"))
+      text.valid_encoding? && text.exclude?("\0") ? text : value
     rescue JSON::ParserError
       value
     end
