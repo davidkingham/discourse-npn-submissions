@@ -72,6 +72,9 @@ after_initialize do
   require_relative "lib/discourse_npn_submissions/raw_file"
   require_relative "lib/discourse_npn_submissions/submitter"
   require_relative "lib/discourse_npn_submissions/editor"
+  require_relative "lib/discourse_npn_submissions/member_copies"
+  require_relative "lib/discourse_npn_submissions/member_ai_records"
+  require_relative "lib/extensions/user_extension"
   require_relative "lib/discourse_npn_submissions/icc_profile"
   require_relative "lib/discourse_npn_submissions/photograph_details"
   require_relative "lib/discourse_npn_submissions/tag_suggester"
@@ -101,6 +104,19 @@ after_initialize do
       .where.not(id: DiscourseNpnSubmissions::DraftStore.upload_ids_in_use)
       .where.not(id: DiscourseNpnSubmissions::RawFile.upload_ids_in_use)
   end
+
+  # A deleted account takes its copies and its AI records along.
+  reloadable_patch { |plugin| User.prepend(DiscourseNpnSubmissions::UserExtension) }
+
+  # Merging two accounts deletes the first one. What its member sent belongs to the
+  # other from then on. Not `on`, which does nothing while the plugin is turned off.
+  # The deletion still would.
+  # rubocop:disable Discourse/Plugins/UsePluginInstanceOn
+  DiscourseEvent.on(:merging_users) do |source_user, target_user|
+    DiscourseNpnSubmissions::MemberCopies.reassign(source_user.id, target_user.id)
+    source_user.npn_merged = true
+  end
+  # rubocop:enable Discourse/Plugins/UsePluginInstanceOn
 
   # Only with discourse-category-lockdown, which loads before this plugin. A class
   # that Discourse has removed must not stop the forum from starting, so a spec

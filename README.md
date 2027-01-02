@@ -515,6 +515,42 @@ deletes those that nothing else uses, as it does with any file.
 A new key in a draft's `data` that holds a file has to end in `upload_id` or
 `upload_ids`, or its file is deleted.
 
+## Deleted accounts
+
+When an account is deleted, these go with it, for good:
+
+- Everything the forms keep of that member (`MemberCopies`): drafts, the copy of
+  each post they sent, captions, and the fields on the topic that hold its
+  photographs and captions. What kind of topic it is stays. Discourse deletes the
+  files itself, once nothing else uses them. Revisions are up to
+  `discourse-npn-revised-critique`.
+- What Discourse's AI plugin keeps of them (`MemberAiRecords`): the spam check's
+  records of their first posts, which hold their email address, the requests to
+  the AI service for those checks, and requests that they made or that were about
+  one of their posts. On a forum without that plugin this does nothing.
+
+Posts are never touched, so the critiques by other members stay, and so do other
+members' copies and records. This works too after staff gave the member's first
+posts to an account of their own, and while this plugin is turned off. An error
+stops the deletion, so that nothing stays behind unnoticed.
+
+When two accounts are merged, the copies go to the one that is left, and the spam
+check's records stay until that one is deleted.
+
+Not covered:
+
+- Accounts that were deleted before this was added, and accounts that are
+  anonymized.
+- An AI record that only names someone else's address or name, as when the member
+  had both changed and Discourse doesn't know of it. It is kept when it isn't
+  certain that it is theirs.
+- What others' records quote. When a new member answers a post, the spam check's
+  record of that answer holds up to 500 characters of the post.
+- Requests to the AI service about a whole topic, and those of other AI features,
+  such as translation, about the first post of a topic that wasn't made with a form,
+  once staff gave that post to another account. Discourse deletes these after
+  `ai_audit_logs_purge_after_days`.
+
 ## Members-only topics
 
 With [`discourse-category-lockdown`](https://github.com/paviliondev/discourse-category-lockdown)
